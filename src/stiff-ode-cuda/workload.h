@@ -1,8 +1,6 @@
 // Element-balanced isomer network with the species and reaction counts of the
 // detailed n-heptane mechanism (mechanism.h). Its chemistry is not meant to be
-// representative. Every reaction is a first-order edge inside one of 11
-// element families, so the analytic Jacobian is sparse. The solver still
-// stores that matrix and factors it with a dense 560x560 LU.
+// representative; it gives the solver a dense 560x560 Jacobian.
 #pragma once
 
 #include "mechanism.h"
@@ -10,6 +8,15 @@
 #include <vector>
 
 inline constexpr int kSynthBase = 11;
+
+// Zones per launch when --zones is not given. It is the same on every device
+// and in every port, so a run is the same problem everywhere; 2048 keeps the
+// last partial wave small for 56 to 228 resident blocks.
+inline constexpr int kDefaultZones = 2048;
+
+// init_zone depends on zone % 9 and zone % 5 only, so zone z repeats zone
+// z % kCanonZones, with kCanonZones = lcm(9, 5).
+inline constexpr int kCanonZones = 45;
 
 // O, H, C, N, Ar for H2, H, O, O2, OH, H2O, CH4, CO, CO2, N2, Ar.
 inline constexpr int kSynthComp[kSynthBase * NE] = {

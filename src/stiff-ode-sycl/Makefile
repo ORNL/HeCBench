@@ -8,7 +8,9 @@ OPTIMIZE  = yes
 DEBUG     = no
 LAUNCHER  ?=
 
-# One zone per resident full block. Each launch runs STEPS backward-Euler
+# Zones per launch: 2048 by default (kDefaultZones in
+# ../stiff-ode-cuda/workload.h, the same in every port); --zones N overrides it.
+# Each launch runs STEPS backward-Euler
 # steps. WARMUP is the untimed full launch count, ITERS the timed one.
 STEPS  ?= 100
 WARMUP ?= 5

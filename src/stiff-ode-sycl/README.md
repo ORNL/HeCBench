@@ -1,6 +1,6 @@
 # stiff-ode-sycl
 
-SYCL 2020 port of `src/stiff-ode-hip`: a backward-Euler chemistry step at the size of the detailed n-heptane mechanism (560 species, 2500 reactions), with an analytic Jacobian, modified Newton, and a dense 560×560 LU with partial pivoting. The reaction table is the element-balanced isomer network in `../stiff-ode-cuda/workload.h`. Each reaction is a first-order edge inside one element family, so the analytic Jacobian is sparse; the solver stores that matrix and factors it with a dense LU. The host reference (`../stiff-ode-cuda/reference.h`) runs the same modified Newton and LU on the CPU with the zones spread over OpenMP threads.
+SYCL 2020 port of `src/stiff-ode-hip`: a backward-Euler chemistry step at the size of the detailed n-heptane mechanism (560 species, 2500 reactions), with an analytic Jacobian, modified Newton, and a dense 560×560 LU with partial pivoting. The reaction table is the element-balanced isomer network in `../stiff-ode-cuda/workload.h`. The host reference (`../stiff-ode-cuda/reference.h`) runs the same modified Newton and LU on the CPU with the zones spread over OpenMP threads.
 
 One zone is one work-group. `kinetics.hpp` keeps the CUDA and HIP function names, algorithm, and operation order:
 
@@ -22,9 +22,9 @@ The default compiler is `/storage/users/zjin/sycl_workspace/llvm-install/sycl-fo
 ./main [--zones N] [--iters N] [--steps N] [--warmup N] [--dt SEC]
 ```
 
-The program checks one launch of `--steps` steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing, so its OpenMP threads stay off the measurement. Times are per launch, from `std::chrono::steady_clock` around the timed launches and the queue wait that follows them, so they include launch overhead. SYCL has no occupancy query; the tile allows one work-group per CU, so the default zone count is the CU count.
+The program checks one launch of `--steps` steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing, so its OpenMP threads stay off the measurement. Times are per launch, from `std::chrono::steady_clock` around the timed launches and the queue wait that follows them, so they include launch overhead. The default zone count is 2048 (`kDefaultZones` in `../stiff-ode-cuda/workload.h`) in every port, so a run is the same problem on any device; `--zones N` overrides it. Zones repeat 45 canonical states (`init_zone` depends on `zone % 9` and `zone % 5`), so the host reference integrates those 45 and every GPU zone is compared against its canonical zone; the CPU time does not grow with the zone count.
 
-DPC++ 7.2.0 (CUDA 12.5, ROCm 7.1.1 backends). The table below is a shorter run: 2 steps per launch, 2 warmup and 10 timed launches, one zone per CU. `./main` and `make run` use 100 steps, 5 warmup launches, and 10 timed launches.
+DPC++ 7.2.0 (CUDA 12.5, ROCm 7.1.1 backends). The table below is a shorter run: 2 steps per launch, 2 warmup and 10 timed launches, `--zones` set to the CU count. `./main` and `make run` use 100 steps, 5 warmup launches, and 10 timed launches.
 
 | GPU | zones | time (s) | max rel. error vs host |
 | --- | --- | --- | --- |
