@@ -88,6 +88,8 @@ __global__ void DCT8x8_kernel(
     if( (globalX - modLocalX + BLOCK_SIZE - 1 >= imageW) || (globalY + BLOCK_SIZE - 1 >= imageH) )
         return;
 
+    // the BLOCK_SIZE threads of an 8x8 block exchange data through shared memory
+    const unsigned int groupMask = ((1u << BLOCK_SIZE) - 1) << ((localX - modLocalX) & 31);
     float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
     float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
     d_Src += globalY * stride + globalX;
@@ -96,12 +98,14 @@ __global__ void DCT8x8_kernel(
     float D[8];
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
+    __syncwarp(groupMask);
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_H[i];
     DCT8(D);
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_H[i] = D[i];
+    __syncwarp(groupMask);
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_V[i * (BLOCK_X + 1)];
@@ -130,6 +134,8 @@ __global__ void IDCT8x8_kernel(
     if( (globalX - modLocalX + BLOCK_SIZE - 1 >= imageW) || (globalY + BLOCK_SIZE - 1 >= imageH) )
         return;
 
+    // the BLOCK_SIZE threads of an 8x8 block exchange data through shared memory
+    const unsigned int groupMask = ((1u << BLOCK_SIZE) - 1) << ((localX - modLocalX) & 31);
     float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
     float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
     d_Src += globalY * stride + globalX;
@@ -138,12 +144,14 @@ __global__ void IDCT8x8_kernel(
     float D[8];
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
+    __syncwarp(groupMask);
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_H[i];
     IDCT8(D);
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_H[i] = D[i];
+    __syncwarp(groupMask);
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_V[i * (BLOCK_X + 1)];

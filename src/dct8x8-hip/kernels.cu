@@ -96,12 +96,14 @@ __global__ void DCT8x8_kernel(
     float D[8];
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
+    __syncwarp();
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_H[i];
     DCT8(D);
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_H[i] = D[i];
+    __syncwarp();
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_V[i * (BLOCK_X + 1)];
@@ -138,12 +140,14 @@ __global__ void IDCT8x8_kernel(
     float D[8];
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
+    __syncwarp();
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_H[i];
     IDCT8(D);
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         l_H[i] = D[i];
+    __syncwarp();
 
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_V[i * (BLOCK_X + 1)];
