@@ -20,12 +20,21 @@ inline int warp_scan(sycl::nd_item<1> &item, int val, volatile int *s_data)
   s_data[idx] = 0;
   idx += warpSize;
   int t = s_data[idx] = val;
-  s_data[idx] = t += s_data[idx - 1];
-  s_data[idx] = t += s_data[idx - 2];
-  s_data[idx] = t += s_data[idx - 4];
-  s_data[idx] = t += s_data[idx - 8];
-  s_data[idx] = t += s_data[idx -16];
-  return s_data[idx-1];
+  sycl::group_barrier(sg);
+  t += s_data[idx - 1];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 2];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 4];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 8];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 16]; sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t = s_data[idx - 1];
+  // the caller overwrites s_data[0..warpSize-1] with the result
+  sycl::group_barrier(sg);
+  return t;
 }
 
 inline unsigned int lanemask_lt(sycl::sub_group &sg)
@@ -77,7 +86,7 @@ inline int block_binary_prefix_sums(sycl::nd_item<1> &item, int *sdata, int x)
 
   // C. One warp scans the warp partial sums
   if (idx < warpSize) {
-    sdata[idx] = warp_scan(item, sdata[idx], sdata);
+    sdata[idx] = warp_scan(item, idx < item.get_local_range(0) / warpSize ? sdata[idx] : 0, sdata);
 #ifdef DEBUG
     printf("C: %d %d\n", idx, sdata[idx]);
 #endif
