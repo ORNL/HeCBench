@@ -287,6 +287,7 @@ __global__ void groupnorm_backward_kernel(
     // load warp sums from shared memory
     w_dout_warp = (lane_id < num_warps) ? shared_sum[lane_id] : 0.0f;
     w_dout_norm_warp = (lane_id < num_warps) ? shared_sum2[lane_id] : 0.0f;
+    __syncthreads();
     float w_dout_block = cg::reduce(warp, w_dout_warp, cg::plus<float>{});
     float w_dout_norm_block = cg::reduce(warp, w_dout_norm_warp, cg::plus<float>{});
     w_dout_block /= group_pixels;
@@ -348,6 +349,7 @@ __global__ void groupnorm_backward_kernel(
                 atomicAdd(dweight + c, dw_block);
                 atomicAdd(dbias + c, db_block);
             }
+            __syncthreads();
         }
     } else {
         // if group size is large, need to loop over the group channels with the whole block

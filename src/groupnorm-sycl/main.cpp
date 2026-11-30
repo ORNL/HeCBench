@@ -275,6 +275,7 @@ void groupnorm_backward_kernel(
     // load warp sums from shared memory
     w_dout_warp = (lane_id < num_warps) ? shared_sum[lane_id] : 0.0f;
     w_dout_norm_warp = (lane_id < num_warps) ? shared_sum2[lane_id] : 0.0f;
+    item.barrier(sycl::access::fence_space::local_space);
     float w_dout_block = sycl::reduce_over_group(warp, w_dout_warp, sycl::plus<float>{});
     float w_dout_norm_block = sycl::reduce_over_group(warp, w_dout_norm_warp, sycl::plus<float>{});
     w_dout_block /= group_pixels;
@@ -345,6 +346,7 @@ void groupnorm_backward_kernel(
                                  sycl::access::address_space::generic_space>(dbias[c]);
                 a_db.fetch_add(db_block);
             }
+            item.barrier(sycl::access::fence_space::local_space);
         }
     } else {
         // if group size is large, need to loop over the group channels with the whole block
