@@ -158,7 +158,8 @@ void DCT2D8x8(sycl::nd_item<2> &item,
   const int bidx = item.get_group(1);
   //const int bidy = item.get_group(0);
 
-  if (bidx * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (lidy+1) * BLOCK_SIZE*BLOCK_SIZE-1 >= size) return;
+  // every work-item has to reach the barriers
+  const bool active = bidx * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (lidy+1) * BLOCK_SIZE*BLOCK_SIZE-1 < size;
 
   int offset = lidy * (BLOCK_SIZE*BLOCK_SIZE) + lidx;
 
@@ -173,13 +174,18 @@ void DCT2D8x8(sycl::nd_item<2> &item,
   
   float *bl_ptr = block + offset;
 
+  if (active) {
 #pragma unroll
-
-  for (unsigned int i = 0; i < BLOCK_SIZE; i++)
-    bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE]; //Load column to the shared mem
+    for (unsigned int i = 0; i < BLOCK_SIZE; i++)
+      bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE]; //Load column to the shared mem
+  }
+  item.barrier(sycl::access::fence_space::local_space);
 
   //process rows
-  InplaceDCTvector(bl_ptr - lidx + BLOCK_SIZE * lidx, 1);
+  if (active) InplaceDCTvector(bl_ptr - lidx + BLOCK_SIZE * lidx, 1);
+  item.barrier(sycl::access::fence_space::local_space);
+
+  if (!active) return;
 
   //process columns
   InplaceDCTvector(bl_ptr, BLOCK_SIZE);
@@ -213,7 +219,8 @@ void IDCT2D8x8(sycl::nd_item<2> &item,
   const int lidy = item.get_local_id(0);
   const int bidx = item.get_group(1);
 
-  if (bidx * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (lidy+1) * BLOCK_SIZE*BLOCK_SIZE-1 >= size) return;
+  // every work-item has to reach the barriers
+  const bool active = bidx * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (lidy+1) * BLOCK_SIZE*BLOCK_SIZE-1 < size;
 
   int offset = lidy * (BLOCK_SIZE*BLOCK_SIZE) + lidx;
   
@@ -225,16 +232,21 @@ void IDCT2D8x8(sycl::nd_item<2> &item,
   
   float *bl_ptr = block + offset;
 
+  if (active) {
 #pragma unroll
-
-  for (unsigned int i = 0; i < BLOCK_SIZE; i++)
-    bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE];
+    for (unsigned int i = 0; i < BLOCK_SIZE; i++)
+      bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE];
+  }
+  item.barrier(sycl::access::fence_space::local_space);
 
   //process rows
-  InplaceIDCTvector(bl_ptr - lidx + BLOCK_SIZE * lidx, 1);
+  if (active) InplaceIDCTvector(bl_ptr - lidx + BLOCK_SIZE * lidx, 1);
+  item.barrier(sycl::access::fence_space::local_space);
+
+  if (!active) return;
 
   //process columns
-  InplaceIDCTvector(bl_ptr, BLOCK_SIZE);    
+  InplaceIDCTvector(bl_ptr, BLOCK_SIZE);
 
   for (unsigned int i = 0; i < BLOCK_SIZE; i++)
     dst[i * BLOCK_SIZE] = bl_ptr[i * BLOCK_SIZE];

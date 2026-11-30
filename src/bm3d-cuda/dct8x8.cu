@@ -166,13 +166,18 @@ __global__ void DCT2D8x8(float *__restrict dst, const float *__restrict src, con
   
   float *bl_ptr = block + offset;
 
+  // the BLOCK_SIZE threads of an 8x8 block exchange data through shared memory
+  const unsigned int groupMask = ((1u << BLOCK_SIZE) - 1) << ((threadIdx.y * BLOCK_SIZE) & 31);
+
 #pragma unroll
 
   for (unsigned int i = 0; i < BLOCK_SIZE; i++)
     bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE]; //Load column to the shared mem
+  __syncwarp(groupMask);
 
   //process rows
   InplaceDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  __syncwarp(groupMask);
 
   //process columns
   InplaceDCTvector(bl_ptr, BLOCK_SIZE);
@@ -212,13 +217,18 @@ __global__ void IDCT2D8x8(float *__restrict dst, const float *__restrict src, co
   
   float *bl_ptr = block + offset;
 
+  // the BLOCK_SIZE threads of an 8x8 block exchange data through shared memory
+  const unsigned int groupMask = ((1u << BLOCK_SIZE) - 1) << ((threadIdx.y * BLOCK_SIZE) & 31);
+
 #pragma unroll
 
   for (unsigned int i = 0; i < BLOCK_SIZE; i++)
     bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE];
+  __syncwarp(groupMask);
 
   //process rows
   InplaceIDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  __syncwarp(groupMask);
 
   //process columns
       InplaceIDCTvector(bl_ptr, BLOCK_SIZE);    
