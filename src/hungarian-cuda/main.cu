@@ -141,17 +141,13 @@ __global__ void init()
 const int n_rows_per_block = n / n_blocks_reduction;
 
 __device__ void min_in_rows_warp_reduce(data* sdata, int tid) {
-  if (n_threads_reduction >= 64 && n_rows_per_block < 64) sdata[tid] = min(sdata[tid], sdata[tid + 32]);
-  __syncwarp();
-  if (n_threads_reduction >= 32 && n_rows_per_block < 32) sdata[tid] = min(sdata[tid], sdata[tid + 16]);
-  __syncwarp();
-  if (n_threads_reduction >= 16 && n_rows_per_block < 16) sdata[tid] = min(sdata[tid], sdata[tid + 8]);
-  __syncwarp();
-  if (n_threads_reduction >= 8 && n_rows_per_block < 8) sdata[tid] = min(sdata[tid], sdata[tid + 4]);
-  __syncwarp();
-  if (n_threads_reduction >= 4 && n_rows_per_block < 4) sdata[tid] = min(sdata[tid], sdata[tid + 2]);
-  __syncwarp();
-  if (n_threads_reduction >= 2 && n_rows_per_block < 2) sdata[tid] = min(sdata[tid], sdata[tid + 1]);
+  data v = sdata[tid];
+  if (n_threads_reduction >= 64 && n_rows_per_block < 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 32 && n_rows_per_block < 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 16 && n_rows_per_block < 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 8 && n_rows_per_block < 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 4 && n_rows_per_block < 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 2 && n_rows_per_block < 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
 }
 
 __global__ void calc_min_in_rows()
@@ -187,17 +183,13 @@ __global__ void calc_min_in_rows()
 const int n_cols_per_block = n / n_blocks_reduction;
 
 __device__ void min_in_cols_warp_reduce(data* sdata, int tid) {
-  if (n_threads_reduction >= 64 && n_cols_per_block < 64) sdata[tid] = min(sdata[tid], sdata[tid + 32]);
-  __syncwarp();
-  if (n_threads_reduction >= 32 && n_cols_per_block < 32) sdata[tid] = min(sdata[tid], sdata[tid + 16]);
-  __syncwarp();
-  if (n_threads_reduction >= 16 && n_cols_per_block < 16) sdata[tid] = min(sdata[tid], sdata[tid + 8]);
-  __syncwarp();
-  if (n_threads_reduction >= 8 && n_cols_per_block < 8) sdata[tid] = min(sdata[tid], sdata[tid + 4]);
-  __syncwarp();
-  if (n_threads_reduction >= 4 && n_cols_per_block < 4) sdata[tid] = min(sdata[tid], sdata[tid + 2]);
-  __syncwarp();
-  if (n_threads_reduction >= 2 && n_cols_per_block < 2) sdata[tid] = min(sdata[tid], sdata[tid + 1]);
+  data v = sdata[tid];
+  if (n_threads_reduction >= 64 && n_cols_per_block < 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 32 && n_cols_per_block < 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 16 && n_cols_per_block < 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 8 && n_cols_per_block < 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 4 && n_cols_per_block < 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 2 && n_cols_per_block < 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
 }
 
 __global__ void calc_min_in_cols()
@@ -463,17 +455,13 @@ __global__ void step_5b()
 
 template <unsigned int blockSize>
 __device__ void min_warp_reduce(data* sdata, int tid) {
-  if (blockSize >= 64) sdata[tid] = min(sdata[tid], sdata[tid + 32]);
-  __syncwarp();
-  if (blockSize >= 32) sdata[tid] = min(sdata[tid], sdata[tid + 16]);
-  __syncwarp();
-  if (blockSize >= 16) sdata[tid] = min(sdata[tid], sdata[tid + 8]);
-  __syncwarp();
-  if (blockSize >= 8) sdata[tid] = min(sdata[tid], sdata[tid + 4]);
-  __syncwarp();
-  if (blockSize >= 4) sdata[tid] = min(sdata[tid], sdata[tid + 2]);
-  __syncwarp();
-  if (blockSize >= 2) sdata[tid] = min(sdata[tid], sdata[tid + 1]);
+  data v = sdata[tid];
+  if (blockSize >= 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
 }
 
 template <unsigned int blockSize>  // blockSize is the size of a block of threads
