@@ -315,14 +315,15 @@ void Vector::swap(Vector& other)
 }
 
 #ifndef CPU_ONLY
-void warp_reduce(volatile real* s, int t)
+void warp_reduce(sycl::nd_item<1> &item, real* s_real, real* s_imag, int t)
 {
-  s[t] += s[t + 32];
-  s[t] += s[t + 16];
-  s[t] += s[t + 8];
-  s[t] += s[t + 4];
-  s[t] += s[t + 2];
-  s[t] += s[t + 1];
+  for (int m = 32; m > 0; m >>= 1) {
+    if (t < m) {
+      s_real[t] += s_real[t + m];
+      s_imag[t] += s_imag[t + m];
+    }
+    item.barrier(sycl::access::fence_space::local_space);
+  }
 }
 #endif
 
@@ -378,10 +379,7 @@ void gpu_find_inner_product_1(
     s_data_imag[tid] += s_data_imag[m];
   }
   item.barrier(sycl::access::fence_space::local_space);
-  if (tid < 32) {
-    warp_reduce(s_data_real, tid);
-    warp_reduce(s_data_imag, tid);
-  }
+  warp_reduce(item, s_data_real, s_data_imag, tid);
   if (tid == 0) {
     g_inner_product_real[bid + g_offset] = s_data_real[0];
     g_inner_product_imag[bid + g_offset] = s_data_imag[0];
@@ -507,10 +505,7 @@ void gpu_find_inner_product_2(
     s_data_imag[tid] += s_data_imag[m];
   }
   item.barrier(sycl::access::fence_space::local_space);
-  if (tid < 32) {
-    warp_reduce(s_data_real, tid);
-    warp_reduce(s_data_imag, tid);
-  }
+  warp_reduce(item, s_data_real, s_data_imag, tid);
   if (tid == 0) {
     g_inner_product_2_real[bid] = s_data_real[0];
     g_inner_product_2_imag[bid] = s_data_imag[0];
