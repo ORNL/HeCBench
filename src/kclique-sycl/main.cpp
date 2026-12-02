@@ -456,15 +456,7 @@ int main(int argc, char *argv[]) {
   q.wait();
 
   const int64_t n_roots = g.n;
-  double total_ms = 0.0;
-  unsigned long long result = 0;
-  int err = 0;
-  for (int r = 0; r < repeat; r++) {
-    q.memset(d_total, 0, sizeof(unsigned long long));
-    q.memset(d_err, 0, sizeof(int));
-    q.wait();
-
-    auto t0 = std::chrono::high_resolution_clock::now();
+  auto launch = [&]() {
     q.submit([&](sycl::handler &h) {
       sycl::local_accessor<int, 1> l_next(sycl::range<1>(1), h);
       sycl::local_accessor<int, 1> l_tail(sycl::range<1>(1), h);
@@ -476,6 +468,22 @@ int main(int argc, char *argv[]) {
                        d_thread_scratch, d_frames, d_order, d_total, d_err);
       });
     });
+  };
+
+  // Warm-up launch (not timed).
+  launch();
+  q.wait();
+
+  double total_ms = 0.0;
+  unsigned long long result = 0;
+  int err = 0;
+  for (int r = 0; r < repeat; r++) {
+    q.memset(d_total, 0, sizeof(unsigned long long));
+    q.memset(d_err, 0, sizeof(int));
+    q.wait();
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    launch();
     q.wait();
     auto t1 = std::chrono::high_resolution_clock::now();
     total_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();

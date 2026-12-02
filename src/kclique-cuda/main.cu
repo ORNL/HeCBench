@@ -453,6 +453,13 @@ int main(int argc, char *argv[]) {
   CHECK_CUDA(cudaMemcpy(d_binom, binom_host.data(), binom_host.size() * sizeof(uint64_t),
                         cudaMemcpyHostToDevice));
 
+  // Warm-up launch (not timed).
+  kclique_kernel<<<grid, block>>>(g.n, n_max, d_row, d_col, d_binom, bstride, k, W,
+                                  D, cap, theta, d_block_scratch,
+                                  d_thread_scratch, d_frames, d_order, d_total, d_err);
+  CHECK_CUDA(cudaGetLastError());
+  CHECK_CUDA(cudaDeviceSynchronize());
+
   double total_ms = 0.0;
   unsigned long long result = 0;
   int err = 0;
