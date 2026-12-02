@@ -211,8 +211,8 @@ constexpr int kTheta = 8;
 // One thread block per root vertex. Task record layout: W words of candidate
 // set, then cs, then np.
 static void kclique_kernel(sycl::nd_item<1> it, int *p_next, int *p_tail,
-                           unsigned long long *p_sum, int64_t n, int64_t n_max, const int64_t *row,
-                           const int64_t *col, const uint64_t *binom,
+                           unsigned long long *p_sum, int64_t n, int64_t n_max,
+                           const int64_t *row, const int64_t *col, const uint64_t *binom,
                            int bstride, int k, int W, int64_t D,
                            int cap, int theta,
                            uint64_t *block_scratch, uint64_t *thread_scratch,
@@ -233,10 +233,10 @@ static void kclique_kernel(sycl::nd_item<1> it, int *p_next, int *p_tail,
   const int nt = static_cast<int>(it.get_local_range(0));
   const int rec = W + 2;
   const int64_t words_block = n_max * W + 2 * static_cast<int64_t>(cap) * rec;
-  uint64_t *adj = block_scratch + static_cast<int64_t>(static_cast<int64_t>(it.get_group(0))) * words_block;
+  uint64_t *adj = block_scratch + static_cast<int64_t>(it.get_group(0)) * words_block;
   uint64_t *list0 = adj + n_max * W;
   uint64_t *list1 = list0 + static_cast<int64_t>(cap) * rec;
-  const int64_t tglob = static_cast<int64_t>(static_cast<int64_t>(it.get_group(0))) * nt + tid;
+  const int64_t tglob = static_cast<int64_t>(it.get_group(0)) * nt + tid;
   uint64_t *pstk = thread_scratch + tglob * 2 * D * W;
   uint64_t *nnstk = pstk + D * W;
   Frame *fr = frames + tglob * D;
@@ -354,7 +354,7 @@ static void kclique_kernel(sycl::nd_item<1> it, int *p_next, int *p_tail,
                 const int fw = v >> 6;
                 for (int w2 = 0; w2 < W; w2++) {
                   const uint64_t mask = (w2 < fw) ? ~0ULL
-                                  : (w2 == fw ? ((1ULL << (v & 63)) - 1) : 0ULL);
+                                      : (w2 == fw ? ((1ULL << (v & 63)) - 1) : 0ULL);
                   cc[w2] = tr[w2] & adj[v * W + w2] & ~(nnstk[w2] & mask);
                 }
                 cc[W] = static_cast<uint64_t>(cs + 1);
