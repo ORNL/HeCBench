@@ -26,12 +26,11 @@ static inline int ctz64(uint64_t x) { return static_cast<int>(sycl::ctz(x)); }
 
 // One level of the explicit recursion stack.
 struct Frame {
-  int64_t cs;    // clique size so far (root + pivots + holds)
-  int64_t np;    // number of pivots (vertices that may or may not be taken)
-  int64_t p;     // pivot vertex (local index)
-  int64_t cur;   // last non-neighbor visited in the loop stage
-  int64_t stage; // 0: enter (evaluate node), 1: loop over non-neighbors
   uint64_t acc;  // sum of counts returned by children
+  int cs;        // clique size so far (root + pivots + holds)
+  int np;        // number of pivots (vertices that may or may not be taken)
+  int p;         // pivot (local index) in the loop stage, -1 on entry
+  int cur;       // last non-neighbor visited in the loop stage
 };
 
 // Evaluate a search node with candidate set P, clique size cs and np pivots.
@@ -103,11 +102,10 @@ static uint64_t dfs_subtree(uint64_t *pstk, uint64_t *nnstk, Frame *fr,
                                 int64_t cs0, int64_t np0, const uint64_t *adj,
                                 const uint64_t *binom, int bstride, int k, int W,
                                 int64_t D, int *err) {
-  fr[0].cs = cs0;
-  fr[0].np = np0;
+  fr[0].cs = static_cast<int>(cs0);
+  fr[0].np = static_cast<int>(np0);
   fr[0].p = -1;
   fr[0].cur = -1;
-  fr[0].stage = 0;
   fr[0].acc = 0;
   int64_t top = 0;
 
@@ -117,7 +115,7 @@ static uint64_t dfs_subtree(uint64_t *pstk, uint64_t *nnstk, Frame *fr,
     bool done = false;
     uint64_t ret = 0;
 
-    if (f.stage == 0) {
+    if (f.p < 0) {
       int64_t nv, best;
       const int64_t cs = f.cs;
       const int64_t np = f.np;
@@ -135,16 +133,14 @@ static uint64_t dfs_subtree(uint64_t *pstk, uint64_t *nnstk, Frame *fr,
           NN[w] = P[w] & ~PA[w];   // non-neighbors of the pivot (incl. pivot)
           CP[w] = P[w] & PA[w];    // include branch: candidates = N(pivot)
         }
-        f.p = best;
+        f.p = static_cast<int>(best);
         f.cur = -1;
-        f.stage = 1;
         f.acc = 0;
         top++;
-        fr[top].cs = cs + 1;
-        fr[top].np = np + 1;
+        fr[top].cs = static_cast<int>(cs + 1);
+        fr[top].np = static_cast<int>(np + 1);
         fr[top].p = -1;
         fr[top].cur = -1;
-        fr[top].stage = 0;
         fr[top].acc = 0;
         continue;
       }
@@ -169,7 +165,7 @@ static uint64_t dfs_subtree(uint64_t *pstk, uint64_t *nnstk, Frame *fr,
           *err = 1;
           return 0;
         }
-        f.cur = found;
+        f.cur = static_cast<int>(found);
         uint64_t *CP = pstk + (top + 1) * W;
         const uint64_t *VA = adj + found * W;
         const int64_t fw = found >> 6;
@@ -181,11 +177,10 @@ static uint64_t dfs_subtree(uint64_t *pstk, uint64_t *nnstk, Frame *fr,
         const int64_t cs = f.cs;
         const int64_t np = f.np;
         top++;
-        fr[top].cs = cs + 1;
-        fr[top].np = np;
+        fr[top].cs = static_cast<int>(cs + 1);
+        fr[top].np = static_cast<int>(np);
         fr[top].p = -1;
         fr[top].cur = -1;
-        fr[top].stage = 0;
         fr[top].acc = 0;
         continue;
       }
@@ -330,9 +325,8 @@ static void kclique_kernel(sycl::nd_item<1> it, int *p_next, int *p_tail,
             nnstk[w] = nn;
           }
           int base = -1;
-          while (true) {
-            int old = s_tail.load();
-            if (old + cnt > cap) break;
+          int old = s_tail.load();
+          while (old + cnt <= cap) {
             if (s_tail.compare_exchange_strong(old, old + cnt)) {
               base = old;
               break;
