@@ -94,8 +94,7 @@ __global__ void search_b_tree(uint32_t* __restrict__ d_root,
   warps::search_unit(to_search, laneId, myQuery, myResult, d_root, &allocator);
 
   if (tid < num_queries)
-    myResult = myResult ? myResult - 2 : myResult;
-  d_results[tid] = myResult;
+    d_results[tid] = myResult ? myResult - 2 : myResult;
 }
 
 template<typename KeyT, typename SizeT, typename AllocatorT>
