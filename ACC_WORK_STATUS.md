@@ -491,6 +491,8 @@ Makefile.NVD の約250件が `-mp=gpu` を指定している（`-acc=gpu` は約
 
 ## 8. upstream（ORNL/HeCBench）への報告事項
 
+**既存の issue との照合（2026-12-02）**: ORNL/HeCBench の issue 147件（未解決12件）と PR 377件を、GitHub の API で取得し、各項目のベンチマーク名などで検索した。**8.1〜8.14 のどれも、同じ内容の issue はなかった**。関連するもの: 8.2 → #82（2024年、myocyte-omp の icpx 向け Makefile の誤り。閉じている。Makefile.nvc の今回の誤りとは別）。8.11 → #140（mixbench の引数を2つにした PR。omp の Makefile.nvc の run が追随していないのが今回の項目）。8.13 → #475/#476（medianfilter の範囲外への書き込み。直ったが、omp 版の FAIL は残る）。8.4 → #112〜#115（boxfilter-cuda のメモリの問題。閉じている。omp 版の FAIL とは別）。8.14 → #507（未解決。sobel, ss, tonemapping, urng などで `dvc pull` が失敗する。原因は GitHub への git の接続の環境と見られていて、aes の run の古いパスには触れていない）。ほかに、未解決の #513（simpleSpmv などのデータ競合）は acc 版にも関係する可能性がある（未確認）。
+
 ユーザーの指示で記録する（2026-11-30）。acc 版の作業の中で見つかった、upstream の他の版（`-cuda`, `-omp` など）や共有のファイルの問題。
 
 ### 8.1 kalman: 検証の許容誤差が値の大きさに合っておらず、cuda 版も FAIL する
