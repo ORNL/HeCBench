@@ -1448,7 +1448,7 @@ kclique:
   models: [cuda, hip, sycl]
   test:
     regex: '(?:Average execution time of the fast solve: )([0-9.+-e]+)(?: \((?:s|ms|us)\))'
-    args: ["13", "16", "6", "10"]
+    args: ["13", "16", "6", "100"]
     timeout: 300
 
 keccaktreehash:

@@ -202,6 +202,7 @@ constexpr int kBlock = 256;
 constexpr int kMaxBlocks = 1024;
 constexpr int kTaskCap = 2048;
 constexpr int kTheta = 8;
+constexpr int kWarmup = 100;  // untimed launches before timing
 
 // One thread block per root vertex. Task record layout: W words of candidate
 // set, then cs, then np.
@@ -470,8 +471,8 @@ int main(int argc, char *argv[]) {
     });
   };
 
-  // Warm-up launch (not timed).
-  launch();
+  // Warm-up launches (not timed).
+  for (int w = 0; w < kWarmup; w++) launch();
   q.wait();
 
   double total_ms = 0.0;

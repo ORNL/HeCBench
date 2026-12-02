@@ -211,6 +211,7 @@ constexpr int kBlock = 256;
 constexpr int kMaxBlocks = 1024;
 constexpr int kTaskCap = 2048;
 constexpr int kTheta = 8;
+constexpr int kWarmup = 100;  // untimed launches before timing
 
 // One thread block per root vertex. Task record layout: W words of candidate
 // set, then cs, then np.
@@ -453,10 +454,12 @@ int main(int argc, char *argv[]) {
   CHECK_CUDA(cudaMemcpy(d_binom, binom_host.data(), binom_host.size() * sizeof(uint64_t),
                         cudaMemcpyHostToDevice));
 
-  // Warm-up launch (not timed).
-  kclique_kernel<<<grid, block>>>(g.n, n_max, d_row, d_col, d_binom, bstride, k, W,
-                                  D, cap, theta, d_block_scratch,
-                                  d_thread_scratch, d_frames, d_order, d_total, d_err);
+  // Warm-up launches (not timed).
+  for (int w = 0; w < kWarmup; w++) {
+    kclique_kernel<<<grid, block>>>(g.n, n_max, d_row, d_col, d_binom, bstride, k, W,
+                                    D, cap, theta, d_block_scratch,
+                                    d_thread_scratch, d_frames, d_order, d_total, d_err);
+  }
   CHECK_CUDA(cudaGetLastError());
   CHECK_CUDA(cudaDeviceSynchronize());
 
