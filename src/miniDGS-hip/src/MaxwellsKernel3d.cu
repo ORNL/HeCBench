@@ -1,8 +1,8 @@
 /* -*- mode: C; c-basic-offset: 8; c-indent-level: 8; c-continued-statement-offset: 8; c-label-offset: -8; -*- */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <hip/hip_runtime.h>
-
 
 static float *c_LIFT;
 static float *c_DrDsDt;
@@ -14,21 +14,30 @@ static float *c_rhsQ;
 static float *c_resQ; 
 static float *c_tmp;
 
-#ifdef DEBUG
 #define checkError(ans) { gpuAssert((ans), __FILE__, __LINE__); }
 inline void gpuAssert(hipError_t code, const char *file, int line, bool abort=true)
 {
-  if (code != hipSuccess) 
-   fprintf(stderr,"GPUassert: %s %s %d\n", hipGetErrorString(code), file, line);
+  if (code != hipSuccess) {
+    fprintf(stderr,"GPUassert: %s %s %d\n", hipGetErrorString(code), file, line);
+    if (abort) exit(code);
+  }
 }
-#else
-  #define checkError(ans) ans
-#endif
 
 extern "C"
 {
 
 #include "fem.h"
+
+/* assign one device per rank on a node */
+void gpu_set_device(int local_rank){
+  int num_devices = 0;
+  checkError(hipGetDeviceCount(&num_devices));
+  checkError(hipSetDevice(local_rank % num_devices));
+}
+
+void gpu_synchronize(void){
+  checkError(hipDeviceSynchronize());
+}
 
 double InitGPU3d(Mesh *mesh, int Nfields){
 
@@ -36,18 +45,18 @@ double InitGPU3d(Mesh *mesh, int Nfields){
   int sz = mesh->K*(BSIZE)*p_Nfields*sizeof(float); 
 
   float *f_Q = (float*) calloc(mesh->K*BSIZE*p_Nfields, sizeof(float));
-  hipMalloc  ((void**) &c_Q, sz);
-  hipMalloc  ((void**) &c_rhsQ, sz);
-  hipMalloc  ((void**) &c_resQ, sz);
-  hipMalloc  ((void**) &c_tmp, sz);
-  hipMemcpy( c_Q,    f_Q, sz, hipMemcpyHostToDevice);
-  hipMemcpy( c_rhsQ, f_Q, sz, hipMemcpyHostToDevice);
-  hipMemcpy( c_resQ, f_Q, sz, hipMemcpyHostToDevice);
-  hipMemcpy( c_tmp,  f_Q, sz, hipMemcpyHostToDevice);
-
+  checkError(hipMalloc((void**) &c_Q, sz));
+  checkError(hipMalloc((void**) &c_rhsQ, sz));
+  checkError(hipMalloc((void**) &c_resQ, sz));
+  checkError(hipMalloc((void**) &c_tmp, sz));
+  checkError(hipMemcpy(c_Q,    f_Q, sz, hipMemcpyHostToDevice));
+  checkError(hipMemcpy(c_rhsQ, f_Q, sz, hipMemcpyHostToDevice));
+  checkError(hipMemcpy(c_resQ, f_Q, sz, hipMemcpyHostToDevice));
+  checkError(hipMemcpy(c_tmp,  f_Q, sz, hipMemcpyHostToDevice));
+  free(f_Q);
 
   sz = mesh->parNtotalout*sizeof(float);
-  hipMalloc((void**) &c_partQ, sz);
+  checkError(hipMalloc((void**) &c_partQ, sz));
 
   /*  LIFT  */
    sz = p_Np*(p_Nfp)*p_Nfaces*sizeof(float);
@@ -70,9 +79,9 @@ double InitGPU3d(Mesh *mesh, int Nfields){
      }
    }
 #endif
-   hipMalloc  ((void**) &c_LIFT, sz);
-   hipMemcpy( c_LIFT, f_LIFT, sz, hipMemcpyHostToDevice);
-   
+   checkError(hipMalloc((void**) &c_LIFT, sz));
+   checkError(hipMemcpy(c_LIFT, f_LIFT, sz, hipMemcpyHostToDevice));
+   free(f_LIFT);
 
    /* DrDsDt */
    sz = BSIZE*BSIZE*4*sizeof(float);
@@ -88,10 +97,8 @@ double InitGPU3d(Mesh *mesh, int Nfields){
      }
    }
 	   
-   hipMalloc  ((void**) &c_DrDsDt, sz);
-   hipMemcpy( c_DrDsDt, h_DrDsDt, sz, hipMemcpyHostToDevice);
-   
-
+   checkError(hipMalloc((void**) &c_DrDsDt, sz));
+   checkError(hipMemcpy(c_DrDsDt, h_DrDsDt, sz, hipMemcpyHostToDevice));
    free(h_DrDsDt);
 
    /* vgeo */
@@ -113,16 +120,16 @@ double InitGPU3d(Mesh *mesh, int Nfields){
    }
 
    sz = mesh->K*12*sizeof(float);
-   hipMalloc  ((void**) &c_vgeo, sz);
-   hipMemcpy( c_vgeo, vgeo, sz, hipMemcpyHostToDevice);
-   
+   checkError(hipMalloc((void**) &c_vgeo, sz));
+   checkError(hipMemcpy(c_vgeo, vgeo, sz, hipMemcpyHostToDevice));
+   free(vgeo);
+
    /* surfinfo (vmapM, vmapP, Fscale, Bscale, nx, ny, nz, 0) */
    sz = mesh->K*p_Nfp*p_Nfaces*7*sizeof(float); 
    float* h_surfinfo = (float*) malloc(sz); 
    
    /* local-local info */
    sk = 0;
-   int skP = -1;
    double *nxk = BuildVector(mesh->Nfaces);
    double *nyk = BuildVector(mesh->Nfaces);
    double *nzk = BuildVector(mesh->Nfaces);
@@ -171,29 +178,26 @@ double InitGPU3d(Mesh *mesh, int Nfields){
      }
    }
 	   
-   hipMalloc  ((void**) &c_surfinfo, sz);
-   hipMemcpy( c_surfinfo, h_surfinfo, sz, hipMemcpyHostToDevice);
-
-
+   checkError(hipMalloc((void**) &c_surfinfo, sz));
+   checkError(hipMemcpy(c_surfinfo, h_surfinfo, sz, hipMemcpyHostToDevice));
    free(h_surfinfo);
 
    sz = mesh->parNtotalout*sizeof(int);
-   hipMalloc((void**) &(mesh->c_parmapOUT), sz);
-   hipMemcpy(mesh->c_parmapOUT,  mesh->parmapOUT, sz, hipMemcpyHostToDevice);
+   checkError(hipMalloc((void**) &(mesh->c_parmapOUT), sz));
+   checkError(hipMemcpy(mesh->c_parmapOUT,  mesh->parmapOUT, sz, hipMemcpyHostToDevice));
 
    return dt;
 }
 
-
-
-__device__ __forceinline__ float4 ld4(const float* p, int idx) {
+/* p must be 16-byte aligned */
+__device__ __forceinline__ float4 ld4(const float *__restrict__ p, int idx) {
   return *reinterpret_cast<const float4*>(p + 4 * idx);
 }
 
-__global__ void MaxwellsGPU_VOL_Kernel3D(float *g_rhsQ,
-                                         const float* g_Q,
-                                         const float* g_vgeo,
-                                         const float* g_DrDsDt){
+__global__ void MaxwellsGPU_VOL_Kernel3D(      float *__restrict__ g_rhsQ,
+                                         const float *__restrict__ g_Q,
+                                         const float *__restrict__ g_vgeo,
+                                         const float *__restrict__ g_DrDsDt){
 
   /* fastest */
   __shared__ float s_Q[p_Nfields*BSIZE];
@@ -289,11 +293,11 @@ __global__ void MaxwellsGPU_VOL_Kernel3D(float *g_rhsQ,
   g_rhsQ[m] =  (drdx*dHydr+dsdx*dHyds+dtdx*dHydt - drdy*dHxdr-dsdy*dHxds-dtdy*dHxdt); 
 }
 
-__global__ void MaxwellsGPU_SURF_Kernel3D(float *g_rhsQ,
-                                          const float* g_Q,
-                                          const float* g_partQ,
-                                          const float* g_surfinfo,
-                                          const float* g_LIFT)
+__global__ void MaxwellsGPU_SURF_Kernel3D(      float *__restrict__ g_rhsQ,
+                                          const float *__restrict__ g_Q,
+                                          const float *__restrict__ g_partQ,
+                                          const float *__restrict__ g_surfinfo,
+                                          const float *__restrict__ g_LIFT)
 {
 
   __shared__ float s_fluxQ[p_Nfields*p_Nfp*p_Nfaces];
@@ -451,6 +455,7 @@ void MaxwellsKernel3d(Mesh *mesh, float frka, float frkb, float fdt){
 
   /* evaluate volume derivatives */
   MaxwellsGPU_VOL_Kernel3D <<< BlocksPerGrid, ThreadsPerBlock >>>  (c_rhsQ, c_Q, c_vgeo, c_DrDsDt);
+  checkError(hipGetLastError());
 
   /* finalize sends and recvs, and transfer to device */
   MaxwellsMPIRecv3d(mesh, c_partQ);
@@ -464,6 +469,7 @@ void MaxwellsKernel3d(Mesh *mesh, float frka, float frkb, float fdt){
 
   /* evaluate surface contributions */
   MaxwellsGPU_SURF_Kernel3D <<< BlocksPerGrid, ThreadsPerBlock >>> (c_rhsQ, c_Q, c_partQ, c_surfinfo, c_LIFT);
+  checkError(hipGetLastError());
 
   int Ntotal = mesh->K*BSIZE*p_Nfields;
   
@@ -473,6 +479,7 @@ void MaxwellsKernel3d(Mesh *mesh, float frka, float frkb, float fdt){
   /* update RK Step */
   MaxwellsGPU_RK_Kernel3D<<< BlocksPerGrid, ThreadsPerBlock >>> 
 	  (Ntotal, c_resQ, c_rhsQ, c_Q, frka, frkb, fdt);
+  checkError(hipGetLastError());
 }
 
 void gpu_set_data3d(int K,
@@ -499,7 +506,7 @@ void gpu_set_data3d(int K,
       f_Q[n+5*BSIZE+k*BSIZE*p_Nfields] = d_Ez[n+gk*p_Np];
   }
   
-  hipMemcpy(c_Q, f_Q, BSIZE*K*p_Nfields*sizeof(float), hipMemcpyHostToDevice);
+  checkError(hipMemcpy(c_Q, f_Q, BSIZE*K*p_Nfields*sizeof(float), hipMemcpyHostToDevice));
   
   free(f_Q);
 }
@@ -510,7 +517,7 @@ void gpu_get_data3d(int K,
 
   float *f_Q = (float*) calloc(K*p_Nfields*BSIZE,sizeof(float));
   
-  hipMemcpy(f_Q, c_Q, K*BSIZE*p_Nfields*sizeof(float), hipMemcpyDeviceToHost);
+  checkError(hipMemcpy(f_Q, c_Q, K*BSIZE*p_Nfields*sizeof(float), hipMemcpyDeviceToHost));
 
   /* also load into usual data matrices */
   
@@ -531,18 +538,21 @@ void gpu_get_data3d(int K,
   }
 
   free(f_Q);
-  hipFree(c_LIFT);
-  hipFree(c_DrDsDt);
-  hipFree(c_surfinfo);
-  hipFree(c_vgeo);
-  hipFree(c_Q); 
-  hipFree(c_partQ); 
-  hipFree(c_rhsQ); 
-  hipFree(c_resQ); 
-  hipFree(c_tmp);
+  checkError(hipFree(c_LIFT));
+  checkError(hipFree(c_DrDsDt));
+  checkError(hipFree(c_surfinfo));
+  checkError(hipFree(c_vgeo));
+  checkError(hipFree(c_Q));
+  checkError(hipFree(c_partQ));
+  checkError(hipFree(c_rhsQ));
+  checkError(hipFree(c_resQ));
+  checkError(hipFree(c_tmp));
 }
 
-__global__ void partial_get_kernel3d(int Ntotal, int *g_index, float *g_partQ, const float* g_Q){
+__global__ void partial_get_kernel3d(int Ntotal,
+                                     const int   *__restrict__ g_index,
+                                           float *__restrict__ g_partQ,
+                                     const float *__restrict__ g_Q){
   
   int n = blockIdx.x * blockDim.x + threadIdx.x;
     
@@ -553,12 +563,20 @@ __global__ void partial_get_kernel3d(int Ntotal, int *g_index, float *g_partQ, c
 
 void get_partial_gpu_data3d(int Ntotal, int *g_index, float *h_partQ){
 
+  if(Ntotal==0) return;
+
   int ThreadsPerBlock = 256;
   int BlocksPerGrid = (Ntotal+ThreadsPerBlock-1)/ThreadsPerBlock;
 
   partial_get_kernel3d <<< BlocksPerGrid, ThreadsPerBlock >>> (Ntotal, g_index, c_tmp, c_Q);
+  checkError(hipGetLastError());
 
-  hipMemcpy(h_partQ, c_tmp, Ntotal*sizeof(float), hipMemcpyDeviceToHost);
+  checkError(hipMemcpy(h_partQ, c_tmp, Ntotal*sizeof(float), hipMemcpyDeviceToHost));
+}
+
+void set_partial_gpu_data3d(int Ntotal, float *c_partQ, const float *h_partQ){
+  if(Ntotal==0) return;
+  checkError(hipMemcpy(c_partQ, h_partQ, Ntotal*sizeof(float), hipMemcpyHostToDevice));
 }
 
 }

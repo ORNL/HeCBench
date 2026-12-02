@@ -59,7 +59,7 @@ void MaxwellsMPIRecv3d(Mesh *mesh, float *c_partQ){
   MPI_Waitall(Nmess, mpi_in_requests, instatus);
   
 #ifdef CUDA
-  cudaMemcpy(c_partQ, mesh->f_inQ, mesh->parNtotalout*sizeof(float), cudaMemcpyHostToDevice);
+  set_partial_gpu_data3d(mesh->parNtotalout, c_partQ, mesh->f_inQ);
 #endif
 
   MPI_Waitall(Nmess, mpi_out_requests, outstatus);

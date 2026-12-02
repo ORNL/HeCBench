@@ -15,8 +15,16 @@ int main(int argc, char **argv){
   MPI_Comm_rank(MPI_COMM_WORLD, &procid);
   MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
 
-#ifdef CUDA  
-  cudaSetDevice(0);
+#ifdef CUDA
+  {
+    MPI_Comm node_comm;
+    int local_rank;
+    MPI_Comm_split_type(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, procid,
+                        MPI_INFO_NULL, &node_comm);
+    MPI_Comm_rank(node_comm, &local_rank);
+    MPI_Comm_free(&node_comm);
+    gpu_set_device(local_rank);
+  }
 #endif
 
   /* (parallel) read part of fem mesh from file */

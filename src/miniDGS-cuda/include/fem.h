@@ -83,9 +83,16 @@ void gpu_get_data3d(int K,
 double InitGPU2d(Mesh *mesh, int Nfields);
 double InitGPU3d(Mesh *mesh, int Nfields);
 
+void gpu_set_device(int local_rank);
+void gpu_synchronize(void);
+void get_partial_gpu_data3d(int Ntotal, int *g_index, float *h_partQ);
+void set_partial_gpu_data3d(int Ntotal, float *c_partQ, const float *h_partQ);
+
 /* CPU functions */
 void cpu_set_data2d(Mesh *mesh, double *Hx, double *Hy, double *Ez);
 void cpu_set_data3d(Mesh *mesh, double *Hx, double *Hy, double *Hz,
+		                double *Ex, double *Ey, double *Ez);
+void cpu_get_data3d(Mesh *mesh, double *Hx, double *Hy, double *Hz,
 		                double *Ex, double *Ey, double *Ez);
 
 double InitCPU2d(Mesh *mesh, int Nfields);
@@ -100,10 +107,4 @@ void MaxwellsRHS3d(Mesh *mesh, float frka, float frkb, float fdt);
 
 void MaxwellsRun2d(Mesh *mesh, double FinalTime, double dt);
 void MaxwellsRun3d(Mesh *mesh, double FinalTime, double dt);
-
-/* CUDA  headers */
-#ifdef CUDA
-#include <cuda.h>
-#include <cuda_runtime_api.h>
-#endif
 

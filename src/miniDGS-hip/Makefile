@@ -8,24 +8,25 @@ HDRDIR  = ./include
 
 # adjust this for your system
 OPENMPI_BINDIR ?= /usr/lib64/openmpi3/bin
-HIPCC   ?= hipcc
-ROCM_PATH ?= $(shell hipconfig --rocmpath 2>/dev/null)
+ROCM_PATH ?= $(or $(shell hipconfig --rocmpath 2>/dev/null),/opt/rocm)
 LAUNCHER  ?=
 
 # set options for this machine
 # specify which compilers to use for c and linking
 CC	= $(OPENMPI_BINDIR)/mpicc
 LD	= $(OPENMPI_BINDIR)/mpicc
-FAST    = -O3
+HIPCC	= $(ROCM_PATH)/bin/hipcc
+#DEBUG   = -g -DDEBUG
+FAST    = -O3 -ffast-math
 
 # compiler flags to be used (set to compile with debugging on)
-CFLAGS = -Dp_N=$(N) -DNDG3d -DHIP -I$(HDRDIR) -O3 -I$(ROCM_PATH)/include -D__HIP_PLATFORM_AMD__
+CFLAGS = -Dp_N=$(N) -DNDG3d -DHIP -I$(HDRDIR) -O3
 
 # link flags to be used
 LDFLAGS	= -I$(HDRDIR) -O3
 
 # libraries to be linked in
-LIBS	= -lm -L./3rdParty/ParMetis-3.1/ -lparmetis -lmetis -L$(ROCM_PATH)/lib -lamdhip64
+LIBS	= -lm -L./3rdParty/ParMetis-3.1/ -lparmetis -lmetis -L$(ROCM_PATH)/lib -lamdhip64 -lstdc++
 
 # types of files we are going to construct rules for
 .SUFFIXES: .c .cu
@@ -34,7 +35,7 @@ LIBS	= -lm -L./3rdParty/ParMetis-3.1/ -lparmetis -lmetis -L$(ROCM_PATH)/lib -lam
 .c.o:
 	$(CC) $(CFLAGS) -o $*.o -c $*.c
 .cu.o:
-	$(HIPCC) $(CFLAGS) $(FAST) -o $*.o -c $*.cu
+	$(HIPCC) -std=c++17 -Wall $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cu
 
 # list of objects to be compiled
 OBJS    = \
