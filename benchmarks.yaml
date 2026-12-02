@@ -14,6 +14,14 @@
 #       timeout: Timeout in seconds (default: 300)
 #
 
+abacus:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'ABACUS: PASS'
+    args: ["1024", "4", "4096", "0.15", "1"]
+    timeout: 300
+
 accuracy:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -45,12 +53,12 @@ adamw:
 
 addBiasQKV:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 addBiasResidualLayerNorm:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 adjacent:
@@ -152,6 +160,11 @@ asta:
     args: []
     timeout: 300
 
+asyncAllocation:
+  categories: [language]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 atan2:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -215,8 +228,28 @@ attention:
     args: ["8192", "8192", "0", "5"]
     timeout: 300
 
+attention-paged:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+attentionMergeState:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 attentionMultiHead:
   categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+attentionMultiHeadKVCache:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+awbarrier:
+  categories: [language]
   models: [cuda, hip, sycl]
   # No test metadata available
 
@@ -227,6 +260,11 @@ axhelm:
     regex: '(?:elapsed time=)([0-9.+-e]+)(?: )'
     args: ["3", "8000", "100"]
     timeout: 300
+
+axpby:
+  categories: [math]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
 
 b+tree:
   categories: [algorithms]
@@ -254,6 +292,11 @@ backprop:
     args: ["65536"]
     timeout: 300
 
+base64e:
+  categories: [encoding]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 bezier-surface:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -267,6 +310,11 @@ bfs:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+bgmv:
+  categories: [math]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 bh:
   categories: [algorithms]
   models: [cuda, hip, sycl]
@@ -277,7 +325,7 @@ bh:
 
 bicgstab:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 bilateral:
@@ -290,7 +338,7 @@ bilateral:
 
 bincount:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 binomial:
@@ -340,9 +388,14 @@ blas-dot:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+blas-fp4gemm:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 blas-fp8gemm:
   categories: [math]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 blas-gemm:
@@ -370,8 +423,28 @@ blas-gemmStridedBatched:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+blas-groupgemm:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+blas-mxfp6gemm:
+  categories: [math]
+  models: [cuda, hip]
+  # No test metadata available
+
+blas-mxfp8gemm:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 blockAccess:
   categories: [algorithms]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+blockScan:
+  categories: [language]
   models: [cuda, hip, sycl]
   # No test metadata available
 
@@ -413,6 +486,11 @@ boxfilter:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["../boxfilter-sycl/data/lenaRGB.ppm", "10000"]
     timeout: 300
+
+braycurtis:
+  categories: [algorithms]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 bscan:
   categories: [algorithms]
@@ -567,7 +645,7 @@ clink:
 
 clock:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 cm:
@@ -641,6 +719,14 @@ concurrentKernels:
   test:
     regex: '(?:Measured time for sample = )([0-9.+-e]+)(?:s)'
     args: ["4"]
+    timeout: 300
+
+condor:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'PASS'
+    args: ["--nx", "8", "--ny", "8", "--nz", "10", "--nodes", "65", "--iters", "1", "--warmup", "0"]
     timeout: 300
 
 contract:
@@ -800,7 +886,7 @@ diamond:
 
 dispatch:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 distort:
@@ -826,6 +912,11 @@ dp:
     args: ["10000000", "10"]
     timeout: 300
 
+dp4a:
+  categories: [language]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 dpid:
   categories: [algorithms]
   models: [cuda, hip, sycl]
@@ -843,7 +934,7 @@ dslash:
 
 dwconv:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of dwconv2d_forward kernel: )([0-9.+-e]+)(?: \(ms\))'
     args: ["128", "16", "224", "224", "100"]
@@ -945,7 +1036,7 @@ extrema:
 
 f16atomic:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 f16max:
@@ -955,11 +1046,16 @@ f16max:
 
 f16sp:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["100000"]
     timeout: 300
+
+f8cast:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 face:
   categories: [algorithms]
@@ -1061,7 +1157,7 @@ frna:
 
 fsm:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [cuda, hip, sycl]
   test:
     regex: '([0-9.+-e]+)(?:\s*#runtime \[s\])'
     args: ["65536"]
@@ -1139,7 +1235,7 @@ gels:
 
 gelu:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of vectorized kernel )([0-9.+-e]+)(?: \(ms\))'
     args: ["512", "8192", "512", "100"]
@@ -1166,6 +1262,11 @@ gerbil:
 gibbs:
   categories: [algorithms]
   models: [cuda, hip, sycl]
+  # No test metadata available
+
+gis:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 glu:
@@ -1212,6 +1313,11 @@ grep:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+groupnorm:
+  categories: [imaging]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 grrt:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1222,12 +1328,25 @@ gru:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+gru2:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 gsplat3d:
   categories: [imaging]
   models: [cuda, hip, sycl]
   test:
     regex: '(?:Average execution time of the optimized kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["4096", "128", "128", "10"]
+    timeout: 300
+
+gsplat4d:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?s)MPM step: PASS.*4D preprocess \([0-9]+ of [0-9]+ gaussians visible\): PASS.*Rasterizer: PASS'
+    args: ["200000", "1280", "720", "100"]
     timeout: 300
 
 haccmk:
@@ -1237,6 +1356,11 @@ haccmk:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["1000"]
     timeout: 300
+
+hadamard:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 halo-finder:
   categories: [algorithms]
@@ -1291,6 +1415,14 @@ henry:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
+
+heun:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["1", "1", "4", "8", "8", "4"]
+    timeout: 300
 
 hexciton:
   categories: [algorithms]
@@ -1368,6 +1500,14 @@ idivide:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+index-shuffle:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'PASS'
+    args: ["2048", "128", "4", "1"]
+    timeout: 300
+
 interleave:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1430,6 +1570,11 @@ jacobi:
     args: []
     timeout: 300
 
+jacobian:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 jenkins-hash:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1442,6 +1587,14 @@ kalman:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
+
+kda:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: ms)'
+    args: ["8", "1024", "100"]
+    timeout: 300
 
 keccaktreehash:
   categories: [algorithms]
@@ -1486,6 +1639,14 @@ kurtosis:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+laghos-force:
+  categories: [simulation]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'laghos-force: PASS'
+    args: ["--elements", "128", "--iters", "2", "--warmup", "1"]
+    timeout: 300
+
 lanczos:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1527,7 +1688,7 @@ lavaMD:
 
 layernorm:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 layout:
@@ -1602,7 +1763,7 @@ linearprobing:
 
 local-ht:
   categories: [bioinformatics]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 log2:
@@ -1622,12 +1783,12 @@ logic-resim:
 
 logic-rewrite:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 logprob:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of kernels: )([0-9.+-e]+)(?: \(us\))'
     args: ["100", "128", "60000", "100"]
@@ -1688,6 +1849,14 @@ lzss:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+mace:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average total time: )([0-9.+-e]+)(?: ms)'
+    args: ["--fixture", "../data/hydragnn-sc26/mace_pipeline_capture.macepipe", "--warmup", "100", "--repeat", "100"]
+    timeout: 300
 
 mallocFree:
   categories: [algorithms]
@@ -1798,6 +1967,11 @@ medianfilter:
     args: ["../medianfilter-sycl/data/SierrasRGB.ppm", "1000"]
     timeout: 300
 
+megablocks:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 memcpy:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1815,6 +1989,11 @@ merge:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
     args: ["100000", "100"]
     timeout: 300
+
+mergeVS:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
 
 merkle:
   categories: [algorithms]
@@ -1890,7 +2069,7 @@ minkowski:
 
 minmax:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 mis:
@@ -1901,6 +2080,16 @@ mis:
 mixbench:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+mlaDecode:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+mlp:
+  categories: [ml]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 mmcsf:
@@ -1918,7 +2107,25 @@ mnist:
 
 moe:
   categories: [algorithms]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+moe-align:
+  categories: [ml]
   models: [cuda, hip, sycl]
+  # No test metadata available
+
+moe-combine:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'moe-combine: PASS'
+    args: ["--tokens", "32", "--hidden", "128", "--topk", "8", "--iters", "2", "--warmup", "1"]
+    timeout: 300
+
+moe-sum:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 morphology:
@@ -1987,6 +2194,11 @@ multinomial:
     regex: '(?:Average execution time of sampleMultinomialOnce kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["65536", "2048", "100"]
     timeout: 300
+
+muon:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 murmurhash3:
   categories: [algorithms]
@@ -2082,7 +2294,7 @@ openmp:
 
 opticalFlow:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 overlap:
@@ -2100,6 +2312,11 @@ overlay:
     regex: '(?:Total kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["640", "480"]
     timeout: 300
+
+oziMMU:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 p2p:
   categories: [algorithms]
@@ -2218,6 +2435,11 @@ pns:
     args: ["5000", "100", "100"]
     timeout: 300
 
+pointerchase:
+  categories: [language]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 pointwise:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2262,6 +2484,11 @@ projectile:
 pso:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+putget:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 qem:
@@ -2346,11 +2573,16 @@ recursiveGaussian:
 
 relu:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 remap:
   categories: [algorithms]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+reshapeKVCache:
+  categories: [bandwidth]
   models: [cuda, hip, sycl]
   # No test metadata available
 
@@ -2386,7 +2618,17 @@ ring:
 
 rle:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+rmsnorm:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+rmsnorm-quant:
+  categories: [ml]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 rmsnorm-rope:
@@ -2415,7 +2657,7 @@ romberg:
 
 rotary:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 rowwiseMoments:
@@ -2527,6 +2769,11 @@ scel:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+schur-complement:
+  categories: [math]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 score:
   categories: [algorithms]
   models: [cuda, hip, sycl]
@@ -2536,6 +2783,14 @@ sddmm-batch:
   categories: [algorithms]
   models: [cuda, hip]
   # No test metadata available
+
+sdma:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["2"]
+    timeout: 300
 
 seam-carving:
   categories: [algorithms]
@@ -2552,10 +2807,23 @@ segment-reduce:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+segment-reduce2:
+  categories: [compression]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 segsort:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+shampoo:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["33", "31", "3", "1"]
+    timeout: 300
 
 sheath:
   categories: [algorithms]
@@ -2578,6 +2846,11 @@ shuffle:
 si:
   categories: [algorithms]
   models: [cuda, hip, sycl]
+  # No test metadata available
+
+silu:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 simpleMultiDevice:
@@ -2723,7 +2996,7 @@ sps2d:
 
 spsm:
   categories: [algorithms]
-  models: [cuda, hip]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 spsort:
@@ -2751,6 +3024,19 @@ ssim:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+ssm:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
+ssm2:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["1"]
+    timeout: 300
+
 sss:
   categories: [algorithms]
   models: [cuda, hip, sycl]
@@ -2776,6 +3062,19 @@ stencil1d:
 
 stencil3d:
   categories: [algorithms]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+stiff-ode:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'stiff-ode: PASS'
+    args: ["--zones", "2", "--iters", "1", "--steps", "2", "--warmup", "0"]
+    timeout: 300
+
+storeKVCache:
+  categories: [bandwidth]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
@@ -2817,6 +3116,11 @@ su3:
     args: []
     timeout: 300
 
+sundials:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 surfel:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2827,18 +3131,28 @@ svd3x3:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+svt:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'Raycast: PASS'
+    args: ["12", "1280", "720", "100"]
+    timeout: 300
+
 sw4ck:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
-swish:
-  categories: [algorithms]
+swiglu-oai:
+  categories: [ml]
   models: [cuda, hip, omp, sycl]
-  test:
-    regex: '(?:Average execution time of SwishGradient kernel: )([0-9.+-e]+)(?: \(us\))'
-    args: ["10000000", "1000"]
-    timeout: 300
+  # No test metadata available
+
+tbe:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
 
 tensorAccessor:
   categories: [algorithms]
@@ -2865,6 +3179,11 @@ thomas:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+threadcpy:
+  categories: [bandwidth]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
 threadfence:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2881,6 +3200,11 @@ tissue:
 tonemapping:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+topk:
+  categories: [sorting]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 tpacf:
@@ -2909,6 +3233,11 @@ tridiagonal:
     args: ["-num_systems=30000"]
     timeout: 300
 
+trimul:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 tsa:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2924,14 +3253,29 @@ tsp:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+twell:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 unfold:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+upsample:
+  categories: [imaging]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available
 
 urng:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+vadd:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 vanGenuchten:
@@ -2941,6 +3285,11 @@ vanGenuchten:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["256", "256", "256", "1000"]
     timeout: 300
+
+vdi:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
 
 vmc:
   categories: [algorithms]
@@ -2977,6 +3326,11 @@ warpsort:
 
 wedford:
   categories: [algorithms]
+  models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+wenofv:
+  categories: [simulation]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
@@ -3051,5 +3405,5 @@ zmddft:
 
 zoom:
   categories: [algorithms]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   # No test metadata available

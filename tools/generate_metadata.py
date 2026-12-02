@@ -57,6 +57,59 @@ CATEGORY_PATTERNS = {
 }
 
 
+# Keywords accepted by add_hecbench_benchmark() (see cmake/modules/BenchmarkMacros.cmake)
+CMAKE_KEYWORDS = {
+    "NAME", "MODEL", "TEST_REGEX", "TEST_TIMEOUT", "ENABLE_FASTMATH", "C_AS_CXX",
+    "SOURCES", "CATEGORIES", "COMPILE_OPTIONS", "LINK_LIBRARIES", "INCLUDE_DIRS",
+    "TEST_ARGS",
+}
+
+
+def parse_benchmark_call(text: str) -> dict:
+    """Parse the first add_hecbench_benchmark(...) call into {KEYWORD: [values]}."""
+    start = re.search(r'add_hecbench_benchmark\s*\(', text)
+    if not start:
+        return {}
+
+    # Tokenize up to the matching ')', honouring quoted strings and comments
+    tokens = []
+    i, depth = start.end(), 1
+    while i < len(text) and depth > 0:
+        c = text[i]
+        if c == '#':
+            while i < len(text) and text[i] != '\n':
+                i += 1
+        elif c == '"':
+            j = i + 1
+            while j < len(text) and text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            tokens.append(text[i + 1:j])
+            i = j + 1
+        elif c == '(':
+            depth += 1
+            i += 1
+        elif c == ')':
+            depth -= 1
+            i += 1
+        elif c.isspace():
+            i += 1
+        else:
+            j = i
+            while j < len(text) and not text[j].isspace() and text[j] not in '()"#':
+                j += 1
+            tokens.append(text[i:j])
+            i = j
+
+    args, key = {}, None
+    for tok in tokens:
+        if tok in CMAKE_KEYWORDS:
+            key = tok
+            args[key] = []
+        elif key:
+            args[key].append(tok)
+    return args
+
+
 def load_subset_json() -> dict:
     """Load the existing subset.json benchmark metadata."""
     if not SUBSET_JSON.exists():
@@ -92,11 +145,8 @@ def discover_benchmarks() -> dict:
         # Try to extract categories from CMakeLists.txt
         cmake_file = entry / "CMakeLists.txt"
         if cmake_file.exists():
-            content = cmake_file.read_text()
-            cat_match = re.search(r'CATEGORIES\s+([^\)]+)', content)
-            if cat_match:
-                cats = cat_match.group(1).split()
-                benchmarks[name]["categories"].update(cats)
+            args = parse_benchmark_call(cmake_file.read_text())
+            benchmarks[name]["categories"].update(args.get("CATEGORIES", []))
 
     return benchmarks
 
