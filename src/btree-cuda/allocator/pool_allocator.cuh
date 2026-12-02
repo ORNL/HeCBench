@@ -72,10 +72,10 @@ class PoolAllocator {
   __host__ __device__ uint32_t getOffset() { return *d_count; }
 
  private:
-  uint32_t* d_pool;
+  uint32_t* d_pool = nullptr;
 
   static constexpr uint64_t NODE_SIZE = 32;
   static constexpr uint64_t MAX_NODES = 1 << 25;
   static constexpr uint64_t MAX_SIZE = MAX_NODES * NODE_SIZE;  // 4 GBs of memory
-  uint32_t* d_count;
+  uint32_t* d_count = nullptr;
 };
