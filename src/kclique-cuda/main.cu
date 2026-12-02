@@ -457,26 +457,21 @@ int main(int argc, char *argv[]) {
   CHECK_CUDA(cudaMemcpy(d_binom, binom_host.data(), binom_host.size() * sizeof(uint64_t),
                         cudaMemcpyHostToDevice));
 
-  cudaEvent_t start, stop;
-  CHECK_CUDA(cudaEventCreate(&start));
-  CHECK_CUDA(cudaEventCreate(&stop));
-
-  float total_ms = 0.f;
+  double total_ms = 0.0;
   unsigned long long result = 0;
   int err = 0;
   for (int r = 0; r < repeat; r++) {
     CHECK_CUDA(cudaMemset(d_total, 0, sizeof(unsigned long long)));
     CHECK_CUDA(cudaMemset(d_err, 0, sizeof(int)));
-    CHECK_CUDA(cudaEventRecord(start));
+    CHECK_CUDA(cudaDeviceSynchronize());
+    auto t0 = std::chrono::high_resolution_clock::now();
     kclique_kernel<<<grid, block>>>(g.n, n_max, d_row, d_col, d_binom, bstride, k, W,
                                     D, cap, theta, d_block_scratch,
                                     d_thread_scratch, d_frames, d_order, d_total, d_err);
-    CHECK_CUDA(cudaEventRecord(stop));
-    CHECK_CUDA(cudaEventSynchronize(stop));
     CHECK_CUDA(cudaGetLastError());
-    float ms = 0.f;
-    CHECK_CUDA(cudaEventElapsedTime(&ms, start, stop));
-    total_ms += ms;
+    CHECK_CUDA(cudaDeviceSynchronize());
+    auto t1 = std::chrono::high_resolution_clock::now();
+    total_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
     CHECK_CUDA(cudaMemcpy(&result, d_total, sizeof(result), cudaMemcpyDeviceToHost));
     CHECK_CUDA(cudaMemcpy(&err, d_err, sizeof(err), cudaMemcpyDeviceToHost));
     if (err) {
@@ -491,8 +486,6 @@ int main(int argc, char *argv[]) {
   const bool pass = (static_cast<uint64_t>(result) == expected);
   printf("%s\n", pass ? "PASS" : "FAIL");
 
-  CHECK_CUDA(cudaEventDestroy(start));
-  CHECK_CUDA(cudaEventDestroy(stop));
   CHECK_CUDA(cudaFree(d_row));
   CHECK_CUDA(cudaFree(d_col));
   CHECK_CUDA(cudaFree(d_order));

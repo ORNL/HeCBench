@@ -457,26 +457,21 @@ int main(int argc, char *argv[]) {
   CHECK_HIP(hipMemcpy(d_binom, binom_host.data(), binom_host.size() * sizeof(uint64_t),
                         hipMemcpyHostToDevice));
 
-  hipEvent_t start, stop;
-  CHECK_HIP(hipEventCreate(&start));
-  CHECK_HIP(hipEventCreate(&stop));
-
-  float total_ms = 0.f;
+  double total_ms = 0.0;
   unsigned long long result = 0;
   int err = 0;
   for (int r = 0; r < repeat; r++) {
     CHECK_HIP(hipMemset(d_total, 0, sizeof(unsigned long long)));
     CHECK_HIP(hipMemset(d_err, 0, sizeof(int)));
-    CHECK_HIP(hipEventRecord(start));
+    CHECK_HIP(hipDeviceSynchronize());
+    auto t0 = std::chrono::high_resolution_clock::now();
     kclique_kernel<<<grid, block>>>(g.n, n_max, d_row, d_col, d_binom, bstride, k, W,
                                     D, cap, theta, d_block_scratch,
                                     d_thread_scratch, d_frames, d_order, d_total, d_err);
-    CHECK_HIP(hipEventRecord(stop));
-    CHECK_HIP(hipEventSynchronize(stop));
     CHECK_HIP(hipGetLastError());
-    float ms = 0.f;
-    CHECK_HIP(hipEventElapsedTime(&ms, start, stop));
-    total_ms += ms;
+    CHECK_HIP(hipDeviceSynchronize());
+    auto t1 = std::chrono::high_resolution_clock::now();
+    total_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
     CHECK_HIP(hipMemcpy(&result, d_total, sizeof(result), hipMemcpyDeviceToHost));
     CHECK_HIP(hipMemcpy(&err, d_err, sizeof(err), hipMemcpyDeviceToHost));
     if (err) {
@@ -491,8 +486,6 @@ int main(int argc, char *argv[]) {
   const bool pass = (static_cast<uint64_t>(result) == expected);
   printf("%s\n", pass ? "PASS" : "FAIL");
 
-  CHECK_HIP(hipEventDestroy(start));
-  CHECK_HIP(hipEventDestroy(stop));
   CHECK_HIP(hipFree(d_row));
   CHECK_HIP(hipFree(d_col));
   CHECK_HIP(hipFree(d_order));
