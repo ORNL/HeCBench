@@ -1,0 +1,28 @@
+# ------------------------------------------------------------------------
+# see the copyright information for MIDG in LICENSE
+# MIDG: a MIni Discontinuous Galerkin solver for CPUs or GPUS with MPI parallelism
+# Copyright (c) 2008, Tim Warburton
+# http://www.nudg.org
+# ------------------------------------------------------------------------
+
+# The following simulation codes all run in parallel
+# using ParMetis for mesh partitioning and MPI for
+# parallel computation.
+
+# Set OPENMPI_BINDIR to the bin directory of an MPI installation,
+# then compile the ParMetis library
+cd 3rdParty/ParMetis-3.1/
+make OPENMPI_BINDIR=<path to MPI bin>/
+
+# Build the solver
+make OPENMPI_BINDIR=<path to MPI bin>
+
+# Run the various configurations (in parallel using MPI) with sample meshes:
+mpirun -np 2 ./main Meshes/FS_K01022.neu
+
+# Each MPI rank uses one GPU device on its node
+# (local rank modulo the number of devices; see src/MaxwellsDriver3d.c).
+#
+# More datasets can be downloaded at 
+# https://github.com/gpgpu-sim/ispass2009-benchmarks/DG
+# ------------------------------------------------------------------------

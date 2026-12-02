@@ -1841,7 +1841,7 @@ michalewicz:
 
 miniDGS:
   categories: [algorithms]
-  models: [cuda]
+  models: [cuda, sycl]
   # No test metadata available
 
 miniFE:
