@@ -124,6 +124,12 @@ Each benchmark falls into a single category. While such classification is not ac
       
       Navigate to a benchmark in HIP (benchmark-hip) and type  
       `make run`
+
+      NOTE: on ROCm 10.3 and newer, benchmarks that use hipCUB or rocThrust need libhipcxx,
+      which ROCm installs in a separate include root. Set EXTRA_CFLAGS before building:
+      `export EXTRA_CFLAGS="-isystem $ROCM_PATH/include/hipccl"`
+      Without it the build fails with `"libhipcxx could not be found"` or `Could not find libhipcxx!`.
+      Earlier ROCm releases do not need this, and the flag is harmless there.
       
       Navigate to a benchmark in SYCL (benchmark-sycl) and type   
       `make CUDA=yes CUDA_ARCH=sm_70 run`         (targeting an NVIDIA GPU with clang++)
