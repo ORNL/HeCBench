@@ -984,7 +984,7 @@ Early results are shown [here](results/README.md)
   Fused recurrent Kimi Delta Attention forward pass (https://github.com/fla-org/flash-linear-attention)
 
 ### kclique (cuda)
-  Exact k-clique counting with pivot-based recursion on a degeneracy-ordered DAG, one thread block per root vertex (algorithm of Clover/Calico, https://github.com/AluruLab/Calico). The cover-based pivoting and complement independent-set counting of the paper are not ported. Counts are 64-bit (3 <= k <= 64). The result is checked against an independent host counter on a synthetic R-MAT graph.
+  Exact k-clique counting with pivot-based recursion on a degeneracy-ordered graph, following Clover/Calico (https://github.com/AluruLab/Calico) without the paper's cover-based pivoting and complement independent-set counting.
 
 ### keccaktreehash (cuda)
   A Keccak tree hash function (http://sites.google.com/site/keccaktreegpu/)
