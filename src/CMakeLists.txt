@@ -213,6 +213,7 @@ set(HECBENCH_POC_BENCHMARKS
     jaccard
     jenkins-hash
     kalman
+    kclique
     kda
     keccaktreehash
     keogh
