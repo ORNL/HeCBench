@@ -140,14 +140,18 @@ __global__ void init()
 // a) Subtracting the row by the minimum in each row
 const int n_rows_per_block = n / n_blocks_reduction;
 
+// Keep the block-wide barriers for portability. Starting at the barrier
+// after the offset-32 step, any remaining shared-memory dependencies are
+// within the first warp. __syncwarp(mask) could replace those barriers
+// if the mask covers the participating lanes and every named lane calls it
+// outside the per-step lane predicate.
 __device__ void min_in_rows_warp_reduce(data* sdata, int tid) {
-  data v = sdata[tid];
-  if (n_threads_reduction >= 64 && n_rows_per_block < 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 32 && n_rows_per_block < 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 16 && n_rows_per_block < 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 8 && n_rows_per_block < 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 4 && n_rows_per_block < 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 2 && n_rows_per_block < 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 64 && n_rows_per_block < 64) { if (tid < 32) sdata[tid] = min(sdata[tid], sdata[tid + 32]); __syncthreads(); }
+  if (n_threads_reduction >= 32 && n_rows_per_block < 32) { if (tid < 16) sdata[tid] = min(sdata[tid], sdata[tid + 16]); __syncthreads(); }
+  if (n_threads_reduction >= 16 && n_rows_per_block < 16) { if (tid < 8) sdata[tid] = min(sdata[tid], sdata[tid + 8]); __syncthreads(); }
+  if (n_threads_reduction >= 8 && n_rows_per_block < 8) { if (tid < 4) sdata[tid] = min(sdata[tid], sdata[tid + 4]); __syncthreads(); }
+  if (n_threads_reduction >= 4 && n_rows_per_block < 4) { if (tid < 2) sdata[tid] = min(sdata[tid], sdata[tid + 2]); __syncthreads(); }
+  if (n_threads_reduction >= 2 && n_rows_per_block < 2) { if (tid < 1) sdata[tid] = min(sdata[tid], sdata[tid + 1]); __syncthreads(); }
 }
 
 __global__ void calc_min_in_rows()
@@ -175,21 +179,25 @@ __global__ void calc_min_in_rows()
   if (n_threads_reduction >= 512 && n_rows_per_block < 512) { if (tid < 256) { sdata[tid] = min(sdata[tid], sdata[tid + 256]); } __syncthreads(); }
   if (n_threads_reduction >= 256 && n_rows_per_block < 256) { if (tid < 128) { sdata[tid] = min(sdata[tid], sdata[tid + 128]); } __syncthreads(); }
   if (n_threads_reduction >= 128 && n_rows_per_block < 128) { if (tid <  64) { sdata[tid] = min(sdata[tid], sdata[tid + 64]); } __syncthreads(); }
-  if (tid < 32) min_in_rows_warp_reduce(sdata, tid);
+  min_in_rows_warp_reduce(sdata, tid);
   if (tid < n_rows_per_block) min_in_rows[bid*n_rows_per_block + tid] = sdata[tid];
 }
 
 // a) Subtracting the column by the minimum in each column
 const int n_cols_per_block = n / n_blocks_reduction;
 
+// Keep the block-wide barriers for portability. Starting at the barrier
+// after the offset-32 step, any remaining shared-memory dependencies are
+// within the first warp. __syncwarp(mask) could replace those barriers
+// if the mask covers the participating lanes and every named lane calls it
+// outside the per-step lane predicate.
 __device__ void min_in_cols_warp_reduce(data* sdata, int tid) {
-  data v = sdata[tid];
-  if (n_threads_reduction >= 64 && n_cols_per_block < 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 32 && n_cols_per_block < 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 16 && n_cols_per_block < 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 8 && n_cols_per_block < 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 4 && n_cols_per_block < 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (n_threads_reduction >= 2 && n_cols_per_block < 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (n_threads_reduction >= 64 && n_cols_per_block < 64) { if (tid < 32) sdata[tid] = min(sdata[tid], sdata[tid + 32]); __syncthreads(); }
+  if (n_threads_reduction >= 32 && n_cols_per_block < 32) { if (tid < 16) sdata[tid] = min(sdata[tid], sdata[tid + 16]); __syncthreads(); }
+  if (n_threads_reduction >= 16 && n_cols_per_block < 16) { if (tid < 8) sdata[tid] = min(sdata[tid], sdata[tid + 8]); __syncthreads(); }
+  if (n_threads_reduction >= 8 && n_cols_per_block < 8) { if (tid < 4) sdata[tid] = min(sdata[tid], sdata[tid + 4]); __syncthreads(); }
+  if (n_threads_reduction >= 4 && n_cols_per_block < 4) { if (tid < 2) sdata[tid] = min(sdata[tid], sdata[tid + 2]); __syncthreads(); }
+  if (n_threads_reduction >= 2 && n_cols_per_block < 2) { if (tid < 1) sdata[tid] = min(sdata[tid], sdata[tid + 1]); __syncthreads(); }
 }
 
 __global__ void calc_min_in_cols()
@@ -221,7 +229,7 @@ __global__ void calc_min_in_cols()
     if (tid < 128) { sdata[tid] = min(sdata[tid], sdata[tid + 128]); } __syncthreads(); }
   if (n_threads_reduction >= 128 && n_cols_per_block < 128) {
     if (tid <  64) { sdata[tid] = min(sdata[tid], sdata[tid + 64]); } __syncthreads(); }
-  if (tid < 32) min_in_cols_warp_reduce(sdata, tid);
+  min_in_cols_warp_reduce(sdata, tid);
   if (tid < n_cols_per_block) min_in_cols[bid*n_cols_per_block + tid] = sdata[tid];
 }
 
@@ -453,15 +461,19 @@ __global__ void step_5b()
 // row, and subtract it from every element of each uncovered column.
 // Return to Step 4 without altering any stars, primes, or covered lines.
 
+// Keep the block-wide barriers for portability. Starting at the barrier
+// after the offset-32 step, any remaining shared-memory dependencies are
+// within the first warp. __syncwarp(mask) could replace those barriers
+// if the mask covers the participating lanes and every named lane calls it
+// outside the per-step lane predicate.
 template <unsigned int blockSize>
 __device__ void min_warp_reduce(data* sdata, int tid) {
-  data v = sdata[tid];
-  if (blockSize >= 64) { v = min(v, sdata[tid + 32]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (blockSize >= 32) { v = min(v, sdata[tid + 16]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (blockSize >= 16) { v = min(v, sdata[tid + 8]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (blockSize >= 8) { v = min(v, sdata[tid + 4]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (blockSize >= 4) { v = min(v, sdata[tid + 2]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
-  if (blockSize >= 2) { v = min(v, sdata[tid + 1]); __syncwarp(); sdata[tid] = v; __syncwarp(); }
+  if (blockSize >= 64) { if (tid < 32) sdata[tid] = min(sdata[tid], sdata[tid + 32]); __syncthreads(); }
+  if (blockSize >= 32) { if (tid < 16) sdata[tid] = min(sdata[tid], sdata[tid + 16]); __syncthreads(); }
+  if (blockSize >= 16) { if (tid < 8) sdata[tid] = min(sdata[tid], sdata[tid + 8]); __syncthreads(); }
+  if (blockSize >= 8) { if (tid < 4) sdata[tid] = min(sdata[tid], sdata[tid + 4]); __syncthreads(); }
+  if (blockSize >= 4) { if (tid < 2) sdata[tid] = min(sdata[tid], sdata[tid + 2]); __syncthreads(); }
+  if (blockSize >= 2) { if (tid < 1) sdata[tid] = min(sdata[tid], sdata[tid + 1]); __syncthreads(); }
 }
 
 template <unsigned int blockSize>  // blockSize is the size of a block of threads
@@ -494,7 +506,7 @@ __device__ void min_reduce1(volatile data *g_idata, volatile data *g_odata, unsi
   if (blockSize >= 512) { if (tid < 256) { sdata[tid] = min(sdata[tid], sdata[tid + 256]); } __syncthreads(); }
   if (blockSize >= 256) { if (tid < 128) { sdata[tid] = min(sdata[tid], sdata[tid + 128]); } __syncthreads(); }
   if (blockSize >= 128) { if (tid <  64) { sdata[tid] = min(sdata[tid], sdata[tid + 64]); } __syncthreads(); }
-  if (tid < 32) min_warp_reduce<blockSize>(sdata, tid);
+  min_warp_reduce<blockSize>(sdata, tid);
   if (tid == 0) g_odata[blockIdx.x] = sdata[0];
 }
 
@@ -510,7 +522,7 @@ __device__ void min_reduce2(volatile data *g_idata, volatile data *g_odata, unsi
   if (blockSize >= 512) { if (tid < 256) { sdata[tid] = min(sdata[tid], sdata[tid + 256]); } __syncthreads(); }
   if (blockSize >= 256) { if (tid < 128) { sdata[tid] = min(sdata[tid], sdata[tid + 128]); } __syncthreads(); }
   if (blockSize >= 128) { if (tid <  64) { sdata[tid] = min(sdata[tid], sdata[tid + 64]); } __syncthreads(); }
-  if (tid < 32) min_warp_reduce<blockSize>(sdata, tid);
+  min_warp_reduce<blockSize>(sdata, tid);
   if (tid == 0) g_odata[blockIdx.x] = sdata[0];
 }
 

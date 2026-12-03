@@ -19,6 +19,8 @@
 #define kmax(x,y) ((x>y)?x:y)
 
 #define __syncthreads() item.barrier(sycl::access::fence_space::local_space)
+// step_2 and step_4 also exchange data between work-items through global memory
+#define __syncthreads_global() item.barrier(sycl::access::fence_space::global_and_local)
 
 inline int atomicExch(int& var, const int val) {
   auto atm = sycl::atomic_ref<int,
@@ -137,6 +139,11 @@ void init(sycl::nd_item<1> &item,
 // a) Subtracting the row by the minimum in each row
 const int n_rows_per_block = n / n_blocks_reduction;
 
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
 void min_in_rows_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
   if (n_threads_reduction >= 64 && n_rows_per_block < 64) {
     if (tid < 32) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
@@ -211,6 +218,11 @@ void calc_min_in_rows(sycl::nd_item<1> &item, data *slack,
 // a) Subtracting the column by the minimum in each column
 const int n_cols_per_block = n / n_blocks_reduction;
 
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
 void min_in_cols_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
   if (n_threads_reduction >= 64 && n_cols_per_block < 64) {
     if (tid < 32) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
@@ -333,9 +345,9 @@ void step_2(
   if (i == 0) s_repeat_kernel = false;
 
   do {
-    __syncthreads();
+    __syncthreads_global();
     if (i == 0) s_repeat = false;
-    __syncthreads();
+    __syncthreads_global();
 
     for (int j = i; j < zeros_size_b[b]; j += item.get_local_range(0))
     {
@@ -360,7 +372,7 @@ void step_2(
         }
       }
     }
-    __syncthreads();
+    __syncthreads_global();
   } while ((s_repeat));
 
   if (i == 0 && s_repeat_kernel) *repeat_kernel = true;
@@ -441,9 +453,9 @@ void step_4(
   }
 
   do {
-    __syncthreads();
+    __syncthreads_global();
     if (i == 0) s_found = false;
-    __syncthreads();
+    __syncthreads_global();
 
     for (int j = i; j < zeros_size_b[b]; j += item.get_local_range(0))
     {
@@ -471,7 +483,7 @@ void step_4(
       } // for(int n
 
     } // for(int j
-    __syncthreads();
+    __syncthreads_global();
   } while (s_found && !s_goto_5);
 
   if (i == 0 && s_repeat_kernel) *repeat_kernel = true;
@@ -548,6 +560,11 @@ void step_5b(
 // row, and subtract it from every element of each uncovered column.
 // Return to Step 4 without altering any stars, primes, or covered lines.
 
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
 template <unsigned int blockSize>
 void min_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
   if (blockSize >= 64) {
