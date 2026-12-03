@@ -315,6 +315,11 @@ void Vector::swap(Vector& other)
 }
 
 #ifndef CPU_ONLY
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
 void warp_reduce(sycl::nd_item<1> &item, real* s_real, real* s_imag, int t)
 {
   for (int m = 32; m > 0; m >>= 1) {
