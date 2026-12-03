@@ -174,6 +174,10 @@ void DCT2D8x8(sycl::nd_item<2> &item,
   
   float *bl_ptr = block + offset;
 
+  // Each 8x8 tile exchanges local data only among the eight work-items
+  // with the same lidy. A sub-group barrier could replace both work-group
+  // barriers only if each tile lies wholly in one sub-group and every
+  // member calls both barriers, including work-items in inactive tiles.
   if (active) {
 #pragma unroll
     for (unsigned int i = 0; i < BLOCK_SIZE; i++)
@@ -232,6 +236,10 @@ void IDCT2D8x8(sycl::nd_item<2> &item,
   
   float *bl_ptr = block + offset;
 
+  // Each 8x8 tile exchanges local data only among the eight work-items
+  // with the same lidy. A sub-group barrier could replace both work-group
+  // barriers only if each tile lies wholly in one sub-group and every
+  // member calls both barriers, including work-items in inactive tiles.
   if (active) {
 #pragma unroll
     for (unsigned int i = 0; i < BLOCK_SIZE; i++)
