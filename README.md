@@ -51,6 +51,15 @@ dvc pull
 
 Some datasets are not stored in the HeCBench remote: they are `dvc import`s that `dvc pull` fetches directly from their upstream repositories (for example `src/data/ced` and `src/data/ss`).
 
+These imports need DVC to be able to clone the upstream repositories over HTTPS: https://github.com/chai-benchmarks/chai, https://github.com/OpenCL/AMD_APP_samples and https://github.com/bkase/CUDA-grep. DVC clones with its bundled Python git library (dulwich), not the `git` command, so a working `git clone` does not prove that DVC can clone. If the clone fails, DVC does not show the error; `dvc pull` instead reports `Checkout failed for following targets: ... Is your cache up to date?` for the files under `src/data/ced`, `src/data/grep`, `src/data/sobel`, `src/data/ss`, `src/data/tonemapping` and `src/data/urng`, and `dvc pull -v` shows `No such file or directory` for the upstream path (for example `CUDA-D/CEDD/input`). To see the real error, run the same check with DVC's own Python:
+
+```bash
+PY=$(head -1 "$(command -v dvc)" | sed 's/^#!//')   # the Python that runs DVC (pip/pipx/uv installs)
+$PY -c "from dulwich import porcelain; porcelain.ls_remote('https://github.com/chai-benchmarks/chai')"
+```
+
+Common causes are a proxy (dulwich reads `https_proxy` and git's `http.proxy`), a site TLS certificate that DVC's Python does not trust, and a `url.git@github.com:.insteadOf https://github.com/` rule in your git config, which makes DVC clone over SSH.
+
 ## Data licensing
 
 The BSD-3-Clause [LICENSE](LICENSE) covers HeCBench's own code. Datasets tracked by DVC keep the license of the project they come from, which may be GPL, LGPL, MPL or another license. Where a benchmark directory has a `DATA-NOTICE` file, it records the data's source, copyright holder and license. That license's text is in the same directory.
