@@ -11,7 +11,7 @@
 
 # Set OPENMPI_BINDIR to the bin directory of an MPI installation,
 # then compile the ParMetis library
-cd 3rdParty/ParMetis-3.1/
+cd ../miniDGS-cuda/3rdParty/ParMetis-3.1/
 make OPENMPI_BINDIR=<path to MPI bin>/
 
 # Build the solver
