@@ -20,6 +20,12 @@ make OPENMPI_BINDIR=<path to MPI bin>
 # Run the various configurations (in parallel using MPI) with sample meshes:
 mpirun -np 2 ./main Meshes/FS_K01022.neu
 
+# After the run, src/Validate3d.c re-runs the same time step on the CPU
+# (src/MaxwellsRHS3d.c) and compares all six fields with the GPU results.
+# It prints PASS or FAIL and exits with a non-zero status on FAIL. The
+# CPU reference is shared by the CUDA, HIP, and SYCL versions and lives in
+# miniDGS-cuda/src.
+
 # Each MPI rank uses one GPU device on its node
 # (local rank modulo the number of devices; see src/MaxwellsDriver3d.c).
 #

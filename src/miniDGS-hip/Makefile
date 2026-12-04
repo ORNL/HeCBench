@@ -5,6 +5,8 @@ NP      = 2
 # define variables
 VPATH   = ./
 HDRDIR  = ./include
+# host reference that validates the GPU results is shared with miniDGS-cuda
+REFDIR ?= ../miniDGS-cuda
 # ParMetis is shared with miniDGS-cuda (src/miniDGS-cuda/3rdParty)
 PARMETIS_DIR ?= ../miniDGS-cuda/3rdParty/ParMetis-3.1
 
@@ -39,6 +41,9 @@ LIBS	= -lm -L$(PARMETIS_DIR)/ -lparmetis -lmetis -L$(ROCM_PATH)/lib -lamdhip64 -
 .cu.o:
 	$(HIPCC) -std=c++17 -Wall $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cu
 
+# host reference (CPU implementation of the same operator) used by Validate3d
+REF_OBJS = src/InitCPU3d.o src/MaxwellsRHS3d.o src/Validate3d.o
+
 # list of objects to be compiled
 OBJS    = \
 	src/Mesh3d.o\
@@ -51,10 +56,15 @@ OBJS    = \
 	src/MaxwellsRun3d.o\
 	src/MaxwellsMPI3d.o\
 	src/MaxwellsKernel3d.o\
-	src/MaxwellsDriver3d.o
+	src/MaxwellsDriver3d.o\
+	$(REF_OBJS)
 
 main:$(OBJS)
 	$(LD) $(LDFLAGS) -o main $(OBJS) $(LIBS)
+
+# shared sources are compiled here, next to the objects of this version
+$(REF_OBJS): src/%.o: $(REFDIR)/src/%.c
+	$(CC) $(CFLAGS) -o $@ -c $<
 
 # what to do if user types "make clean"
 clean :

@@ -1,3 +1,4 @@
+#include <string.h>
 #include "mpi.h"
 #include "fem.h"
 
@@ -5,6 +6,7 @@ int main(int argc, char **argv){
 
   Mesh *mesh;
   int procid, nprocs, maxNv;
+  int validation_failed = 0;
   int k,n, sk=0;
   double minEz, maxEz, gminEz, gmaxEz;
 
@@ -62,6 +64,16 @@ int main(int argc, char **argv){
 
   double dt, gdt;
 
+#ifdef SYCL
+  /* keep the initial fields as the input of the host reference */
+  double *q[6]  = { Hx, Hy, Hz, Ex, Ey, Ez };
+  double *q0[6];
+  for(n=0;n<6;++n){
+    q0[n] = (double*) malloc(mesh->K*p_Np*sizeof(double));
+    memcpy(q0[n], q[n], mesh->K*p_Np*sizeof(double));
+  }
+#endif
+
 #ifdef SYCL  
   /* initialize GPU info */
   dt = InitGPU3d(mesh, p_Nfields);
@@ -110,6 +122,13 @@ int main(int argc, char **argv){
   if(procid==0)
     printf("t=%f Ez in [ %f, %f ] \n", FinalTime, gminEz, gmaxEz );
 
+#ifdef SYCL
+  /* compare the GPU results with the host reference */
+  validation_failed = Validate3d(mesh, FinalTime, q0, q);
+
+  for(n=0;n<6;++n) free(q0[n]);
+#endif
+
   free(Hx);
   free(Hy);
   free(Hz);
@@ -120,5 +139,5 @@ int main(int argc, char **argv){
   /* stop MPI */
   MPI_Finalize();
 
-  return 0;
+  return validation_failed;
 }

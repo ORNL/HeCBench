@@ -5,6 +5,8 @@ NP      = 2
 # define variables
 VPATH   = ./
 HDRDIR  = ./include
+# host reference that validates the GPU results is shared with miniDGS-cuda
+REFDIR ?= .
 
 # adjust this for your system
 OPENMPI_BINDIR ?= /usr/lib64/openmpi3/bin
@@ -38,6 +40,9 @@ LIBS	= -lm -L./3rdParty/ParMetis-3.1/ -lparmetis -lmetis -L$(CUDADIR)/lib64 -lcu
 .cu.o:
 	$(NVCC) -std=c++17 -Xcompiler -Wall -arch=$(ARCH) $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cu
 
+# host reference (CPU implementation of the same operator) used by Validate3d
+REF_OBJS = src/InitCPU3d.o src/MaxwellsRHS3d.o src/Validate3d.o
+
 # list of objects to be compiled
 OBJS    = \
 	src/Mesh3d.o\
@@ -50,10 +55,15 @@ OBJS    = \
 	src/MaxwellsRun3d.o\
 	src/MaxwellsMPI3d.o\
 	src/MaxwellsKernel3d.o\
-	src/MaxwellsDriver3d.o
+	src/MaxwellsDriver3d.o\
+	$(REF_OBJS)
 
 main:$(OBJS)
 	$(LD) $(LDFLAGS) -o main $(OBJS) $(LIBS)
+
+# shared sources are compiled here, next to the objects of this version
+$(REF_OBJS): src/%.o: $(REFDIR)/src/%.c
+	$(CC) $(CFLAGS) -o $@ -c $<
 
 # what to do if user types "make clean"
 clean :

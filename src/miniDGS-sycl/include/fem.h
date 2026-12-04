@@ -98,6 +98,9 @@ void cpu_get_data3d(Mesh *mesh, double *Hx, double *Hy, double *Hz,
 double InitCPU2d(Mesh *mesh, int Nfields);
 double InitCPU3d(Mesh *mesh, int Nfields);
 
+/* host reference for the GPU results (Validate3d.c) */
+int Validate3d(Mesh *mesh, double FinalTime, double *q0[6], double *q[6]);
+
 /* Maxwells functions */
 void MaxwellsKernel2d(Mesh *mesh, float frka, float frkb, float fdt);
 void MaxwellsKernel3d(Mesh *mesh, float frka, float frkb, float fdt);
