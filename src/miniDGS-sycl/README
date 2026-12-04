@@ -18,7 +18,7 @@ make OPENMPI_BINDIR=<path to MPI bin>/
 make OPENMPI_BINDIR=<path to MPI bin>
 
 # Run the various configurations (in parallel using MPI) with sample meshes:
-mpirun -np 2 ./main Meshes/FS_K01022.neu
+mpirun -np 2 ./main ../miniDGS-cuda/Meshes/FS_K01022.neu
 
 # After the run, ../miniDGS-cuda/src/Validate3d.c re-runs the same time step on the CPU
 # (../miniDGS-cuda/src/MaxwellsRHS3d.c) and compares all six fields with the GPU results.

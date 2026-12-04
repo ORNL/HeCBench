@@ -8,6 +8,9 @@ VPATH   = ./
 # versions and lives in miniDGS-cuda; only the kernels differ
 REFDIR ?= .
 HDRDIR  = $(REFDIR)/include
+# the bundled ParMetis and the sample mesh also live in miniDGS-cuda
+PARMETIS_DIR ?= $(REFDIR)/3rdParty/ParMetis-3.1
+MESH ?= $(REFDIR)/Meshes/FS_K01022.neu
 
 # adjust this for your system
 OPENMPI_BINDIR ?= /usr/lib64/openmpi3/bin
@@ -30,7 +33,7 @@ CFLAGS = -Dp_N=$(N) -DNDG3d -I$(HDRDIR) -O3
 LDFLAGS	= -I$(HDRDIR) -O3
 
 # libraries to be linked in
-LIBS	= -lm -L./3rdParty/ParMetis-3.1/ -lparmetis -lmetis -L$(CUDADIR)/lib64 -lcudart -lstdc++
+LIBS	= -lm -L$(PARMETIS_DIR)/ -lparmetis -lmetis -L$(CUDADIR)/lib64 -lcudart -lstdc++
 
 # types of files we are going to construct rules for
 .SUFFIXES: .c .cu
@@ -73,7 +76,7 @@ clean :
 
 veryclean :
 	make clean
-	cd 3rdParty/ParMetis-3.1 && make clean
+	cd $(PARMETIS_DIR) && make clean
 
 run : main
-	$(LAUNCHER) mpiexec -n $(NP) ./main  Meshes/FS_K01022.neu
+	$(LAUNCHER) mpiexec -n $(NP) ./main $(MESH)

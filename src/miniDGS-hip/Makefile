@@ -9,7 +9,9 @@ VPATH   = ./
 REFDIR ?= ../miniDGS-cuda
 HDRDIR  = $(REFDIR)/include
 # ParMetis is shared with miniDGS-cuda (src/miniDGS-cuda/3rdParty)
-PARMETIS_DIR ?= ../miniDGS-cuda/3rdParty/ParMetis-3.1
+PARMETIS_DIR ?= $(REFDIR)/3rdParty/ParMetis-3.1
+# ... and so is the sample mesh
+MESH ?= $(REFDIR)/Meshes/FS_K01022.neu
 
 # adjust this for your system
 OPENMPI_BINDIR ?= /usr/lib64/openmpi3/bin
@@ -77,4 +79,4 @@ veryclean :
 	cd $(PARMETIS_DIR) && make clean
 
 run : main
-	$(LAUNCHER) mpiexec -n $(NP) ./main  Meshes/FS_K01022.neu
+	$(LAUNCHER) mpiexec -n $(NP) ./main $(MESH)
