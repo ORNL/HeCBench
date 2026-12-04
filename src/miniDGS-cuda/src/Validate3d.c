@@ -4,8 +4,9 @@
 /*
  * Host reference used to validate the results computed on the GPU.
  *
- * This file is shared by miniDGS-cuda, miniDGS-hip, and miniDGS-sycl (the
- * HIP and SYCL Makefiles compile it from ../miniDGS-cuda/src). It re-runs
+ * Like all the host code, this file is shared by miniDGS-cuda, miniDGS-hip,
+ * and miniDGS-sycl (the HIP and SYCL Makefiles compile it from
+ * ../miniDGS-cuda/src). It re-runs
  * the simulation on the CPU with MaxwellsRHS3d, the CPU implementation of
  * the same discontinuous Galerkin operator, from the same initial fields and
  * compares all six fields with the ones returned by the GPU.
@@ -32,10 +33,7 @@ int Validate3d(Mesh *mesh, double FinalTime, double *q0[6], double *q[6]){
      arrays (see BuildMaps3d.c). The CPU reference stores the fields
      interleaved and unpadded, so convert the map for its duration. */
   int *gpuParmapOUT = mesh->parmapOUT;
-  int *cpuParmapOUT = gpuParmapOUT;
-
-#if defined(CUDA) || defined(HIP) || defined(SYCL)
-  cpuParmapOUT = (int*) malloc((mesh->parNtotalout+1)*sizeof(int));
+  int *cpuParmapOUT = (int*) malloc((mesh->parNtotalout+1)*sizeof(int));
   for(n=0;n<mesh->parNtotalout;++n){
     const int id   = gpuParmapOUT[n];
     const int k    = id/(BSIZE*p_Nfields);
@@ -44,7 +42,6 @@ int Validate3d(Mesh *mesh, double FinalTime, double *q0[6], double *q[6]){
     const int node = rem%BSIZE;
     cpuParmapOUT[n] = p_Nfields*(k*p_Np+node)+fld;
   }
-#endif
 
   mesh->parmapOUT = cpuParmapOUT;
 
@@ -112,7 +109,7 @@ int Validate3d(Mesh *mesh, double FinalTime, double *q0[6], double *q[6]){
 
   /* restore the mesh and release the reference storage */
   mesh->parmapOUT = gpuParmapOUT;
-  if(cpuParmapOUT!=gpuParmapOUT) free(cpuParmapOUT);
+  free(cpuParmapOUT);
 
   for(f=0;f<6;++f) free(r[f]);
 

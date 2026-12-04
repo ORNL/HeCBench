@@ -17,7 +17,6 @@ int main(int argc, char **argv){
   MPI_Comm_rank(MPI_COMM_WORLD, &procid);
   MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
 
-#ifdef CUDA
   {
     MPI_Comm node_comm;
     int local_rank;
@@ -27,7 +26,6 @@ int main(int argc, char **argv){
     MPI_Comm_free(&node_comm);
     gpu_set_device(local_rank);
   }
-#endif
 
   /* (parallel) read part of fem mesh from file */
   mesh = ReadMesh3d(argv[1]);
@@ -64,7 +62,6 @@ int main(int argc, char **argv){
 
   double dt, gdt;
 
-#ifdef CUDA
   /* keep the initial fields as the input of the host reference */
   double *q[6]  = { Hx, Hy, Hz, Ex, Ey, Ez };
   double *q0[6];
@@ -72,21 +69,12 @@ int main(int argc, char **argv){
     q0[n] = (double*) malloc(mesh->K*p_Np*sizeof(double));
     memcpy(q0[n], q[n], mesh->K*p_Np*sizeof(double));
   }
-#endif
 
-#ifdef CUDA  
   /* initialize GPU info */
   dt = InitGPU3d(mesh, p_Nfields);
 
   /* load data onto GPU */
   gpu_set_data3d(mesh->K, Hx, Hy, Hz, Ex, Ey, Ez);
-#else
-  /* initialize GPU info */
-  dt = InitCPU3d(mesh, p_Nfields);
-
-  /* load data onto CPU float storage */
-  cpu_set_data3d(mesh, Hx, Hy, Hz, Ex, Ey, Ez);
-#endif
 
   MPI_Allreduce(&dt, &gdt, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
 
@@ -100,12 +88,8 @@ int main(int argc, char **argv){
   /* solve */
   MaxwellsRun3d(mesh, FinalTime, dt); 
 
-#ifdef CUDA
   /* unload data from GPU */
   gpu_get_data3d(mesh->K, Hx, Hy, Hz, Ex, Ey, Ez);
-#else
-  cpu_get_data3d(mesh, Hx, Hy, Hz, Ex, Ey, Ez);
-#endif
 
   /* find maximum & minimum values for Ez */
   minEz=Ez[0], maxEz=Ez[0];
@@ -122,12 +106,10 @@ int main(int argc, char **argv){
   if(procid==0)
     printf("t=%f Ez in [ %f, %f ] \n", FinalTime, gminEz, gmaxEz );
 
-#ifdef CUDA
   /* compare the GPU results with the host reference */
   validation_failed = Validate3d(mesh, FinalTime, q0, q);
 
   for(n=0;n<6;++n) free(q0[n]);
-#endif
 
   free(Hx);
   free(Hy);

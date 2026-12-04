@@ -4,9 +4,10 @@ NP      = 2
 
 # define variables
 VPATH   = ./
-HDRDIR  = ./include
-# host reference that validates the GPU results is shared with miniDGS-cuda
+# the host code (src/*.c and include/) is shared by the CUDA, HIP, and SYCL
+# versions and lives in miniDGS-cuda; only the kernels differ
 REFDIR ?= ../miniDGS-cuda
+HDRDIR  = $(REFDIR)/include
 # ParMetis is shared with miniDGS-cuda (src/miniDGS-cuda/3rdParty)
 PARMETIS_DIR ?= ../miniDGS-cuda/3rdParty/ParMetis-3.1
 
@@ -32,7 +33,7 @@ LD	= $(SYCLCC)
 FAST    = -O3 -ffast-math
 
 # compiler flags to be used (set to compile with debugging on)
-CFLAGS = -Dp_N=$(N) -DNDG3d -DSYCL -I$(HDRDIR) -O3
+CFLAGS = -Dp_N=$(N) -DNDG3d -I$(HDRDIR) -O3
 
 SYCLFLAGS = -std=c++17 -Wall -fsycl --gcc-toolchain=$(GCC_TOOLCHAIN)
 
@@ -70,11 +71,8 @@ LIBS	= -lm -L$(PARMETIS_DIR)/ -lparmetis -lmetis -L$(MPI_LIB_DIR) -lmpi
 .cpp.o:
 	$(SYCLCC) $(SYCLFLAGS) $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cpp
 
-# host reference (CPU implementation of the same operator) used by Validate3d
-REF_OBJS = src/InitCPU3d.o src/MaxwellsRHS3d.o src/Validate3d.o
-
-# list of objects to be compiled
-OBJS    = \
+# objects of the host code, compiled from the shared sources in $(REFDIR)/src
+HOST_OBJS = \
 	src/Mesh3d.o\
 	src/Utils.o\
 	src/LoadBalance3d.o\
@@ -84,15 +82,19 @@ OBJS    = \
 	src/StartUp3d.o\
 	src/MaxwellsRun3d.o\
 	src/MaxwellsMPI3d.o\
-	src/MaxwellsKernel3d.o\
 	src/MaxwellsDriver3d.o\
-	$(REF_OBJS)
+	src/InitCPU3d.o\
+	src/MaxwellsRHS3d.o\
+	src/Validate3d.o
+
+# list of objects to be compiled: the kernels are specific to this version
+OBJS    = $(HOST_OBJS) src/MaxwellsKernel3d.o
 
 main:$(OBJS)
 	$(LD) $(LDFLAGS) -o main $(OBJS) $(LIBS)
 
-# shared sources are compiled here, next to the objects of this version
-$(REF_OBJS): src/%.o: $(REFDIR)/src/%.c
+# the shared sources are compiled here, next to the objects of this version
+$(HOST_OBJS): src/%.o: $(REFDIR)/src/%.c
 	$(CC) $(CFLAGS) -o $@ -c $<
 
 # what to do if user types "make clean"
