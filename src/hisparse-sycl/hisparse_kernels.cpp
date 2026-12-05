@@ -44,6 +44,10 @@ using local_atomic_int =
     sycl::atomic_ref<int32_t, sycl::memory_order::relaxed,
                      sycl::memory_scope::work_group,
                      sycl::access::address_space::local_space>;
+using global_atomic_int =
+    sycl::atomic_ref<int32_t, sycl::memory_order::relaxed,
+                     sycl::memory_scope::device,
+                     sycl::access::address_space::global_space>;
 using global_atomic_u64 =
     sycl::atomic_ref<unsigned long long, sycl::memory_order::relaxed,
                      sycl::memory_scope::device,
@@ -1004,7 +1008,7 @@ int hisparse_backup_launch(
 // Kernel: look up the token's request and state row, then set every
 // device_global_indices entry in the state row that equals the written slot
 // to -1. Do nothing when the request is outside [0, num_request_ids), the
-// state is outside [0, num_state_rows), or the written slot is negative.
+// state is outside [0, num_state_rows), or the slot is not a nonnegative int32.
 int hisparse_invalidate_written_slots_launch(
     int32_t* device_global_indices, const int32_t* request_state_indices,
     const int32_t* req_id_per_token, const int64_t* written_slots,
@@ -1026,15 +1030,21 @@ int hisparse_invalidate_written_slots_launch(
         }
         const int32_t state_idx = request_state_indices[req_idx];
         const int64_t written_slot = written_slots[token_idx];
-        if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0) {
+        if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0 ||
+            written_slot > INT32_MAX) {
           return;
         }
         int32_t* row = device_global_indices + state_idx * region_stride;
         for (int64_t offset = static_cast<int64_t>(item.get_local_id(0));
              offset < region_stride;
              offset += static_cast<int64_t>(item.get_local_range(0))) {
-          if (row[offset] == written_slot) {
-            row[offset] = -1;
+          // Work-groups for different tokens may scan the same state row.
+          // Every store is -1, so an atomic load filters non-matches and the
+          // CAS runs only on a match.
+          global_atomic_int owner(row[offset]);
+          int32_t expected = static_cast<int32_t>(written_slot);
+          if (owner.load() == expected) {
+            owner.compare_exchange_strong(expected, -1);
           }
         }
       });
