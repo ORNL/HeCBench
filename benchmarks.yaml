@@ -442,7 +442,7 @@ bsw:
 
 btree:
   categories: [algorithms]
-  models: [cuda, sycl]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 burger:
