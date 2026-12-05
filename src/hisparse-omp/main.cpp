@@ -26,6 +26,10 @@
 #include "hisparse_kernels.h"
 #include "reference.h"
 
+#if defined(__NVCOMPILER) || defined(__PGI)
+#error "hisparse-omp is unsupported with NVHPC: device-accessible host allocation is required"
+#else
+
 // Return 1 from the enclosing function when call yields a nonzero status.
 // The callee has already printed the reason.
 #define CHECK(call)                                                            \
@@ -394,18 +398,13 @@ int run(int num_rows, int top_k, int repeat) {
   const bool any_pad = num_rows >= 2;
   const int n_active = any_pad ? num_rows - 1 : num_rows;
   const bool any_full = n_active >= 2;
-  {
-    const int64_t rows_per_request =
-        (static_cast<int64_t>(hot_size) + block_size - 1) / block_size *
-        block_size;
-    const int64_t max_attention =
-        (static_cast<int64_t>(n_active) * rows_per_request - 1) / block_size *
-            attention_block_stride +
-        block_size - 1;
-    if (max_attention > std::numeric_limits<int32_t>::max()) {
-      fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
-      return 1;
-    }
+  const int blocks_per_row = (hot_size + block_size - 1) / block_size;
+  const int64_t lru_blocks = static_cast<int64_t>(n_active) * blocks_per_row;
+  const int64_t max_hot_blocks =
+      (INT32_MAX - (block_size - 1)) / attention_block_stride + 1;
+  if (lru_blocks > max_hot_blocks) {
+    fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
+    return 1;
   }
   std::vector<int32_t> request_of_batch(static_cast<size_t>(num_rows), -1);
   std::vector<char> batch_is_full(static_cast<size_t>(num_rows), 0);
@@ -451,7 +450,8 @@ int run(int num_rows, int top_k, int repeat) {
   std::vector<char> source_set(h_source.size(), 0);
   std::vector<char> resident_set(h_source.size(), 0);
   int32_t next_src = 1;
-  int32_t next_res = 1;
+  // Resident pages follow all LRU pages, so a gather cannot overwrite them.
+  int64_t next_res = lru_blocks;
   for (int req = 0; req < n_active; ++req) {
     for (const ColSpec& col : cols[static_cast<size_t>(req)]) {
       if (col.block < 0) continue;
@@ -462,7 +462,11 @@ int run(int num_rows, int top_k, int repeat) {
         source_set[idx] = 1;
       }
       if (col.kind == Resident && !resident_set[idx]) {
-        h_resident[idx] = next_res++;
+        if (next_res >= max_hot_blocks) {
+          fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
+          return 1;
+        }
+        h_resident[idx] = static_cast<int32_t>(next_res++);
         resident_set[idx] = 1;
       }
     }
@@ -497,10 +501,8 @@ int run(int num_rows, int top_k, int repeat) {
     }
   }
 
-  const int blocks_per_row = (hot_size + block_size - 1) / block_size;
   const int64_t hot_table_stride = blocks_per_row;
-  const int64_t hot_rows =
-      static_cast<int64_t>(n_active) * blocks_per_row * block_size;
+  const int64_t hot_rows = next_res * block_size;
   const size_t index_n =
       static_cast<size_t>(num_rows) * static_cast<size_t>(top_k);
   const size_t state_n =
@@ -532,6 +534,7 @@ int run(int num_rows, int top_k, int repeat) {
   bool any_overflow = false;
   bool any_corrupt = false;
   bool any_request_map = false;
+  int32_t hit_req = -1, hit_slot = -1;
   int n_writes = 0;
 
   for (int b = 0; b < num_rows; ++b) {
@@ -575,6 +578,8 @@ int run(int num_rows, int top_k, int repeat) {
       h_global[static_cast<size_t>(b) * top_k + i] = col.token;
       if (col.kind == Hit) {
         h_dgi[static_cast<size_t>(state) * hot_size + n_miss + hit_i] = col.g;
+        hit_req = req;
+        hit_slot = col.g;
         hit_i++;
       } else if (col.kind == Miss) {
         h_dgi[static_cast<size_t>(state) * hot_size + miss_i] = col.g;
@@ -603,7 +608,6 @@ int run(int num_rows, int top_k, int repeat) {
   }
   const int32_t src_rows = std::max(write_i, 1);
   const int32_t num_backup = write_i + 3;
-  const int32_t num_invalidate = write_i + 4;
   h_src_index[static_cast<size_t>(write_i)] = -1;
   h_backup_dst[static_cast<size_t>(write_i)] = 0;
   h_src_index[static_cast<size_t>(write_i) + 1] = 0;
@@ -618,6 +622,8 @@ int run(int num_rows, int top_k, int repeat) {
   h_written[static_cast<size_t>(write_i) + 2] = 1;
   h_req[static_cast<size_t>(write_i) + 3] = n_active + 2;
   h_written[static_cast<size_t>(write_i) + 3] = 1;
+  add_invalidation_fixture_cases(h_req, h_written, write_i, hit_req, hit_slot);
+  const int64_t num_invalidate = h_written.size();
 
   const int64_t host_bytes = cache_bytes(host_rows, block_size, block_stride);
   const int64_t hot_bytes = cache_bytes(hot_rows, block_size, block_stride);
@@ -707,6 +713,10 @@ int run(int num_rows, int top_k, int repeat) {
   }
   if (any_corrupt && !any_tripwire) {
     fprintf(stderr, "corrupt LRU slot was never handed to a miss\n");
+    return 1;
+  }
+  if (!check_fixture_hot_rows(ref_hot_idx, ref_resolved, lru_blocks * block_size,
+                              hot_rows)) {
     return 1;
   }
   const std::vector<int32_t> ref_attn_resolve = ref_attn;
@@ -1035,3 +1045,5 @@ int main(int argc, char** argv) {
   printf("%s\n", status == 0 ? "PASS" : "FAIL");
   return status;
 }
+
+#endif

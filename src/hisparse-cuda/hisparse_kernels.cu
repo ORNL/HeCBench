@@ -777,7 +777,7 @@ __global__ void hisparse_backup_kernel(
 // every device_global_indices entry in the state row that equals the written
 // slot to -1. Return without writing when the token is past num_tokens, the
 // request is outside [0, num_request_ids), the state is outside
-// [0, num_state_rows), or the written slot is negative.
+// [0, num_state_rows), or the written slot is not a nonnegative int32.
 __global__ void hisparse_invalidate_written_slots_kernel(
     int32_t* __restrict__ device_global_indices,
     const int32_t* __restrict__ request_state_indices,
@@ -795,15 +795,15 @@ __global__ void hisparse_invalidate_written_slots_kernel(
   }
   const int32_t state_idx = request_state_indices[req_idx];
   const int64_t written_slot = written_slots[token_idx];
-  if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0) {
+  if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0 ||
+      written_slot > INT32_MAX) {
     return;
   }
   int32_t* row = device_global_indices + state_idx * region_stride;
   for (int64_t offset = threadIdx.x; offset < region_stride;
        offset += blockDim.x) {
-    if (row[offset] == written_slot) {
-      row[offset] = -1;
-    }
+    // Blocks for different tokens may scan the same state row.
+    atomicCAS(&row[offset], static_cast<int32_t>(written_slot), -1);
   }
 }
 

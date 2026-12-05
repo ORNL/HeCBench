@@ -855,8 +855,8 @@ int hisparse_backup_launch(
 // For every token, look up its request and state row once, then have the
 // team's threads set each device_global_indices[state][offset] that equals
 // the written slot to -1. Nothing is written for a request outside
-// [0, num_request_ids), a state outside [0, num_state_rows), or a negative
-// written slot. A team handles several tokens in turn when the runtime
+// [0, num_request_ids), a state outside [0, num_state_rows), or a slot that
+// is not a nonnegative int32. A team handles several tokens when the runtime
 // grants fewer teams than tokens. Return 0 without running when num_tokens,
 // num_state_rows, or region_stride is 0.
 int hisparse_invalidate_written_slots_launch(
@@ -884,12 +884,15 @@ int hisparse_invalidate_written_slots_launch(
       if (req_idx < 0 || req_idx >= num_request_ids) continue;
       const int32_t state_idx = request_state_indices[req_idx];
       const int64_t written_slot = written_slots[token_idx];
-      if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0) {
+      if (state_idx < 0 || state_idx >= num_state_rows || written_slot < 0 ||
+          written_slot > INT32_MAX) {
         continue;
       }
       int32_t* row = device_global_indices + state_idx * region_stride;
       for (int64_t offset = tid; offset < region_stride; offset += nthreads) {
-        if (row[offset] == written_slot) {
+        // Teams for different tokens may scan the same state row.
+        #pragma omp atomic compare relaxed
+        if (row[offset] == static_cast<int32_t>(written_slot)) {
           row[offset] = -1;
         }
       }
