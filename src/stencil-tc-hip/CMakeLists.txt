@@ -1,11 +1,12 @@
 # stencil-tc-hip/CMakeLists.txt
 
-# This kernel uses rocWMMA's wave64 path. RDNA presets cannot build/run it
-# with the required matrix instructions and wavefront layout.
+# rocWMMA supports wave64 CDNA and wave32 on selected RDNA 3/4 targets.
+# Skip RDNA architectures without rocWMMA support (including gfx10).
 if(HECBENCH_ENABLE_HIP)
     foreach(arch IN LISTS HECBENCH_HIP_ARCH)
-        if(arch MATCHES "^gfx1[0-9]")
-            message(STATUS "Skipping stencil-tc-hip (requires CDNA wave64 rocWMMA; requested RDNA ${arch})")
+        if(arch MATCHES "^gfx1[0-9]" AND
+           NOT arch MATCHES "^gfx(110[012]|1151|120[01])(:|$)")
+            message(STATUS "Skipping stencil-tc-hip (rocWMMA does not support requested RDNA ${arch})")
             return()
         endif()
     endforeach()

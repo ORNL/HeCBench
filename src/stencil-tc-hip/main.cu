@@ -25,6 +25,11 @@
 typedef half fp16;
 namespace wmma = rocwmma;
 
+#if defined(__HIP_DEVICE_COMPILE__) && __HIP_DEVICE_COMPILE__
+static_assert(ROCWMMA_WAVE32_MODE || ROCWMMA_WAVE64_MODE,
+              "stencil-tc requires a GPU architecture supported by rocWMMA");
+#endif
+
 #include "reference.h"
 
 #define CHECK_HIP_ERROR(call)                                                  \
@@ -324,8 +329,8 @@ int main(int argc, char *argv[]) {
   hipDeviceProp_t props{};
   CHECK_HIP_ERROR(hipGetDeviceProperties(&props, device));
   const int wave_size = props.warpSize;
-  if (wave_size != 64) {
-    printf("this kernel expects wavefront size 64 (found %d)\n", wave_size);
+  if (wave_size != 32 && wave_size != 64) {
+    printf("this kernel expects wavefront size 32 or 64 (found %d)\n", wave_size);
     return 1;
   }
 
