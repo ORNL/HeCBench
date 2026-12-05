@@ -38,6 +38,11 @@
 #include <cstdio>
 #include <limits>
 
+#if defined(__NVCOMPILER) || defined(__PGI)
+#include <cuda_runtime.h>
+#include <nv/target>
+#endif
+
 namespace {
 
 // 16-byte copy unit. A clang vector stays one 128-bit access; a struct copy
@@ -56,6 +61,29 @@ struct alignas(16) copy_unit16 {
 // invalid), no miss handling needed.
 constexpr int32_t kTokenDone = -1;
 constexpr int32_t kHashEmpty = -1;
+
+// Return the observed value, installing replacement only when it matches
+// expected. NVHPC does not implement OpenMP atomic compare.
+inline int32_t compare_exchange_old(int32_t* p, int32_t expected,
+                                    int32_t replacement) {
+#if defined(__NVCOMPILER) || defined(__PGI)
+  if target (nv::target::is_device) {
+    return atomicCAS(p, expected, replacement);
+  } else {
+    return __sync_val_compare_and_swap(p, expected, replacement);
+  }
+#else
+  int32_t old;
+  #pragma omp atomic compare capture relaxed
+  {
+    old = *p;
+    if (*p == expected) {
+      *p = replacement;
+    }
+  }
+  return old;
+#endif
+}
 
 // First open-addressing slot for key. The multiplier is Knuth's
 // 2654435761, the key is taken as an unsigned 32-bit pattern, and the
@@ -306,14 +334,7 @@ void resolve_row(const HisparseResolveArgs& a, int batch_row, int tid,
     }
     int slot = hash_slot(g, hash_size);
     while (true) {
-      int32_t old;
-      #pragma omp atomic compare capture
-      {
-        old = s_hash_keys[slot];
-        if (s_hash_keys[slot] == kHashEmpty) {
-          s_hash_keys[slot] = g;
-        }
-      }
+      const int32_t old = compare_exchange_old(&s_hash_keys[slot], kHashEmpty, g);
       if (old == kHashEmpty || old == g) break;
       slot = (slot + 1) % hash_size;
     }
@@ -506,15 +527,29 @@ inline void copy_row_lanes(const char* src, int64_t src_row,
   }
 }
 
+template <typename T>
+inline void zero_copy_unit(T& dst) {
+  dst = T{};
+}
+
+#if defined(__NVCOMPILER) || defined(__PGI)
+// NVHPC 25.9 can trap on aggregate value initialization in a target loop.
+// Use explicit member stores for the struct.
+inline void zero_copy_unit(copy_unit16& dst) {
+  dst.x = dst.y = dst.z = dst.w = 0;
+}
+#endif
+
 // Zero one cache row with the lane-th of kRowLanes cooperating iterations,
 // with the same span layout as copy_row_lanes.
 template <typename T>
 inline void zero_row_lanes(char* dst, int64_t dst_row, int64_t dst_scale,
                            int64_t value_units, int64_t units, int64_t lane) {
   T* dv = reinterpret_cast<T*>(dst + dst_row);
-  for (int64_t u = lane; u < value_units; u += kRowLanes) dv[u] = T{};
+  for (int64_t u = lane; u < value_units; u += kRowLanes) zero_copy_unit(dv[u]);
   T* ds = reinterpret_cast<T*>(dst + dst_scale);
-  for (int64_t u = lane; u < units - value_units; u += kRowLanes) ds[u] = T{};
+  for (int64_t u = lane; u < units - value_units; u += kRowLanes)
+    zero_copy_unit(ds[u]);
 }
 
 // gather_plan body with copy unit T. kRowLanes iterations per column. Lane
@@ -891,10 +926,7 @@ int hisparse_invalidate_written_slots_launch(
       int32_t* row = device_global_indices + state_idx * region_stride;
       for (int64_t offset = tid; offset < region_stride; offset += nthreads) {
         // Teams for different tokens may scan the same state row.
-        #pragma omp atomic compare relaxed
-        if (row[offset] == static_cast<int32_t>(written_slot)) {
-          row[offset] = -1;
-        }
+        compare_exchange_old(&row[offset], static_cast<int32_t>(written_slot), -1);
       }
     }
   }

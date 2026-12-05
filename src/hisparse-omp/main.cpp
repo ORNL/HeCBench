@@ -27,8 +27,8 @@
 #include "reference.h"
 
 #if defined(__NVCOMPILER) || defined(__PGI)
-#error "hisparse-omp is unsupported with NVHPC: device-accessible host allocation is required"
-#else
+#include <cuda_runtime_api.h>
+#endif
 
 // Return 1 from the enclosing function when call yields a nonzero status.
 // The callee has already printed the reason.
@@ -36,6 +36,11 @@
   do {                                                                         \
     if ((call) != 0) return 1;                                                 \
   } while (0)
+
+struct HostPool {
+  char* host = nullptr;
+  char* device = nullptr;
+};
 
 // Owns every device allocation and host pool on the default OpenMP device,
 // frees them on destruction (including on the CHECK early returns), and
@@ -72,22 +77,44 @@ struct OmpArena {
     return 0;
   }
 
-  // Allocate bytes bytes of host memory that target regions can read and
-  // write through the same pointer: omp_target_alloc_host with the Intel
-  // compiler, the llvm_omp_target_host_mem_alloc allocator otherwise. On
-  // success set out, record the pointer, and return 0. On failure set out to
-  // nullptr, record nothing, print the size, and return 1.
-  int alloc_pinned(char*& out, size_t bytes) {
+  // Allocate host memory that target regions can access without staging it
+  // through device memory. CUDA may return a distinct device alias.
+  int alloc_pinned(HostPool& out, size_t bytes) {
+    char* host = nullptr;
+    char* alias = nullptr;
 #if defined(__INTEL_LLVM_COMPILER)
-    out = static_cast<char*>(omp_target_alloc_host(bytes, device_id));
+    host = static_cast<char*>(omp_target_alloc_host(bytes, device_id));
+    alias = host;
+#elif defined(__NVCOMPILER) || defined(__PGI)
+    if (device_id < 0 || device_id >= omp_get_num_devices()) {
+      fprintf(stderr, "hisparse-omp requires an NVIDIA offload device\n");
+      return 1;
+    }
+    cudaError_t status = cudaSetDevice(device_id);
+    void* cuda_host = nullptr;
+    void* cuda_alias = nullptr;
+    if (status == cudaSuccess)
+      status = cudaHostAlloc(&cuda_host, bytes, cudaHostAllocMapped);
+    if (status == cudaSuccess)
+      status = cudaHostGetDevicePointer(&cuda_alias, cuda_host, 0);
+    if (status != cudaSuccess) {
+      if (cuda_host != nullptr) cudaFreeHost(cuda_host);
+      fprintf(stderr, "CUDA mapped host allocation of %zu bytes failed: %s\n",
+              bytes, cudaGetErrorString(status));
+      return 1;
+    }
+    host = static_cast<char*>(cuda_host);
+    alias = static_cast<char*>(cuda_alias);
 #else
-    out = static_cast<char*>(omp_alloc(bytes, llvm_omp_target_host_mem_alloc));
+    host = static_cast<char*>(omp_alloc(bytes, llvm_omp_target_host_mem_alloc));
+    alias = host;
 #endif
-    if (out == nullptr) {
+    if (host == nullptr) {
       fprintf(stderr, "host pool allocation of %zu bytes failed\n", bytes);
       return 1;
     }
-    pinned.push_back(out);
+    pinned.push_back(host);
+    out = {host, alias};
     return 0;
   }
 
@@ -95,6 +122,8 @@ struct OmpArena {
   void free_host(void* p) {
 #if defined(__INTEL_LLVM_COMPILER)
     omp_target_free(p, device_id);
+#elif defined(__NVCOMPILER) || defined(__PGI)
+    cudaFreeHost(p);
 #else
     omp_free(p, llvm_omp_target_host_mem_alloc);
 #endif
@@ -298,7 +327,7 @@ static std::vector<ColSpec> build_columns(int top_k, bool full, int block_size) 
 // failed copy, rejected launch, or mismatch. Does not restore the device
 // buffers.
 static int check_gather_zero_fill(
-    OmpArena& arena, char* pinned_host, char* pinned_host_b, char* d_hot, char* d_hot_b,
+    OmpArena& arena, HostPool pool, HostPool pool_b, char* d_hot, char* d_hot_b,
     std::vector<char>& ref_hot, std::vector<char>& ref_hot_b,
     std::vector<char>& got_hot, int32_t* d_swap_host, int32_t* d_swap_device,
     int32_t* d_swap_counts, int32_t* d_resolved, int32_t* d_hot_idx,
@@ -313,7 +342,7 @@ static int check_gather_zero_fill(
   int32_t swap_device = dst;
   int32_t swap_count = 1;
   hisparse_gather_compact_reference(
-      pinned_host, ref_hot.data(), &swap_host, &swap_device, &swap_count, 1, 1,
+      pool.host, ref_hot.data(), &swap_host, &swap_device, &swap_count, 1, 1,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size);
   CHECK(arena.fill(d_swap_host, 0xFF, index_n * sizeof(int32_t)));
@@ -324,7 +353,7 @@ static int check_gather_zero_fill(
   CHECK(arena.copy(d_swap_device, &swap_device, sizeof(swap_device)));
   CHECK(arena.copy(d_swap_counts, &swap_count, sizeof(swap_count)));
   CHECK(hisparse_gather_compact_launch(
-      pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+      pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
       block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
       block_size, num_rows, top_k));
   CHECK(arena.copy(got_hot.data(), d_hot, got_hot.size()));
@@ -339,7 +368,7 @@ static int check_gather_zero_fill(
   int32_t attn = -2;
   int32_t batch = 0;
   hisparse_gather_plan_reference(
-      pinned_host_b, ref_hot_b.data(), &global, &hot, &miss, &attn, &batch, 1, 1,
+      pool_b.host, ref_hot_b.data(), &global, &hot, &miss, &attn, &batch, 1, 1,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size, attention_block_stride);
   CHECK(arena.fill(d_miss, 0, index_n * sizeof(int32_t)));
@@ -347,7 +376,7 @@ static int check_gather_zero_fill(
   CHECK(arena.copy(d_hot_idx, &hot, sizeof(hot)));
   CHECK(arena.copy(d_miss, &miss, sizeof(miss)));
   CHECK(hisparse_gather_plan_launch(
-      pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+      pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
       d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
       value_bytes, block_stride, block_size, num_rows, top_k,
       attention_block_stride));
@@ -629,13 +658,12 @@ int run(int num_rows, int top_k, int repeat) {
   const int64_t hot_bytes = cache_bytes(hot_rows, block_size, block_stride);
   const int64_t src_bytes = cache_bytes(src_rows, block_size, block_stride);
   OmpArena arena;
-  char* pinned_host = nullptr;
-  char* pinned_host_b = nullptr;
-  CHECK(arena.alloc_pinned(pinned_host, static_cast<size_t>(host_bytes)));
-  CHECK(arena.alloc_pinned(pinned_host_b, static_cast<size_t>(host_bytes)));
-  paint_split(pinned_host, static_cast<size_t>(host_bytes), host_rows,
+  HostPool pool, pool_b;
+  CHECK(arena.alloc_pinned(pool, static_cast<size_t>(host_bytes)));
+  CHECK(arena.alloc_pinned(pool_b, static_cast<size_t>(host_bytes)));
+  paint_split(pool.host, static_cast<size_t>(host_bytes), host_rows,
               block_size, block_stride, row_bytes, value_bytes, 0x11);
-  paint_split(pinned_host_b, static_cast<size_t>(host_bytes), host_rows,
+  paint_split(pool_b.host, static_cast<size_t>(host_bytes), host_rows,
               block_size, block_stride, row_bytes, value_bytes, 0x22);
   std::vector<char> h_src(static_cast<size_t>(src_bytes));
   std::vector<char> h_hot(static_cast<size_t>(hot_bytes));
@@ -656,13 +684,13 @@ int run(int num_rows, int top_k, int repeat) {
 
   std::vector<int32_t> ref_dgi = h_dgi;
   std::vector<int16_t> ref_lru = h_lru;
-  std::vector<char> ref_host(pinned_host, pinned_host + host_bytes);
+  std::vector<char> ref_host(pool.host, pool.host + host_bytes);
   hisparse_backup_reference(
       h_src.data(), ref_host.data(), h_src_index.data(), h_backup_dst.data(),
       num_backup, src_rows, host_rows, block_size, block_stride, block_size,
       block_stride, row_bytes, value_bytes);
   if (write_i > 0 &&
-      std::memcmp(ref_host.data(), pinned_host, ref_host.size()) == 0) {
+      std::memcmp(ref_host.data(), pool.host, ref_host.size()) == 0) {
     fprintf(stderr, "backup reference did not change the host pool\n");
     return 1;
   }
@@ -729,7 +757,7 @@ int run(int num_rows, int top_k, int repeat) {
       block_size);
   std::vector<char> ref_hot_b = h_hot_b;
   hisparse_gather_plan_reference(
-      pinned_host_b, ref_hot_b.data(), ref_resolved.data(), ref_hot_idx.data(),
+      pool_b.host, ref_hot_b.data(), ref_resolved.data(), ref_hot_idx.data(),
       ref_miss.data(), ref_attn.data(), h_batch_state.data(), num_rows, top_k,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size, attention_block_stride);
@@ -863,10 +891,10 @@ int run(int num_rows, int top_k, int repeat) {
   CHECK(arena.alloc_device(args.scratch_team, scratch.team / sizeof(int32_t)));
 
   CHECK(hisparse_backup_launch(
-      d_src, d_src_index, pinned_host, d_backup_dst, row_bytes, value_bytes,
+      d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
       block_stride, block_size, block_stride, block_size, num_backup, src_rows,
       host_rows));
-  if (!equal_bytes(pinned_host, ref_host.data(), ref_host.size(),
+  if (!equal_bytes(pool.host, ref_host.data(), ref_host.size(),
                    "backup host cache")) {
     return 1;
   }
@@ -921,7 +949,7 @@ int run(int num_rows, int top_k, int repeat) {
   }
 
   CHECK(hisparse_gather_compact_launch(
-      pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+      pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
       block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
       block_size, num_rows, top_k));
   CHECK(arena.copy(h_hot.data(), d_hot, h_hot.size()));
@@ -931,7 +959,7 @@ int run(int num_rows, int top_k, int repeat) {
   }
 
   CHECK(hisparse_gather_plan_launch(
-      pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+      pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
       d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
       value_bytes, block_stride, block_size, num_rows, top_k,
       attention_block_stride));
@@ -944,7 +972,7 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
   if (check_gather_zero_fill(
-          arena, pinned_host, pinned_host_b, d_hot, d_hot_b, ref_hot, ref_hot_b, h_hot,
+          arena, pool, pool_b, d_hot, d_hot_b, ref_hot, ref_hot_b, h_hot,
           d_swap_host, d_swap_device, d_swap_counts, d_resolved, d_hot_idx,
           d_miss, d_attn, d_batch_state, num_rows, top_k, host_rows, hot_rows,
           block_size, block_stride, row_bytes, value_bytes,
@@ -965,7 +993,7 @@ int run(int num_rows, int top_k, int repeat) {
     CHECK(arena.fill(d_stats, 0, sizeof(got_stats)));
     const auto start = std::chrono::steady_clock::now();
     CHECK(hisparse_backup_launch(
-        d_src, d_src_index, pinned_host, d_backup_dst, row_bytes, value_bytes,
+        d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
         block_stride, block_size, block_stride, block_size, num_backup, src_rows,
         host_rows));
     CHECK(hisparse_invalidate_written_slots_launch(
@@ -973,11 +1001,11 @@ int run(int num_rows, int top_k, int repeat) {
         num_state_rows, region_stride));
     CHECK(hisparse_resolve_residency_launch(args));
     CHECK(hisparse_gather_compact_launch(
-        pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+        pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
         block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
         block_size, num_rows, top_k));
     CHECK(hisparse_gather_plan_launch(
-        pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+        pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
         d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
         value_bytes, block_stride, block_size, num_rows, top_k,
         attention_block_stride));
@@ -1045,5 +1073,3 @@ int main(int argc, char** argv) {
   printf("%s\n", status == 0 ? "PASS" : "FAIL");
   return status;
 }
-
-#endif
