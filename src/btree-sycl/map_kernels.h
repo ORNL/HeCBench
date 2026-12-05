@@ -53,13 +53,13 @@ void insert_keys(uint32_t *__restrict d_root, KeyT *__restrict d_keys,
   warps::insertion_unit(to_insert, myKey, myValue, d_root, d_pool, d_count, item);
 }
 
-void init_btree(uint32_t *__restrict d_root,
+inline void init_btree(uint32_t *__restrict d_root,
                 uint32_t *__restrict d_pool,
                 uint32_t *__restrict d_count,
                 sycl::nd_item<1> &item) {
   uint32_t laneId = lane_id(item);
 
-  uint32_t root_id;
+  uint32_t root_id = 0;
   if (laneId == 0)
     root_id = warps::atomicAdd(d_count);
 
@@ -94,8 +94,7 @@ void search_b_tree(uint32_t *__restrict d_root, KeyT *__restrict d_queries,
   warps::search_unit(to_search, laneId, myQuery, myResult, d_root, d_pool, item);
 
   if (tid < num_queries)
-    myResult = myResult ? myResult - 2 : myResult;
-  d_results[tid] = myResult;
+    d_results[tid] = myResult ? myResult - 2 : myResult;
 }
 
 template <typename KeyT, typename SizeT>
