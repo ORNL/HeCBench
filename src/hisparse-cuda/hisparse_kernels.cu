@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <cuda/atomic>
 #include <cuda_runtime.h>
 #include "hisparse_kernels.h"
 
@@ -803,9 +804,10 @@ __global__ void hisparse_invalidate_written_slots_kernel(
   for (int64_t offset = threadIdx.x; offset < region_stride;
        offset += blockDim.x) {
     // Blocks for different tokens may scan the same state row. Every store is
-    // -1, so a volatile read filters non-matches and the CAS runs only on a
-    // match; an entry cannot acquire a new id during this kernel.
-    if (*reinterpret_cast<volatile int32_t*>(&row[offset]) ==
+    // -1, so a relaxed atomic load filters non-matches and the CAS runs only
+    // on a match; an entry cannot acquire a new id during this kernel.
+    cuda::atomic_ref<int32_t, cuda::thread_scope_device> owner(row[offset]);
+    if (owner.load(cuda::memory_order_relaxed) ==
         static_cast<int32_t>(written_slot)) {
       atomicCAS(&row[offset], static_cast<int32_t>(written_slot), -1);
     }

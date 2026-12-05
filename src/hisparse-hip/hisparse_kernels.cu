@@ -804,9 +804,10 @@ __global__ void hisparse_invalidate_written_slots_kernel(
   for (int64_t offset = threadIdx.x; offset < region_stride;
        offset += blockDim.x) {
     // Blocks for different tokens may scan the same state row. Every store is
-    // -1, so a volatile read filters non-matches and the CAS runs only on a
-    // match; an entry cannot acquire a new id during this kernel.
-    if (*reinterpret_cast<volatile int32_t*>(&row[offset]) ==
+    // -1, so a relaxed atomic load filters non-matches and the CAS runs only
+    // on a match; an entry cannot acquire a new id during this kernel.
+    if (__hip_atomic_load(&row[offset], __ATOMIC_RELAXED,
+                          __HIP_MEMORY_SCOPE_AGENT) ==
         static_cast<int32_t>(written_slot)) {
       atomicCAS(&row[offset], static_cast<int32_t>(written_slot), -1);
     }
