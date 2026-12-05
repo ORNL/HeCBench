@@ -64,30 +64,30 @@ inline uint32_t atomicAnd(uint32_t *address, uint32_t value) {
 // Node words are read without the node lock while other work-items update
 // them under the lock, and the lock bit shares a word with node data, so
 // every access during insertion and deletion must be atomic.
-inline uint32_t volatileRead(uint32_t *address) {
+inline uint32_t memRead(uint32_t *address) {
   return atomic_uint32(*address).load();
 }
 
-inline void volatileWrite(uint32_t *address, uint32_t data) {
+inline void memWrite(uint32_t *address, uint32_t data) {
   atomic_uint32(*address).store(data);
 }
 
-inline uint32_t volatileNodeReadR(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
-  return volatileRead(nodeAddress + LANEID_REVERSED(lane_id(item)));
+inline uint32_t nodeReadRev(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
+  return memRead(nodeAddress + LANEID_REVERSED(lane_id(item)));
 }
 
-inline uint32_t volatileNodeRead(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
-  return volatileRead(nodeAddress + lane_id(item));
+inline uint32_t nodeRead(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
+  return memRead(nodeAddress + lane_id(item));
 }
 
-inline void volatileNodeWriteR(uint32_t *nodeAddress, uint32_t data,
+inline void nodeWriteRev(uint32_t *nodeAddress, uint32_t data,
                                         sycl::nd_item<1> &item) {
-  volatileWrite(nodeAddress + LANEID_REVERSED(lane_id(item)), data);
+  memWrite(nodeAddress + LANEID_REVERSED(lane_id(item)), data);
 }
 
-inline void volatileNodeWrite(uint32_t *nodeAddress, uint32_t data,
+inline void nodeWrite(uint32_t *nodeAddress, uint32_t data,
                                        sycl::nd_item<1> &item) {
-  volatileWrite(nodeAddress + lane_id(item), data);
+  memWrite(nodeAddress + lane_id(item), data);
 }
 
 inline bool try_acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
@@ -137,7 +137,7 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
                  sycl::nd_item<1> &item, uint32_t src_unit_data = 0) {
   // do we split?
   if (isIntermediate)
-    src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+    src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
   src_unit_data &= 0x7FFFFFFF;
   src_key = src_key & 0x7FFFFFFF;
@@ -179,7 +179,7 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
     my_new_data = (my_new_data | 0x80000000);
   }
 
-  volatileWrite(getAddressPtr(next) + LANEID_REVERSED(lane_id(item)), my_new_data);
+  memWrite(getAddressPtr(next) + LANEID_REVERSED(lane_id(item)), my_new_data);
   src_unit_data = my_new_data & 0x7FFFFFFF;
 }
 
@@ -199,7 +199,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
 
   acquire_lock(getAddressPtr(myParent), item);
 
-  uint32_t parent_data = volatileNodeReadR(getAddressPtr(myParent), item);
+  uint32_t parent_data = nodeReadRev(getAddressPtr(myParent), item);
 
   uint32_t parent_last_key = sycl::select_from_group(sg, parent_data, 3); // get last key
 
@@ -238,7 +238,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
 
   if (lane_id(item) == 30)
     rightData |= 0x80000000;
-  volatileWrite(getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id(item)),
+  memWrite(getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id(item)),
                 rightData);
 
   // destroy upper 16 keys
@@ -254,7 +254,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
   if (lane_id(item) == 30)
     mydata |= 0x80000000;
 
-  volatileWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), mydata);
+  memWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), mydata);
 
   if (src_key >= rightDataMin)  // go right
   {
@@ -302,7 +302,7 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
   } else
     rootData = 0;
 
-  volatileWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), rootData);
+  memWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), rootData);
   release_lock(getAddressPtr(nodeIdx), item);
 
   uint32_t rightDataMin = sycl::select_from_group(sg, rootData, 29) & 0x7fffffff;
@@ -318,14 +318,14 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
   if (lane_id(item) < 16) {
     if (lane_id(item) == 14)
       mydata |= 0x80000000;
-    volatileWrite(getAddressPtr(rightIdx) + +15 - lane_id(item),
+    memWrite(getAddressPtr(rightIdx) + +15 - lane_id(item),
                   mydata);
   }
 
   if (lane_id(item) == 30)
     leftData |= 0x80000000;
 
-  volatileWrite(getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id(item)), leftData);
+  memWrite(getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id(item)), leftData);
 
   if (LANEID_REVERSED(lane_id(item)) == 0)
     rootData = (rootData & 0x7fffffff);
@@ -374,14 +374,14 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
       parent = rootAddress;
     }
 
-    uint32_t src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+    uint32_t src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
     uint32_t link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
 
     while (link_min && src_key >= link_min)  // traverse to right
     {
       next = sycl::select_from_group(sg, src_unit_data, 0) & 0x7FFFFFFF; // get link min
-      src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+      src_unit_data = nodeReadRev(getAddressPtr(next), item);
       link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
       FullLeafLinkRoot |= 0x2;
     }
@@ -396,7 +396,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         next = parent;
         continue;
       }
-      src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+      src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
       first_key = sycl::select_from_group(sg, src_unit_data, 31); // still a leaf?
       FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -422,7 +422,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         if (FullLeafLinkRoot & 0x4)
           acquire_lock(getAddressPtr(next), item);
 
-        src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+        src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
         first_key = sycl::select_from_group(sg, src_unit_data, 31); // still a leaf?
         FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -461,7 +461,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         continue;
       } else {
         src_unit_data =
-            volatileNodeReadR(getAddressPtr(next), item);
+            nodeReadRev(getAddressPtr(next), item);
 
         FullLeafLinkRoot =
             sycl::select_from_group(sg, src_unit_data, 3)
@@ -486,7 +486,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
           while (link_min && src_key >= link_min)  // traverse to right
           {
             next = sycl::select_from_group(sg, src_unit_data, 0) & 0x7FFFFFFF; // get link min
-            src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+            src_unit_data = nodeReadRev(getAddressPtr(next), item);
             link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
             FullLeafLinkRoot |= 0x2;
           }
@@ -633,12 +633,12 @@ void delete_unit_bulk(uint32_t &laneId, KeyT &myKey,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = volatileNodeRead(getAddressPtr(next), item);
+      KeyT src_unit_data = nodeRead(getAddressPtr(next), item);
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = sycl::select_from_group(sg, isIntermediate, 0);
       if (!isIntermediate) {
         acquire_lock(getAddressPtr(next), item);
-        src_unit_data = volatileNodeRead(getAddressPtr(next), item);
+        src_unit_data = nodeRead(getAddressPtr(next), item);
       }
       KeyT src_unit_key = src_unit_data & 0x7FFFFFFF;
       bool hit = (src_key >= src_unit_key) && src_unit_key;
@@ -659,7 +659,7 @@ void delete_unit_bulk(uint32_t &laneId, KeyT &myKey,
           KeyT finalData = (to_move * newNodeData + (!to_move) * src_unit_key);
           finalData = (laneId >= 28 && laneId < 30) ? 0 : finalData;
           finalData = (laneId == 1) ? finalData | 0x80000000 : finalData;
-          volatileNodeWrite(getAddressPtr(next), finalData, item);
+          nodeWrite(getAddressPtr(next), finalData, item);
         }
         release_lock(getAddressPtr(next), item);
       }
