@@ -18,7 +18,9 @@ make -f Makefile.nvc run  # nvc++ -mp=gpu, target set by SM
 ./main [--zones N] [--iters N] [--steps N] [--warmup N] [--dt SEC]
 ```
 
-The program checks one launch of `--steps` steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing. Times are per launch, from `std::chrono::steady_clock` around the synchronous launches, so they include launch overhead. The default zone count is 2048 (`kDefaultZones` in `../stiff-ode-cuda/workload.h`) in every port, so a run is the same problem on any device; `--zones N` overrides it. Zones repeat 45 canonical states (`init_zone` depends on `zone % 9` and `zone % 5`), so the host reference integrates those 45 and every GPU zone is compared against its canonical zone; the CPU time does not grow with the zone count. One zone is one team (`num_teams(zones)`).
+The program checks one launch of `--steps` steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing. Times are per launch, from `std::chrono::steady_clock` around the synchronous launches, so they include launch overhead. One zone is one team (`num_teams(zones)`).
+
+All ports default to 1024 zones (`kDefaultZones` in `../stiff-ode-cuda/workload.h`), which keeps the dense Jacobian allocation below 4 GiB; `--zones N` overrides it. With more than 45 zones, the CPU solves only the 45 canonical initial states and reuses their answers for validation. The benchmark reports `speedup_vs_cpu` only when both sides solve the same number of zones.
 
 ## OpenMP mapping
 
