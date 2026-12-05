@@ -11,7 +11,9 @@ DEVICE    = gpu
 ARCH      ?= gfx942
 LAUNCHER  ?=
 
-# One zone per resident full block. Each launch runs STEPS backward-Euler
+# Zones per launch: 2048 by default (kDefaultZones in
+# ../stiff-ode-cuda/workload.h, the same in every port); --zones N overrides it.
+# Each launch runs STEPS backward-Euler
 # steps. WARMUP is the untimed full launch count, ITERS the timed one.
 STEPS  ?= 100
 WARMUP ?= 5
@@ -31,9 +33,9 @@ obj = $(source:.cpp=.o)
 # Sets Flags
 #===============================================================================
 
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -DSTIFF_ODE_HAS_HSA -I$(ROCM)/include
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall
 
-LDFLAGS = -L$(ROCM)/lib -lhsa-runtime64 -Wl,-rpath,$(ROCM)/lib -Wl,-rpath,$(ROCM)/llvm/lib
+LDFLAGS = -L$(ROCM)/lib -Wl,-rpath,$(ROCM)/lib -Wl,-rpath,$(ROCM)/llvm/lib
 
 ifeq ($(DEBUG),yes)
   CFLAGS += -g
