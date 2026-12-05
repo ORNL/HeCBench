@@ -12,7 +12,7 @@
 // phases as the CUDA kernel in order: translate, hash insert, LRU walk with
 // hits compacted forward and evictables backward, miss assignment, and LRU
 // write-back. Every phase is spread over the team's threads; hash insertion
-// claims slots with compare-and-swap, and the two compactions use a team
+// claims slots with atomic capture, and the two compactions use a team
 // prefix sum over contiguous chunks, so the outputs match the CPU reference
 // exactly. Invalidation gives each written token to one team.
 //
@@ -38,15 +38,10 @@
 #include <cstdio>
 #include <limits>
 
-#if defined(__NVCOMPILER) || defined(__PGI)
-#include <cuda_runtime.h>
-#include <nv/target>
-#endif
-
 namespace {
 
 // 16-byte copy unit. A clang vector stays one 128-bit access; a struct copy
-// may be split into narrower strided stores, which is slow on host memory.
+// may be split into narrower strided stores.
 #if defined(__clang__)
 typedef unsigned int copy_unit16 __attribute__((ext_vector_type(4)));
 #else
@@ -55,35 +50,14 @@ struct alignas(16) copy_unit16 {
 };
 #endif
 
-#pragma omp declare target
-
 // Sentinel in the top-k scratch: entry already resolved (hit / newest /
 // invalid), no miss handling needed.
-constexpr int32_t kTokenDone = -1;
-constexpr int32_t kHashEmpty = -1;
+enum : int32_t { kTokenDone = -1, kHashEmpty = -1 };
 
-// Return the observed value, installing replacement only when it matches
-// expected. NVHPC does not implement OpenMP atomic compare.
-inline int32_t compare_exchange_old(int32_t* p, int32_t expected,
-                                    int32_t replacement) {
-#if defined(__NVCOMPILER) || defined(__PGI)
-  if target (nv::target::is_device) {
-    return atomicCAS(p, expected, replacement);
-  } else {
-    return __sync_val_compare_and_swap(p, expected, replacement);
-  }
-#else
-  int32_t old;
-  #pragma omp atomic compare capture relaxed
-  {
-    old = *p;
-    if (*p == expected) {
-      *p = replacement;
-    }
-  }
-  return old;
-#endif
-}
+// High bit of a hash value word claims the slot; the low bits hold top-k i.
+enum : uint32_t { kHashClaimed = uint32_t{1} << 31 };
+
+#pragma omp declare target
 
 // First open-addressing slot for key. The multiplier is Knuth's
 // 2654435761, the key is taken as an unsigned 32-bit pattern, and the
@@ -235,7 +209,7 @@ void resolve_row(const HisparseResolveArgs& a, int batch_row, int tid,
   int32_t* s_topk = a.scratch_topk + static_cast<int64_t>(batch_row) * top_k;
   int32_t* s_hash_keys =
       a.scratch_hash_keys + static_cast<int64_t>(batch_row) * hash_size;
-  int16_t* s_hash_vals =
+  uint32_t* s_hash_vals =
       a.scratch_hash_vals + static_cast<int64_t>(batch_row) * hash_size;
   int16_t* s_lru_out =
       a.scratch_lru_out + static_cast<int64_t>(batch_row) * hot_size;
@@ -323,10 +297,12 @@ void resolve_row(const HisparseResolveArgs& a, int batch_row, int tid,
 
   for (int i = tid; i < hash_size; i += nthreads) {
     s_hash_keys[i] = kHashEmpty;
+    s_hash_vals[i] = 0;
   }
   #pragma omp barrier
-  // Claim a slot with compare-and-swap; global ids are unique within the
-  // row, so each claimed key's value is written by exactly one thread.
+  // Global ids within a row are unique. Claim a slot by setting its high
+  // bit; only the first thread to set it writes the key and index. Other
+  // threads can continue probing without waiting for the key.
   for (int i = tid; i < top_k; i += nthreads) {
     const int32_t g = s_topk[i];
     if (g == kTokenDone) {
@@ -334,11 +310,18 @@ void resolve_row(const HisparseResolveArgs& a, int batch_row, int tid,
     }
     int slot = hash_slot(g, hash_size);
     while (true) {
-      const int32_t old = compare_exchange_old(&s_hash_keys[slot], kHashEmpty, g);
-      if (old == kHashEmpty || old == g) break;
+      uint32_t old;
+      #pragma omp atomic capture
+      {
+        old = s_hash_vals[slot];
+        s_hash_vals[slot] |= kHashClaimed;
+      }
+      if (!(old & kHashClaimed)) break;
       slot = (slot + 1) % hash_size;
     }
-    s_hash_vals[slot] = static_cast<int16_t>(i);
+    s_hash_keys[slot] = g;
+    #pragma omp atomic update
+    s_hash_vals[slot] |= static_cast<uint32_t>(i);
   }
   #pragma omp barrier
 
@@ -360,7 +343,7 @@ void resolve_row(const HisparseResolveArgs& a, int batch_row, int tid,
       while (true) {
         const int32_t k = s_hash_keys[h];
         if (k == cached_g) {
-          found_topk_idx = static_cast<int32_t>(s_hash_vals[h]);
+          found_topk_idx = static_cast<int32_t>(s_hash_vals[h] & ~kHashClaimed);
           break;
         }
         if (k == kHashEmpty) break;
@@ -532,7 +515,7 @@ inline void zero_copy_unit(T& dst) {
   dst = T{};
 }
 
-#if defined(__NVCOMPILER) || defined(__PGI)
+#if !defined(__clang__)
 // NVHPC 25.9 can trap on aggregate value initialization in a target loop.
 // Use explicit member stores for the struct.
 inline void zero_copy_unit(copy_unit16& dst) {
@@ -728,7 +711,7 @@ HisparseResolveScratchBytes hisparse_resolve_scratch_bytes(int32_t num_rows,
   HisparseResolveScratchBytes bytes;
   bytes.topk = rows * static_cast<size_t>(top_k) * sizeof(int32_t);
   bytes.hash_keys = rows * 2 * static_cast<size_t>(top_k) * sizeof(int32_t);
-  bytes.hash_vals = rows * 2 * static_cast<size_t>(top_k) * sizeof(int16_t);
+  bytes.hash_vals = rows * 2 * static_cast<size_t>(top_k) * sizeof(uint32_t);
   bytes.lru_out = rows * static_cast<size_t>(hot_size) * sizeof(int16_t);
   bytes.found = bytes.lru_out;
   bytes.team = rows * kHisparseResolveThreads * sizeof(int32_t);
@@ -925,8 +908,15 @@ int hisparse_invalidate_written_slots_launch(
       }
       int32_t* row = device_global_indices + state_idx * region_stride;
       for (int64_t offset = tid; offset < region_stride; offset += nthreads) {
-        // Teams for different tokens may scan the same state row.
-        compare_exchange_old(&row[offset], static_cast<int32_t>(written_slot), -1);
+        // Teams can share this row. Every store is -1, so a separate
+        // atomic read and write is safe: the slot cannot acquire a new id.
+        int32_t owner;
+        #pragma omp atomic read
+        owner = row[offset];
+        if (owner == written_slot) {
+          #pragma omp atomic write
+          row[offset] = -1;
+        }
       }
     }
   }

@@ -1,5 +1,5 @@
 // One HiSparse decode step, in program order:
-//   1. backup        copy newly written device rows into the pinned host pool
+//   1. backup        copy newly written device rows into the host pool
 //   2. invalidate    drop residency entries for those written global slots
 //   3. resolve       assign hot slots for the sparse top-k
 //   4. gather_compact  load misses into this layer's hot cache
@@ -8,7 +8,8 @@
 // The step uses the kernels' full addressing: request ids, a permuted state
 // table, source and resident block tables, a padding row, a fully resident
 // row, and split value/scale cache lines. OpenMP target offload port: every
-// target region and copy is synchronous on the default device.
+// target region and copy is synchronous on the default device. OpenMP 4.5
+// has no mapped host allocator; transfer the host pools via device buffers.
 
 #include <algorithm>
 #include <cerrno>
@@ -26,10 +27,6 @@
 #include "hisparse_kernels.h"
 #include "reference.h"
 
-#if defined(__NVCOMPILER) || defined(__PGI)
-#include <cuda_runtime_api.h>
-#endif
-
 // Return 1 from the enclosing function when call yields a nonzero status.
 // The callee has already printed the reason.
 #define CHECK(call)                                                            \
@@ -42,20 +39,16 @@ struct HostPool {
   char* device = nullptr;
 };
 
-// Owns every device allocation and host pool on the default OpenMP device,
-// frees them on destruction (including on the CHECK early returns), and
+// Owns allocations on the default OpenMP device, frees them on destruction
+// (including on the CHECK early returns), and
 // moves bytes between host and device memory.
 struct OmpArena {
-  int device_id = omp_get_default_device();
   int host_id = omp_get_initial_device();
+  int device_id = omp_get_num_devices() ? omp_get_default_device() : host_id;
   std::vector<std::pair<char*, size_t>> device;
-  std::vector<void*> pinned;
-
-  // omp_target_free every recorded device pointer and release every
-  // recorded host pool. Only successful allocations are recorded.
+  // Only successful allocations are recorded.
   ~OmpArena() {
     for (const auto& range : device) omp_target_free(range.first, device_id);
-    for (void* p : pinned) free_host(p);
   }
 
   OmpArena() = default;
@@ -77,63 +70,12 @@ struct OmpArena {
     return 0;
   }
 
-  // Allocate host memory that target regions can access without staging it
-  // through device memory. CUDA may return a distinct device alias.
-  int alloc_pinned(HostPool& out, size_t bytes) {
-    char* host = nullptr;
-    char* alias = nullptr;
-#if defined(__INTEL_LLVM_COMPILER)
-    host = static_cast<char*>(omp_target_alloc_host(bytes, device_id));
-    alias = host;
-#elif defined(__NVCOMPILER) || defined(__PGI)
-    if (device_id < 0 || device_id >= omp_get_num_devices()) {
-      fprintf(stderr, "hisparse-omp requires an NVIDIA offload device\n");
-      return 1;
-    }
-    cudaError_t status = cudaSetDevice(device_id);
-    void* cuda_host = nullptr;
-    void* cuda_alias = nullptr;
-    if (status == cudaSuccess)
-      status = cudaHostAlloc(&cuda_host, bytes, cudaHostAllocMapped);
-    if (status == cudaSuccess)
-      status = cudaHostGetDevicePointer(&cuda_alias, cuda_host, 0);
-    if (status != cudaSuccess) {
-      if (cuda_host != nullptr) cudaFreeHost(cuda_host);
-      fprintf(stderr, "CUDA mapped host allocation of %zu bytes failed: %s\n",
-              bytes, cudaGetErrorString(status));
-      return 1;
-    }
-    host = static_cast<char*>(cuda_host);
-    alias = static_cast<char*>(cuda_alias);
-#else
-    host = static_cast<char*>(omp_alloc(bytes, llvm_omp_target_host_mem_alloc));
-    alias = host;
-#endif
-    if (host == nullptr) {
-      fprintf(stderr, "host pool allocation of %zu bytes failed\n", bytes);
-      return 1;
-    }
-    pinned.push_back(host);
-    out = {host, alias};
-    return 0;
-  }
-
-  // Release a pointer from alloc_pinned with the matching call.
-  void free_host(void* p) {
-#if defined(__INTEL_LLVM_COMPILER)
-    omp_target_free(p, device_id);
-#elif defined(__NVCOMPILER) || defined(__PGI)
-    cudaFreeHost(p);
-#else
-    omp_free(p, llvm_omp_target_host_mem_alloc);
-#endif
-  }
-
   // True when p lies inside a recorded device allocation.
   bool on_device(const void* p) const {
-    const char* c = static_cast<const char*>(p);
+    const auto addr = reinterpret_cast<uintptr_t>(p);
     for (const auto& range : device) {
-      if (c >= range.first && c < range.first + range.second) return true;
+      const auto base = reinterpret_cast<uintptr_t>(range.first);
+      if (addr >= base && addr - base < range.second) return true;
     }
     return false;
   }
@@ -146,7 +88,9 @@ struct OmpArena {
     if (bytes == 0) return 0;
     const int dst_id = on_device(dst) ? device_id : host_id;
     const int src_id = on_device(src) ? device_id : host_id;
-    if (omp_target_memcpy(dst, src, bytes, 0, 0, dst_id, src_id) != 0) {
+    // The OpenMP 4.5 signature takes a non-const source but only reads it.
+    if (omp_target_memcpy(dst, const_cast<void*>(src), bytes, 0, 0, dst_id,
+                          src_id) != 0) {
       fprintf(stderr, "omp_target_memcpy of %zu bytes failed\n", bytes);
       return 1;
     }
@@ -658,9 +602,10 @@ int run(int num_rows, int top_k, int repeat) {
   const int64_t hot_bytes = cache_bytes(hot_rows, block_size, block_stride);
   const int64_t src_bytes = cache_bytes(src_rows, block_size, block_stride);
   OmpArena arena;
-  HostPool pool, pool_b;
-  CHECK(arena.alloc_pinned(pool, static_cast<size_t>(host_bytes)));
-  CHECK(arena.alloc_pinned(pool_b, static_cast<size_t>(host_bytes)));
+  std::vector<char> host_pool(host_bytes), host_pool_b(host_bytes);
+  HostPool pool{host_pool.data()}, pool_b{host_pool_b.data()};
+  CHECK(arena.alloc_device(pool.device, static_cast<size_t>(host_bytes)));
+  CHECK(arena.alloc_device(pool_b.device, static_cast<size_t>(host_bytes)));
   paint_split(pool.host, static_cast<size_t>(host_bytes), host_rows,
               block_size, block_stride, row_bytes, value_bytes, 0x11);
   paint_split(pool_b.host, static_cast<size_t>(host_bytes), host_rows,
@@ -883,17 +828,19 @@ int run(int num_rows, int top_k, int repeat) {
   CHECK(arena.alloc_device(args.scratch_hash_keys,
                            scratch.hash_keys / sizeof(int32_t)));
   CHECK(arena.alloc_device(args.scratch_hash_vals,
-                           scratch.hash_vals / sizeof(int16_t)));
+                           scratch.hash_vals / sizeof(uint32_t)));
   CHECK(arena.alloc_device(args.scratch_lru_out,
                            scratch.lru_out / sizeof(int16_t)));
   CHECK(arena.alloc_device(args.scratch_found,
                            scratch.found / sizeof(int16_t)));
   CHECK(arena.alloc_device(args.scratch_team, scratch.team / sizeof(int32_t)));
 
+  CHECK(arena.copy(pool.device, pool.host, host_bytes));
   CHECK(hisparse_backup_launch(
       d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
       block_stride, block_size, block_stride, block_size, num_backup, src_rows,
       host_rows));
+  CHECK(arena.copy(pool.host, pool.device, host_bytes));
   if (!equal_bytes(pool.host, ref_host.data(), ref_host.size(),
                    "backup host cache")) {
     return 1;
@@ -948,6 +895,7 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
 
+  CHECK(arena.copy(pool.device, pool.host, host_bytes));
   CHECK(hisparse_gather_compact_launch(
       pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
       block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
@@ -958,6 +906,7 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
 
+  CHECK(arena.copy(pool_b.device, pool_b.host, host_bytes));
   CHECK(hisparse_gather_plan_launch(
       pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
       d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
@@ -991,19 +940,24 @@ int run(int num_rows, int top_k, int repeat) {
     CHECK(arena.copy(d_dgi, d_dgi_init, state_n * sizeof(int32_t)));
     CHECK(arena.copy(d_lru, d_lru_init, state_n * sizeof(int16_t)));
     CHECK(arena.fill(d_stats, 0, sizeof(got_stats)));
+    // The backup staging buffer already holds the previous pool contents.
+    // Time the download to the host pool and both uploads for gather.
     const auto start = std::chrono::steady_clock::now();
     CHECK(hisparse_backup_launch(
         d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
         block_stride, block_size, block_stride, block_size, num_backup, src_rows,
         host_rows));
+    CHECK(arena.copy(pool.host, pool.device, host_bytes));
     CHECK(hisparse_invalidate_written_slots_launch(
         d_dgi, d_state, d_req, d_written, num_invalidate, num_request_ids,
         num_state_rows, region_stride));
     CHECK(hisparse_resolve_residency_launch(args));
+    CHECK(arena.copy(pool.device, pool.host, host_bytes));
     CHECK(hisparse_gather_compact_launch(
         pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
         block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
         block_size, num_rows, top_k));
+    CHECK(arena.copy(pool_b.device, pool_b.host, host_bytes));
     CHECK(hisparse_gather_plan_launch(
         pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
         d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
@@ -1036,7 +990,8 @@ int run(int num_rows, int top_k, int repeat) {
   printf(" zero-fill");
   if (any_corrupt) printf(" corrupt-lru");
   printf(" split-kv\n");
-  printf("Average execution time of kernels: %f (ms)\n", total_ms / repeat);
+  printf("Average execution time of kernels and host transfers: %f (ms)\n",
+         total_ms / repeat);
   return 0;
 }
 

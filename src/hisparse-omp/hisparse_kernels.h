@@ -57,7 +57,7 @@ struct HisparseResolveArgs {
   int32_t* scratch_topk;
   // [num_rows, 2 * top_k] open-addressing keys and top-k positions.
   int32_t* scratch_hash_keys;
-  int16_t* scratch_hash_vals;
+  uint32_t* scratch_hash_vals;
   // [num_rows, hot_size] compacted slots: hits forward, evictables backward.
   int16_t* scratch_lru_out;
   // [num_rows, hot_size] top-k position owning each LRU slot, or -1.
