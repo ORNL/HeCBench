@@ -130,9 +130,13 @@ inline bool compare_exact(const float *got, const std::vector<float> &ref) {
   size_t mismatches = 0;
   double max_abs_err = 0.0;
   for (size_t i = 0; i < ref.size(); ++i) {
-    const double err = std::fabs(static_cast<double>(got[i]) - ref[i]);
-    if (err > 0.0)
+    if (got[i] != ref[i])
       ++mismatches;
+    const double err = std::fabs(static_cast<double>(got[i]) - ref[i]);
+    if (std::isnan(err)) {
+      max_abs_err = err;
+      continue;
+    }
     if (err > max_abs_err)
       max_abs_err = err;
   }

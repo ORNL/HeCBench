@@ -522,6 +522,7 @@ int main(int argc, char *argv[]) {
   }
 #endif
 
+  bool verified = true;
   if (verify) {
     std::vector<float> ref;
     stencil_reference(shape, r, rz, D, H, W, ref);
@@ -548,7 +549,8 @@ int main(int argc, char *argv[]) {
       ok = compare_exact(hdnn.data(), ref16) && ok;
     }
 #endif
-    std::cout << (ok ? "PASSED" : "FAILED") << std::endl;
+    verified = ok;
+    std::cout << (verified ? "PASSED" : "FAILED") << std::endl;
   } else {
     std::cout << "Skip validating result with reference" << std::endl;
   }
@@ -559,5 +561,5 @@ int main(int argc, char *argv[]) {
   sycl::free(dbmat, q);
   sycl::free(dactive, q);
   sycl::free(dw, q);
-  return 0;
+  return verified ? 0 : 1;
 }

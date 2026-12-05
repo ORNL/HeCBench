@@ -431,6 +431,7 @@ int main(int argc, char *argv[]) {
             << t_dnn_ms / t_tc_ms << "x" << std::endl;
 #endif
 
+  bool verified = true;
   if (verify) {
     std::vector<float> ref;
     stencil_reference(shape, r, rz, D, H, W, ref);
@@ -457,7 +458,8 @@ int main(int argc, char *argv[]) {
     std::cout << "cuDNN result:" << std::endl;
     ok_dnn = compare_exact(hdnn.data(), ref16);
 #endif
-    std::cout << ((ok_tc && ok_base && ok_dnn) ? "PASSED" : "FAILED") << std::endl;
+    verified = ok_tc && ok_base && ok_dnn;
+    std::cout << (verified ? "PASSED" : "FAILED") << std::endl;
   } else {
     std::cout << "Skip validating result with reference" << std::endl;
   }
@@ -472,5 +474,5 @@ int main(int argc, char *argv[]) {
   CHECK_CUDA_ERROR(cudaFree(dw16));
   CHECK_CUDA_ERROR(cudaFree(dout_dnn));
 #endif
-  return 0;
+  return verified ? 0 : 1;
 }
