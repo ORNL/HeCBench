@@ -2799,7 +2799,7 @@ stencil-tc:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   test:
-    regex: '(?:tensor-core  time\(ms/iter\): )([0-9.+-e]+)'
+    regex: '(?ms)^tensor-core  time\(ms/iter\): ([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)  GStencil/s:[^\n]*\n.*?^PASSED$'
     args: ["0", "7", "2", "1024", "100", "1"]
     timeout: 300
 
