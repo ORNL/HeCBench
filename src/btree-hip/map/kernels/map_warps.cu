@@ -29,12 +29,15 @@ namespace warps {
 #define KEY_PIVOT_MASK 0xAAAAAAA8
 #define PIVOT_KEY_MASK 0x55555554
 
+// Node words are read without the node lock while other warps update them
+// under the lock, and the lock bit shares a word with node data, so every
+// access during insertion and deletion must be atomic.
 __forceinline__ __device__ uint32_t volatileRead(uint32_t* address) {
-  return *reinterpret_cast<volatile uint32_t*>(address);
+  return __hip_atomic_load(address, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);
 }
 
 __forceinline__ __device__ void volatileWrite(uint32_t* address, uint32_t data) {
-  *reinterpret_cast<volatile uint32_t*>(address) = data;
+  __hip_atomic_store(address, data, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);
 }
 
 __forceinline__ __device__ uint32_t volatileNodeReadR(uint32_t* nodeAddress) {
@@ -584,7 +587,7 @@ __device__ void delete_unit_bulk(uint32_t& laneId,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = *(memAlloc->getAddressPtr(next) + laneId);
+      KeyT src_unit_data = volatileNodeRead(memAlloc->getAddressPtr(next));
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = __shfl(isIntermediate, 0, 32);
       if (!isIntermediate) {
