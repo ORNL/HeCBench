@@ -24,20 +24,24 @@
 
 #pragma once
 
+#include <cuda/atomic>
+
 namespace GpuBTree {
 namespace warps {
 #define KEY_PIVOT_MASK 0xAAAAAAA8
 #define PIVOT_KEY_MASK 0x55555554
 
+// Node words are read without the node lock while other warps update them
+// under the lock, and the lock bit shares a word with node data, so every
+// access during insertion and deletion must be atomic.
 __forceinline__ __device__ uint32_t volatileRead(uint32_t* address) {
-  uint32_t data;
-  data = *address;
-
-  return data;
+  return cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).load(
+      cuda::memory_order_relaxed);
 }
 
 __forceinline__ __device__ void volatileWrite(uint32_t* address, uint32_t data) {
-  *address = data;
+  cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).store(
+      data, cuda::memory_order_relaxed);
 }
 
 __forceinline__ __device__ uint32_t volatileNodeReadR(uint32_t* nodeAddress) {
@@ -591,7 +595,7 @@ __device__ void delete_unit_bulk(uint32_t& laneId,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = *(memAlloc->getAddressPtr(next) + laneId);
+      KeyT src_unit_data = volatileNodeRead(memAlloc->getAddressPtr(next));
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = __shfl_sync(WARP_MASK, isIntermediate, 0, 32);
       if (!isIntermediate) {
