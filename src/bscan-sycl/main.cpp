@@ -20,12 +20,21 @@ inline int warp_scan(sycl::nd_item<1> &item, int val, volatile int *s_data)
   s_data[idx] = 0;
   idx += warpSize;
   int t = s_data[idx] = val;
-  s_data[idx] = t += s_data[idx - 1];
-  s_data[idx] = t += s_data[idx - 2];
-  s_data[idx] = t += s_data[idx - 4];
-  s_data[idx] = t += s_data[idx - 8];
-  s_data[idx] = t += s_data[idx -16];
-  return s_data[idx-1];
+  sycl::group_barrier(sg);
+  t += s_data[idx - 1];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 2];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 4];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 8];  sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t += s_data[idx - 16]; sycl::group_barrier(sg);
+  s_data[idx] = t;       sycl::group_barrier(sg);
+  t = s_data[idx - 1];
+  // the caller overwrites s_data[0..warpSize-1] with the result
+  sycl::group_barrier(sg);
+  return t;
 }
 
 inline unsigned int lanemask_lt(sycl::sub_group &sg)
@@ -77,7 +86,7 @@ inline int block_binary_prefix_sums(sycl::nd_item<1> &item, int *sdata, int x)
 
   // C. One warp scans the warp partial sums
   if (idx < warpSize) {
-    sdata[idx] = warp_scan(item, sdata[idx], sdata);
+    sdata[idx] = warp_scan(item, idx < item.get_local_range(0) / warpSize ? sdata[idx] : 0, sdata);
 #ifdef DEBUG
     printf("C: %d %d\n", idx, sdata[idx]);
 #endif
@@ -96,7 +105,8 @@ void binary_scan(
   const int *__restrict__ g_idata)
 {
   int i = item.get_local_id(0);
-  g_odata[i] = block_binary_prefix_sums(item, s_data, g_idata[i]);
+  // Work-groups share the input, but each group owns its output.
+  g_odata[item.get_global_linear_id()] = block_binary_prefix_sums(item, s_data, g_idata[i]);
 }
 
 template <int N>
@@ -111,15 +121,15 @@ void bscan (const int repeat)
   int h_in[N];
   int h_out[N];
   int ref_out[N];
+  const size_t grid_size = 12*7*8*9*10;
 
   int *d_in = sycl::malloc_device<int>(N, q);
-  int *d_out = sycl::malloc_device<int>(N, q);
+  int *d_out = sycl::malloc_device<int>(grid_size*N, q);
 
   bool ok = true;
   double time = 0.0;
   srand(123);
 
-  size_t grid_size = 12*7*8*9*10;
   sycl::range<1> gws (grid_size * N);
   sycl::range<1> lws (N);
 
@@ -148,8 +158,8 @@ void bscan (const int repeat)
     auto end = std::chrono::steady_clock::now();
     time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 
-    // verify exclusive sum
-    q.memcpy(h_out, d_out, N*sizeof(int)).wait();
+    // Sample a different work-group per repetition.
+    q.memcpy(h_out, d_out + (i % grid_size)*N, N*sizeof(int)).wait();
 
     ref_out[0] = 0;
     ok &= (h_out[0] == ref_out[0]);
