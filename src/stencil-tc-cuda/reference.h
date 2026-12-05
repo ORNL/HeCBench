@@ -4,11 +4,13 @@
 #ifndef STENCIL_TC_REFERENCE_H
 #define STENCIL_TC_REFERENCE_H
 
+#include <cerrno>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 // Stencil shapes evaluated in the paper (arXiv:2603.00477).
@@ -16,8 +18,97 @@ enum StencilShape { SHAPE_BOX = 0, SHAPE_STAR = 1 };
 
 // Fragment edge of the 16x16x16 fp16 matrix-multiply-accumulate.
 constexpr int TC_TILE = 16;
+// Output tile edge, and the required multiple for the problem size.
+constexpr int TC_BLOCK = 64;
 // Largest supported radius (paper: r in {1, 3, 7}).
 constexpr int MAX_R = 7;
+
+struct StencilArgs {
+  int shape, r, dims, N, repeat;
+  bool verify;
+  int D, rz;
+  size_t npts;
+};
+
+inline bool parse_stencil_int(const char *text, int &value) {
+  char *end = nullptr;
+  errno = 0;
+  const long parsed = std::strtol(text, &end, 10);
+  if (end == text || *end != '\0' || errno == ERANGE ||
+      parsed < std::numeric_limits<int>::min() ||
+      parsed > std::numeric_limits<int>::max())
+    return false;
+  value = static_cast<int>(parsed);
+  return true;
+}
+
+// Validate the full problem before any allocation or device discovery.
+// cuDNN and MIOpen take packed tensor strides as int, unlike oneDNN.
+inline bool parse_stencil_args(int argc, char **argv, StencilArgs &args,
+                               const char *int_stride_library = nullptr) {
+  if (argc != 7) {
+    std::fprintf(stderr,
+                 "Usage: %s <shape 0=box|1=star> <radius 1|3|7> <dims 2|3> "
+                 "<size> <repeat> <verify 0|1>\n", argv[0]);
+    return false;
+  }
+  int verify = 0;
+  if (!parse_stencil_int(argv[1], args.shape) ||
+      (args.shape != SHAPE_BOX && args.shape != SHAPE_STAR)) {
+    std::fprintf(stderr, "shape must be 0 (box) or 1 (star)\n");
+    return false;
+  }
+  if (!parse_stencil_int(argv[2], args.r) ||
+      (args.r != 1 && args.r != 3 && args.r != MAX_R)) {
+    std::fprintf(stderr, "radius must be 1, 3 or 7\n");
+    return false;
+  }
+  if (!parse_stencil_int(argv[3], args.dims) || (args.dims != 2 && args.dims != 3)) {
+    std::fprintf(stderr, "dims must be 2 or 3\n");
+    return false;
+  }
+  if (!parse_stencil_int(argv[4], args.N) || args.N <= 0 || args.N % TC_BLOCK != 0) {
+    std::fprintf(stderr, "size must be a positive int multiple of %d\n", TC_BLOCK);
+    return false;
+  }
+  if (!parse_stencil_int(argv[5], args.repeat) || args.repeat <= 0) {
+    std::fprintf(stderr, "repeat must be a positive int\n");
+    return false;
+  }
+  if (!parse_stencil_int(argv[6], verify) || (verify != 0 && verify != 1)) {
+    std::fprintf(stderr, "verify must be 0 or 1\n");
+    return false;
+  }
+  args.verify = verify == 1;
+  args.D = args.dims == 3 ? args.N : 1;
+  args.rz = args.dims == 3 ? args.r : 0;
+
+  const size_t n = args.N;
+  const size_t d = args.D;
+  const size_t max_size = std::numeric_limits<size_t>::max();
+  if (n > max_size / n || n * n > max_size / d) {
+    std::fprintf(stderr, "size overflows the stencil volume\n");
+    return false;
+  }
+  args.npts = d * n * n;
+  if (args.npts > max_size / sizeof(float)) {
+    std::fprintf(stderr, "size overflows the stencil buffer size in bytes\n");
+    return false;
+  }
+  // With batch and channel both 1, the largest packed stride is D * H * W.
+  if (int_stride_library && args.npts > std::numeric_limits<int>::max()) {
+    std::fprintf(stderr, "size exceeds the %s int tensor stride limit\n",
+                 int_stride_library);
+    return false;
+  }
+  // The host float vectors and signed pointer offsets may impose a tighter limit.
+  if (args.npts > std::vector<float>().max_size() ||
+      args.npts > static_cast<size_t>(std::numeric_limits<ptrdiff_t>::max())) {
+    std::fprintf(stderr, "size exceeds the stencil buffer indexing limit\n");
+    return false;
+  }
+  return true;
+}
 
 // Deterministic small-integer weights in [-2, 2].
 // Offsets (dz, dy, dx) lie in [-r, r]; 2D stencils use dz = 0.
@@ -36,7 +127,8 @@ inline float stencil_weight(int shape, int dz, int dy, int dx) {
 // exact and make fp32 accumulation exact, so GPU results must match the CPU
 // reference exactly.
 inline float input_value(int z, int y, int x) {
-  return static_cast<float>(((x * 17 + y * 31 + z * 7) % 13) - 6);
+  return static_cast<float>(((x * int64_t{17} + y * int64_t{31} +
+                              z * int64_t{7}) % 13) - 6);
 }
 
 // Dense weights laid out as [dz][dy][dx] over [-rz,rz] x [-r,r] x [-r,r].

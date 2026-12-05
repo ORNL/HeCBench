@@ -28,3 +28,13 @@ add_hecbench_benchmark(
     INCLUDE_DIRS ${STENCIL_TC_ONEDNN_INCLUDES}
     LINK_LIBRARIES ${STENCIL_TC_ONEDNN_LIBS}
 )
+
+if(TARGET stencil-tc-sycl AND HECBENCH_SYCL_TARGET STREQUAL "amdgcn-amd-amdhsa")
+    # Match the Makefile's separate compile/link path: otherwise the compiled
+    # object can be tagged unknown-gfx* and the linked device image has no kernels.
+    target_compile_options(stencil-tc-sycl PRIVATE -fno-bundle-offload-arch)
+    target_link_options(stencil-tc-sycl PRIVATE -fno-bundle-offload-arch)
+endif()
+
+include(../stencil-tc-cuda/StencilTests.cmake)
+stencil_tc_add_tests(sycl "")

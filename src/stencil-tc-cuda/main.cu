@@ -41,7 +41,6 @@ using namespace nvcuda;
 // owning a 32x32 sub-tile (2x2 fragments of 16x16). Shared-memory halo tile:
 // (64 + 2r) rows x 96 columns = 16 halo + 64 outputs + 16 halo, a multiple of 16
 // so every fragment pointer stays 32-byte aligned.
-constexpr int TC_BLOCK = 64;
 constexpr int TC_WARPS = 4;
 constexpr int TILE_ROWS_MAX = TC_BLOCK + 2 * MAX_R;
 constexpr int TILE_COLS = TC_BLOCK + 2 * TC_TILE;
@@ -258,8 +257,14 @@ public:
     for (int i = 0; i < found && !ok; ++i) {
       if (perf[i].status != CUDNN_STATUS_SUCCESS)
         continue;
+      // The finder may benchmark a different math mode than the descriptor's
+      // initial preference. Replay the selected algorithm with that same mode.
+      CHECK_CUDNN(cudnnSetConvolutionMathType(cd_, perf[i].mathType));
+      if (cudnnGetConvolutionForwardWorkspaceSize(
+              handle_, xd_, wd_, cd_, yd_, perf[i].algo, &ws_bytes_) !=
+          CUDNN_STATUS_SUCCESS)
+        continue;
       algo_ = perf[i].algo;
-      ws_bytes_ = perf[i].memory;
       ok = true;
     }
     if (!ok) {
@@ -311,45 +316,28 @@ double time_ms_per_iter(F launch, int repeat) {
 }
 
 int main(int argc, char *argv[]) {
-  if (argc != 7) {
-    printf("Usage: %s <shape 0=box|1=star> <radius 1|3|7> <dims 2|3> <size> "
-           "<repeat> <verify 0|1>\n",
-           argv[0]);
+  StencilArgs args{};
+#ifdef USE_CUDNN
+  constexpr auto stride_library = "cuDNN";
+#else
+  constexpr const char *stride_library = nullptr;
+#endif
+  if (!parse_stencil_args(argc, argv, args, stride_library))
     return 1;
-  }
-  const int shape = atoi(argv[1]);
-  const int r = atoi(argv[2]);
-  const int dims = atoi(argv[3]);
-  const int N = atoi(argv[4]);
-  const int repeat = atoi(argv[5]);
-  const bool verify = atoi(argv[6]) != 0;
-
-  if (shape != SHAPE_BOX && shape != SHAPE_STAR) {
-    printf("shape must be 0 (box) or 1 (star)\n");
-    return 1;
-  }
-  if (r != 1 && r != 3 && r != 7) {
-    printf("radius must be 1, 3 or 7\n");
-    return 1;
-  }
-  if (dims != 2 && dims != 3) {
-    printf("dims must be 2 or 3\n");
-    return 1;
-  }
-  if (repeat <= 0) {
-    printf("repeat must be positive\n");
-    return 1;
-  }
-  if (N <= 0 || N % TC_BLOCK != 0) {
-    printf("size must be a positive multiple of %d\n", TC_BLOCK);
-    return 1;
-  }
-
+  const int shape = args.shape, r = args.r, rz = args.rz;
+  const int dims = args.dims;
+  const int N = args.N, D = args.D, repeat = args.repeat;
+  const bool verify = args.verify;
+  const size_t npts = args.npts;
   const int H = N;
   const int W = N;
-  const int D = (dims == 3) ? N : 1;
-  const int rz = (dims == 3) ? r : 0;
-  const size_t npts = (size_t)D * H * W;
+
+  // The baseline uses the smaller tile and therefore the larger grid.
+  constexpr int max_grid_yz = 65535;
+  if (H / BASE_TILE > max_grid_yz || D > max_grid_yz) {
+    std::fprintf(stderr, "size exceeds the CUDA launch grid limits\n");
+    return 1;
+  }
 
   std::vector<fp16> hin(npts);
   for (int z = 0; z < D; ++z)

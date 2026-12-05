@@ -1057,6 +1057,10 @@
             "100"
         ]
     ],
+    "stencil-tc": [
+        "(?ms)^tensor-core  time\\(ms/iter\\): ([0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)  GStencil/s:[^\\n]*\\n.*?^PASSED$",
+        ["0", "7", "2", "1024", "100", "1"]
+    ],
     "su3": [
         "(?:Total kernel execution time = )([0-9.+-e]+)(?: \\(s\\))"
     ],
