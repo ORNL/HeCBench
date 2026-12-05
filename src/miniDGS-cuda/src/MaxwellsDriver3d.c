@@ -1,3 +1,4 @@
+#include <string.h>
 #include "mpi.h"
 #include "fem.h"
 
@@ -5,6 +6,7 @@ int main(int argc, char **argv){
 
   Mesh *mesh;
   int procid, nprocs, maxNv;
+  int validation_failed = 0;
   int k,n, sk=0;
   double minEz, maxEz, gminEz, gmaxEz;
 
@@ -15,9 +17,15 @@ int main(int argc, char **argv){
   MPI_Comm_rank(MPI_COMM_WORLD, &procid);
   MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
 
-#ifdef CUDA  
-  cudaSetDevice(0);
-#endif
+  {
+    MPI_Comm node_comm;
+    int local_rank;
+    MPI_Comm_split_type(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, procid,
+                        MPI_INFO_NULL, &node_comm);
+    MPI_Comm_rank(node_comm, &local_rank);
+    MPI_Comm_free(&node_comm);
+    gpu_set_device(local_rank);
+  }
 
   /* (parallel) read part of fem mesh from file */
   mesh = ReadMesh3d(argv[1]);
@@ -54,19 +62,19 @@ int main(int argc, char **argv){
 
   double dt, gdt;
 
-#ifdef CUDA  
+  /* keep the initial fields as the input of the host reference */
+  double *q[6]  = { Hx, Hy, Hz, Ex, Ey, Ez };
+  double *q0[6];
+  for(n=0;n<6;++n){
+    q0[n] = (double*) malloc(mesh->K*p_Np*sizeof(double));
+    memcpy(q0[n], q[n], mesh->K*p_Np*sizeof(double));
+  }
+
   /* initialize GPU info */
   dt = InitGPU3d(mesh, p_Nfields);
 
   /* load data onto GPU */
   gpu_set_data3d(mesh->K, Hx, Hy, Hz, Ex, Ey, Ez);
-#else
-  /* initialize GPU info */
-  dt = InitCPU3d(mesh, p_Nfields);
-
-  /* load data onto CPU float storage */
-  cpu_set_data3d(mesh, Hx, Hy, Hz, Ex, Ey, Ez);
-#endif
 
   MPI_Allreduce(&dt, &gdt, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
 
@@ -80,12 +88,8 @@ int main(int argc, char **argv){
   /* solve */
   MaxwellsRun3d(mesh, FinalTime, dt); 
 
-#ifdef CUDA
   /* unload data from GPU */
   gpu_get_data3d(mesh->K, Hx, Hy, Hz, Ex, Ey, Ez);
-#else
-  cpu_get_data3d(mesh, Hx, Hy, Hz, Ex, Ey, Ez);
-#endif
 
   /* find maximum & minimum values for Ez */
   minEz=Ez[0], maxEz=Ez[0];
@@ -102,6 +106,11 @@ int main(int argc, char **argv){
   if(procid==0)
     printf("t=%f Ez in [ %f, %f ] \n", FinalTime, gminEz, gmaxEz );
 
+  /* compare the GPU results with the host reference */
+  validation_failed = Validate3d(mesh, FinalTime, q0, q);
+
+  for(n=0;n<6;++n) free(q0[n]);
+
   free(Hx);
   free(Hy);
   free(Hz);
@@ -112,5 +121,5 @@ int main(int argc, char **argv){
   /* stop MPI */
   MPI_Finalize();
 
-  return 0;
+  return validation_failed;
 }

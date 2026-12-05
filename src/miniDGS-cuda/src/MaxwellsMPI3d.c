@@ -23,9 +23,7 @@ void MaxwellsMPISend3d(Mesh *mesh){
     mpi_in_requests  = (MPI_Request*) calloc(nprocs, sizeof(MPI_Request));
   }
 
-#ifdef CUDA
   get_partial_gpu_data3d(mesh->parNtotalout, mesh->c_parmapOUT, mesh->f_outQ);
-#endif
 
   /* non-blocked send/recv partition surface data */
   Nmess = 0;
@@ -58,9 +56,7 @@ void MaxwellsMPIRecv3d(Mesh *mesh, float *c_partQ){
 
   MPI_Waitall(Nmess, mpi_in_requests, instatus);
   
-#ifdef CUDA
-  cudaMemcpy(c_partQ, mesh->f_inQ, mesh->parNtotalout*sizeof(float), cudaMemcpyHostToDevice);
-#endif
+  set_partial_gpu_data3d(mesh->parNtotalout, c_partQ, mesh->f_inQ);
 
   MPI_Waitall(Nmess, mpi_out_requests, outstatus);
 
