@@ -86,7 +86,7 @@ Each benchmark falls into a single category. While such classification is not ac
     aidw, coordinates, geodesic, hausdorff, haversine, stsg
 
 ### Graph and Tree
-    cc, floydwarshall, floydwarshall2, gc, graphB+, hbc, hungarian, mis, sssp, rsmt
+    cc, floydwarshall, floydwarshall2, gc, graphB+, hbc, hungarian, kclique, mis, sssp, rsmt
 
 ### Language and kernel features
     adjacent, aligned-types, assert, asta, asyncAllocation, awbarrier, blockAccess, blockexchange, blockScan, clock, collision, concurrentKernels, conversion, dispatch, dp4a, graphExecution, ert, interleave, intrinsics-cast, intrinsics-simd, kernelLaunch, layout, mallocFree, maxFlops, mixbench, nosync, openmp, overlap, pad, pitch, popcount, pointerchase, prefetch, reverse, ring, saxpy-ompt, shuffle, simpleMultiDevice, streamCreateCopyDestroy, streamOrderedAllocation, streamPriority, streamUM, tensorAccessor, threadfence, warpexchange, vote, wmma, wordcount, zerocopy
@@ -988,6 +988,9 @@ Early results are shown [here](results/README.md)
 
 ### kda (cuda)
   Fused recurrent Kimi Delta Attention forward pass (https://github.com/fla-org/flash-linear-attention)
+
+### kclique (cuda)
+  Exact k-clique counting with pivot-based recursion on a degeneracy-ordered graph, following Clover/Calico (https://github.com/AluruLab/Calico) without the paper's cover-based pivoting and complement independent-set counting.
 
 ### keccaktreehash (cuda)
   A Keccak tree hash function (http://sites.google.com/site/keccaktreegpu/)
