@@ -51,8 +51,8 @@ ifeq ($(VENDOR), AdaptiveCpp)
     CFLAGS = $(filter-out -fsycl, $(CFLAGS_TMP))
 endif
 
-# Linker Flags
-LDFLAGS = -lomp
+# Let the compiler driver select the OpenMP runtime for its host code.
+LDFLAGS = -fopenmp
 
 
 ifeq ($(CUDA), yes)

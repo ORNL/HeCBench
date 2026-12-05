@@ -30,7 +30,9 @@ make run                  # 100 steps, 5 warmup launches, 10 timed launches
 ./main [--zones N] [--iters N] [--steps N] [--warmup N] [--dt SEC]
 ```
 
-The program checks one launch of `--steps` backward-Euler steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing, so its OpenMP threads stay off the measurement. Times are per launch, from `std::chrono::steady_clock` around the timed launches and the device synchronize that follows them, so they include launch overhead. The default zone count is 2048 (`kDefaultZones` in `../stiff-ode-cuda/workload.h`) in every port, so a run is the same problem on any device; `--zones N` overrides it. Zones repeat 45 canonical states (`init_zone` depends on `zone % 9` and `zone % 5`), so the host reference integrates those 45 and every GPU zone is compared against its canonical zone; the CPU time does not grow with the zone count.
+The program checks one launch of `--steps` backward-Euler steps from the initial state against the host reference at 1e-12 relative tolerance and returns if that check fails. It then times the kernel over `--warmup` untimed and `--iters` timed launches. The host reference finishes before the timing, so its OpenMP threads stay off the measurement. Times are per launch, from `std::chrono::steady_clock` around the timed launches and the device synchronize that follows them, so they include launch overhead.
+
+All ports default to 1024 zones (`kDefaultZones` in `../stiff-ode-cuda/workload.h`), which keeps the dense Jacobian allocation below 4 GiB; `--zones N` overrides it. With more than 45 zones, the CPU solves only the 45 canonical initial states and reuses their answers for validation. The benchmark reports `speedup_vs_cpu` only when both sides solve the same number of zones.
 
 ROCm 7.1.1. The table below is a shorter run: 2 steps per launch, 2 warmup and 10 timed launches, `--zones` set to the CU count (104). `./main` and `make run` use 100 steps, 5 warmup launches, and 10 timed launches.
 
