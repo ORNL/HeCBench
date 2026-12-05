@@ -908,8 +908,9 @@ Early results are shown [here](results/README.md)
 ### hexicton (opencl)
   A Portable and Scalable Solver-Framework for the Hierarchical Equations of Motion (https://github.com/noma/hexciton_benchmark)
   
-### hisparse (cuda)
+### hisparse (cuda, hip, omp, sycl)
   Sparse MLA decode hot-buffer residency and gather kernels (https://github.com/sgl-project/sglang, https://github.com/vllm-project/vllm)
+  The derived `hisparse_kernels.*` files in all four ports are distributed under the [Apache License 2.0](src/hisparse-cuda/LICENSE).
 
 ### histogram (cuda)
   Histogram (http://github.com/NVlabs/cub/tree/master)
