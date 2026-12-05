@@ -1039,8 +1039,13 @@ int hisparse_invalidate_written_slots_launch(
              offset < region_stride;
              offset += static_cast<int64_t>(item.get_local_range(0))) {
           // Work-groups for different tokens may scan the same state row.
+          // Every store is -1, so an atomic load filters non-matches and the
+          // CAS runs only on a match.
+          global_atomic_int owner(row[offset]);
           int32_t expected = static_cast<int32_t>(written_slot);
-          global_atomic_int(row[offset]).compare_exchange_strong(expected, -1);
+          if (owner.load() == expected) {
+            owner.compare_exchange_strong(expected, -1);
+          }
         }
       });
   return 0;

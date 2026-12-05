@@ -1301,7 +1301,7 @@ hisparse:
   categories: [ml]
   models: [cuda, hip, omp, sycl]
   test:
-    regex: 'Average execution time of kernels: ([0-9.+-e]+) \(ms\)'
+    regex: 'Average execution time of kernels(?: and host transfers)?: ([0-9.+-e]+) \(ms\)'
     args: ["8", "256", "10"]
     timeout: 300
 
