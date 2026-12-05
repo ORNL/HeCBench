@@ -68,7 +68,7 @@ Each benchmark falls into a single category. While such classification is not ac
     all-pairs-distance, bsw, ccs, cm, deredundancy, diamond, epistasis, extend2, frna, fsm, ga, gerbil, local-ht, logan, minibude, minimap2, nbnxm, nw, pcc, prna, sa, snake
 
 ### Computer vision and image processing
-    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, surfel, tgvnn, upsample, voxelization, zoom
+    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, stencil-tc, surfel, tgvnn, upsample, voxelization, zoom
     
 ### Cryptography
     aes, bitcracker, bitpermute, chacha20, columnarSolver, ecdh, keccaktreehash, merkle, msm, present
@@ -1752,6 +1752,9 @@ Early results are shown [here](results/README.md)
 
 ### stencil3d (cuda)
   3D stencil (https://github.com/LLNL/cardioid)
+
+### stencil-tc (cuda)
+  2D/3D box and star stencils as banded matrix multiplications on tensor cores (https://arxiv.org/abs/2603.00477). Optionally compared against cuDNN (`CUDNN=yes`), MIOpen (`MIOPEN=yes`) and oneDNN (`ONEDNN=yes`) convolutions.
 
 ### stiff-ode (cuda, hip, sycl, omp)
   Isothermal backward Euler at the detailed n-heptane size (https://rocm.blogs.amd.com/software-tools-optimization/profiling-guide/ai-assist-optimization/README.html)

@@ -2795,6 +2795,14 @@ stencil3d:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+stencil-tc:
+  categories: [algorithms]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:tensor-core  time\(ms/iter\): )([0-9.+-e]+)'
+    args: ["0", "7", "2", "1024", "100", "1"]
+    timeout: 300
+
 streamCreateCopyDestroy:
   categories: [algorithms]
   models: [cuda, hip, sycl]

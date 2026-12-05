@@ -432,6 +432,7 @@ set(HECBENCH_POC_BENCHMARKS
     stddev
     stencil1d
     stencil3d
+    stencil-tc
     streamCreateCopyDestroy
     streamOrderedAllocation
     streamPriority
