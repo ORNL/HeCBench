@@ -61,12 +61,15 @@ inline uint32_t atomicAnd(uint32_t *address, uint32_t value) {
 #endif
 }
 
+// Node words are read without the node lock while other work-items update
+// them under the lock, and the lock bit shares a word with node data, so
+// every access during insertion and deletion must be atomic.
 inline uint32_t volatileRead(uint32_t *address) {
-  return *reinterpret_cast<volatile uint32_t *>(address);
+  return atomic_uint32(*address).load();
 }
 
 inline void volatileWrite(uint32_t *address, uint32_t data) {
-  *reinterpret_cast<volatile uint32_t *>(address) = data;
+  atomic_uint32(*address).store(data);
 }
 
 inline uint32_t volatileNodeReadR(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
@@ -630,7 +633,7 @@ void delete_unit_bulk(uint32_t &laneId, KeyT &myKey,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = *(getAddressPtr(next) + laneId);
+      KeyT src_unit_data = volatileNodeRead(getAddressPtr(next), item);
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = sycl::select_from_group(sg, isIntermediate, 0);
       if (!isIntermediate) {
