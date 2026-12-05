@@ -98,6 +98,14 @@ inline void team_zones(const DeviceArgs& args, int steps, double dt, double* til
     a.diag[0] = ctx.bdim;
     a.diag[1] = nteams;
   }
+  // The assembly loop needs one complete row group. Do not enter the
+  // solver with uninitialized shared state if the runtime supplies fewer.
+  if (ctx.bdim < kRowGroup) {
+    if (ctx.tid == 0)
+      for (int zone = team; zone < a.zones; zone += nteams)
+        a.status[zone] = 1;
+    return;
+  }
   for (int zone = team; zone < a.zones; zone += nteams) {
     ctx.zone = zone;
     solver_kernel(a.tab, a.row_off, a.row_reac, a.T, a.C, a.C0, a.w, a.rhs, a.J, a.kf, a.k0,
