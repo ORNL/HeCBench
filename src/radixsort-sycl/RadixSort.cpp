@@ -31,7 +31,8 @@ void radixSortBlocksKeysOnly(
     sycl::local_accessor<uint, 1> sMem(sycl::range<1>(4*CTA_SIZE), cgh);
     sycl::local_accessor<uint, 0> numtrue(cgh);
     cgh.parallel_for<class radixSort_blocksKeys>(
-      sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+      sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
+        [[sycl::reqd_sub_group_size(WARP_SIZE)]] {
       radixSortBlocksKeysK(item, d_keys, d_tempKeys,
                            nbits, startbit,
                            sMem.get_multi_ptr<sycl::access::decorated::no>().get(),

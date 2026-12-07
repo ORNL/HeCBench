@@ -32,12 +32,19 @@ uint scanwarp(sycl::nd_item<1> &item, uint val, volatile uint* sData, const int 
   sData[idx] = 0;
   idx += WARP_SIZE;
   sData[idx] = val;
+  // A warp of the scan is a sub-group (the kernel requires a sub-group size
+  // of WARP_SIZE)
+  auto sg = item.get_sub_group();
+  sycl::group_barrier(sg);
 
-  if (0 <= maxlevel) { sData[idx] += sData[idx - 1]; }
-  if (1 <= maxlevel) { sData[idx] += sData[idx - 2]; }
-  if (2 <= maxlevel) { sData[idx] += sData[idx - 4]; }
-  if (3 <= maxlevel) { sData[idx] += sData[idx - 8]; }
-  if (4 <= maxlevel) { sData[idx] += sData[idx -16]; }
+  // Hillis-Steele scan: every step reads, synchronizes, then writes, so that
+  // a work-item never updates its slot while a neighbour is still reading it
+  for (int level = 0; level <= maxlevel; level++) {
+    uint t = sData[idx - (1 << level)];
+    sycl::group_barrier(sg);
+    sData[idx] += t;
+    sycl::group_barrier(sg);
+  }
 
   return sData[idx] - val;  // convert inclusive -> exclusive
 }
@@ -194,7 +201,8 @@ int main(int argc, char** argv) {
       sycl::local_accessor<uint, 1> sMem(sycl::range<1>(4*threads), cgh);
       sycl::local_accessor<uint, 0> numtrue(cgh);
       cgh.parallel_for<class radixSort_blocksKeys>(
-        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
+        [[sycl::reqd_sub_group_size(WARP_SIZE)]] {
         radixSortBlocksKeysK(item, d_keys, d_tempKeys,
                              nbits, startbit,
                              sMem.get_multi_ptr<sycl::access::decorated::no>().get(),
