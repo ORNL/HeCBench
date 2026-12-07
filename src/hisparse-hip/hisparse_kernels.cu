@@ -649,7 +649,7 @@ __global__ __launch_bounds__(1024) void hisparse_resolve_residency_kernel(
 // its hot index. A column is copied only when its miss flag is nonzero, both
 // indexes are in range, and the host index is below host_rows; a host index
 // at or past host_rows zeros the hot slot instead. miss_mask is required.
-__global__ void hisparse_gather_plan_kernel(
+__global__ __launch_bounds__(1024) void hisparse_gather_plan_kernel(
     const char* __restrict__ host_cache,         // [host_rows, row_bytes]
     char* __restrict__ hot_cache,                // [hot_rows, row_bytes]
     const int32_t* __restrict__ global_indices,  // [num_rows, top_k]
