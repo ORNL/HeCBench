@@ -189,6 +189,7 @@ __global__ void softmax_jacobian_k2(
   }
   __syncthreads();
   const T maxv = wpart[0];
+  __syncthreads();  // all threads have read wpart[0] before it is reused
 
   // ---- exp + sum reduction: same wave-centric pattern ----------------------
   T lsum = 0;
