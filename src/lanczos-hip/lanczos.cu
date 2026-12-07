@@ -121,17 +121,19 @@ __global__ void warp_multiply_kernel(const int group_size, const int rows,
         for (int i = start + lane; i < end; i+= group_size) {
             result[threadIdx.x] += values[i] * x[col_ind[i]];
         }
-        // Threads in a warp are synchronized, so we can do this
-        int half = group_size / 2;
-        while (half > 0) {
-            if (lane < half) {
-                result[threadIdx.x] += result[threadIdx.x + half];
-            }
-            half /= 2;
+    }
+    // All threads of the block (warp) must reach the barriers below, so the
+    // reduction is outside of the (r < rows) branch. A group never spans warps.
+    int half = group_size / 2;
+    while (half > 0) {
+        __syncthreads();
+        if (lane < half) {
+            result[threadIdx.x] += result[threadIdx.x + half];
         }
-        if (lane == 0) {
-            y[r] = result[threadIdx.x];
-        }
+        half /= 2;
+    }
+    if (r < rows && lane == 0) {
+        y[r] = result[threadIdx.x];
     }
 }
 

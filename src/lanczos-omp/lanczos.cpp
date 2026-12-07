@@ -126,15 +126,16 @@ symm_tridiag_matrix<T> gpu_lanczos(const csr_matrix<T> &m,
           int end = row_ptr[r + 1];
           for (int i = start + lane; i < end; i+= group_size)
             result[lid] += values[i] * x[col_ind[i]];
-
-          // Threads in a warp are synchronized, so we can do this
-          int half = group_size / 2;
-          while (half > 0) {
-            if (lane < half) result[lid] += result[lid + half];
-            half /= 2;
-          }
-          if (lane == 0) y[r] = result[lid];
         }
+        // All threads must reach the barriers, so the reduction is outside
+        // of the (r < rows) branch
+        int half = group_size / 2;
+        while (half > 0) {
+          #pragma omp barrier
+          if (lane < half) result[lid] += result[lid + half];
+          half /= 2;
+        }
+        if (r < rows && lane == 0) y[r] = result[lid];
       }
     }
 
