@@ -199,6 +199,7 @@ __global__ void ccc_loop3(
         for (int nj = -1; nj <= 1; nj++) {
 
           for (int ni = -1; ni <= 1; ni++) {
+            if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
 
             int ci = i+ni, cj = j+nj;
             int jx = imaterial[ci+sizex*cj];
@@ -254,6 +255,7 @@ __global__ void ccc_loop3(
             continue;
 
           for (int ni = -1; ni <= 1; ni++) {
+            if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
             if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
               continue;
 

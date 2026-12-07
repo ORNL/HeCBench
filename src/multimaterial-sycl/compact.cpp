@@ -295,6 +295,7 @@ void compact_cell_centric(full_data cc, compact_data ccc, int argc, char** argv)
           // for all neighbours
           for (int nj = -1; nj <= 1; nj++) {
             for (int ni = -1; ni <= 1; ni++) {
+              if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
               int ci = i+ni, cj = j+nj;
               int jx = d_imaterial[ci+sizex*cj];
 
@@ -347,6 +348,7 @@ void compact_cell_centric(full_data cc, compact_data ccc, int argc, char** argv)
          continue;
 
        for (int ni = -1; ni <= 1; ni++) {
+         if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
          if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
            continue;
 

@@ -144,6 +144,7 @@ void full_matrix_cell_centric(full_data cc)
                 continue;
 
               for (int ni = -1; ni <= 1; ni++) {
+                if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
                 if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
                   continue;
 
@@ -310,6 +311,7 @@ void full_matrix_material_centric(full_data cc, full_data mc)
                 continue;
 
               for (int ni = -1; ni <= 1; ni++) {
+                if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
                 if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
                   continue;
 
