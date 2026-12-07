@@ -43,6 +43,11 @@ namespace mean_shift::gpu {
     int row = tid * D;
     int local_row = lid * D;
     float new_position[D] = {0.f};
+    // Surplus threads (tid >= N) must not read past the end of data
+    float point[D];
+    for (int j = 0; j < D; ++j) {
+      point[j] = (tid < N) ? data[row + j] : 0.f;
+    }
     float tot_weight = 0.f;
     // Load data in shared memory
     for (int t = 0; t < BLOCKS; ++t) {
@@ -66,8 +71,8 @@ namespace mean_shift::gpu {
         float valid_radius = RADIUS * valid_data[i];
         float sq_dist = 0.;
         for (int j = 0; j < D; ++j) {
-          sq_dist += (data[row + j] - local_data[local_row_tile + j]) *
-                     (data[row + j] - local_data[local_row_tile + j]);
+          sq_dist += (point[j] - local_data[local_row_tile + j]) *
+                     (point[j] - local_data[local_row_tile + j]);
         }
         if (sq_dist <= valid_radius) {
           float weight = expf(-sq_dist / DBL_SIGMA_SQ);
