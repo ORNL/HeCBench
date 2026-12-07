@@ -734,6 +734,7 @@ __device__ bool filter_and_histogram_for_one_block(T const* in_buf,
         __shared__ bool use_one_pass;
 
         T global_min = BlockReduceT(temp_storage).Reduce(local_min, hipcub::Min());
+        __syncthreads(); // temp_storage is reused by the next reduction
         T global_max = BlockReduceT(temp_storage).Reduce(local_max, hipcub::Max());
 
         if(threadIdx.x == 0)
