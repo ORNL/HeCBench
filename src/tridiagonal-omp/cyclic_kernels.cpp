@@ -92,7 +92,8 @@ void cyclic_small_systems_kernel(
         }
         thid_num >>= 1;
       }
-    
+      #pragma omp barrier
+
       if (thid < 2)
       {
         int addr1 = stride - 1;
@@ -195,7 +196,8 @@ void cyclic_branch_free_kernel(
     
         thid_num >>= 1;
       }
-    
+      #pragma omp barrier
+
       if (thid < 2)
       {
         int addr1 = stride - 1;

@@ -100,6 +100,7 @@ __global__ void cyclic_small_systems_kernel(
     }
     thid_num >>= 1;
   }
+  __syncthreads();
 
   if (thid < 2)
   {
@@ -212,6 +213,7 @@ __global__ void cyclic_branch_free_kernel(
 
     thid_num >>= 1;
   }
+  __syncthreads();
 
   if (thid < 2)
   {

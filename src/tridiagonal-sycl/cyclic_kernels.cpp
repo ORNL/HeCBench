@@ -100,6 +100,7 @@ void cyclic_small_systems_kernel(
     }
     thid_num >>= 1;
   }
+  item.barrier(sycl::access::fence_space::local_space);
 
   if (thid < 2)
   {
@@ -212,6 +213,7 @@ void cyclic_branch_free_kernel(
 
     thid_num >>= 1;
   }
+  item.barrier(sycl::access::fence_space::local_space);
 
   if (thid < 2)
   {
