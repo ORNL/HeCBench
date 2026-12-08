@@ -10,9 +10,9 @@
 inline constexpr int kSynthBase = 11;
 
 // Zones per launch when --zones is not given. It is the same on every device
-// and in every port, so a run is the same problem everywhere; 2048 keeps the
-// last partial wave small for 56 to 228 resident blocks.
-inline constexpr int kDefaultZones = 2048;
+// and in every port, so a run is the same problem everywhere. At 1024 zones
+// the dense Jacobian fits within a device's 4 GiB single-allocation limit.
+inline constexpr int kDefaultZones = 1024;
 
 // init_zone depends on zone % 9 and zone % 5 only, so zone z repeats zone
 // z % kCanonZones, with kCanonZones = lcm(9, 5).

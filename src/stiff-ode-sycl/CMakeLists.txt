@@ -15,3 +15,6 @@ add_hecbench_benchmark(
     TEST_REGEX "stiff-ode: PASS"
     TEST_TIMEOUT 300
 )
+if(TARGET stiff-ode-sycl)
+    target_link_options(stiff-ode-sycl PRIVATE "SHELL:-Xarch_host -fopenmp")
+endif()

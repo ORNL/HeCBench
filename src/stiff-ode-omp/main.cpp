@@ -502,7 +502,8 @@ int run(int zones, int iters, int steps, int warmup, double dt_user) {
   //   the check was already within 1e-12
   printf("RESULT block-size %d %.6f s relative-error %.3e %s\n", kBlock, timed.seconds,
          rel.max_rel, pass ? "PASS" : "FAIL");
-  printf("speedup_vs_cpu: %.3fx\n", cpu_seconds / timed.seconds);
+  if (pass && zones <= kCanonZones)
+    printf("speedup_vs_cpu: %.3fx\n", cpu_seconds / timed.seconds);
   printf("stiff-ode: %s\n", pass ? "PASS" : "FAIL");
   cleanup();
   return pass ? 0 : EXIT_FAILURE;
