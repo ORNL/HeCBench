@@ -343,6 +343,14 @@ void bench_op(sycl::queue &q, const char *name, Launch launch_fn,
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("%s throughput = %f (G/s)\n", name, 1.f * num_items * repeat / time);
 
+  // Validate a fresh launch so an unwritten segment cannot inherit a result
+  // from warmup, timing, or the other implementation. Inputs are positive and
+  // none of the empty-segment identities is -1.
+  constexpr value_t sentinel = -1;
+  q.fill(d_out, sentinel, num_segments).wait_and_throw();
+  launch_fn();
+  q.wait_and_throw();
+
   std::vector<value_t> h_out(num_segments);
   q.memcpy(h_out.data(), d_out, num_segments * sizeof(value_t)).wait();
   count_errors(h_out, ref, name);
