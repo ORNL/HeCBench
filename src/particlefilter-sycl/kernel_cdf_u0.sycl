@@ -1,0 +1,13 @@
+// The CDF needs every normalized weight, which is guaranteed by the boundary
+// between the normalization kernel and this kernel.
+CDF_d[0] = weights_d[0];
+for(int x = 1; x < Nparticles; x++){
+  CDF_d[x] = weights_d[x] + CDF_d[x-1];
+}
+
+seed_d[0] = (A*seed_d[0] + C) % M;
+float p = sycl::fabs(seed_d[0]/((float)M));
+seed_d[0] = (A*seed_d[0] + C) % M;
+float q = sycl::fabs(seed_d[0]/((float)M));
+u_d[0] = (1.0f/((float)(Nparticles))) *
+  (sycl::sqrt(-2.0f*sycl::log(p))*sycl::cos(2.0f*PI*q));

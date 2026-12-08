@@ -76,6 +76,8 @@ $(program): $(obj)
 %.o: %.cpp kernel_find_index.sycl  \
            kernel_likelihood.sycl  \
            kernel_normalize_weights.sycl  \
+           kernel_cdf_u0.sycl  \
+           kernel_fill_u.sycl  \
            kernel_sum.sycl
 	$(CC) $(CFLAGS) -c $< -o $@
 

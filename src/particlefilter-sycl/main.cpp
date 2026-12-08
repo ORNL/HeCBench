@@ -436,11 +436,22 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
 #endif
 
     q.submit([&](sycl::handler& cgh) {
-      sycl::local_accessor<float, 0> u1(cgh);
-      sycl::local_accessor<float, 0> sumWeights(cgh);
       cgh.parallel_for<class normalize_weights>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
         #include "kernel_normalize_weights.sycl"
+      });
+    });
+
+    q.submit([&](sycl::handler& cgh) {
+      cgh.single_task<class cdf_u0>([=]() {
+        #include "kernel_cdf_u0.sycl"
+      });
+    });
+
+    q.submit([&](sycl::handler& cgh) {
+      cgh.parallel_for<class fill_u>(
+        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+        #include "kernel_fill_u.sycl"
       });
     });
 
