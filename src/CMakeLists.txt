@@ -111,6 +111,7 @@ set(HECBENCH_POC_BENCHMARKS
     convolutionSeparable
     crc64
     crs
+    curlcurl
     damage
     degrid
     diamond
