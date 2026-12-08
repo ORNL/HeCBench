@@ -5,6 +5,7 @@
 // Orders the shared memory accesses of the lanes of a warp. A warp is 32
 // consecutive work-items, so the sub-group must contain the whole warp: it has
 // 32 work-items (reqd_sub_group_size) or is a multiple of 32 (e.g. wave64).
+// Every lane of the sub-group must execute each WARP_SYNC().
 #define WARP_SYNC() sycl::group_barrier(sg)
 
 /*
@@ -61,17 +62,30 @@ void CompressionKernel(
   off = ((start+1)/2*17);
 
   prev = 0;
-  for (int i = start + lane; i < term; i += WARPSIZE) {
-    // calculate delta between value to compress and prediction
-    // and negate if negative
-    if (cbufd[i] >= prev)
-      diff = cbufd[i] - prev;
-    else
-      diff = prev - cbufd[i];
+  // All lanes of a sub-group must reach every WARP_SYNC(). A sub-group may hold
+  // several warps (e.g. 2 on wave64) whose chunks differ in length, so the loop
+  // runs for the largest trip count in the sub-group and a warp that has
+  // finished only takes part in the barriers.
+  const int niter = (term - start + WARPSIZE - 1) / WARPSIZE;
+  const int maxiter = sycl::reduce_over_group(sg, niter, sycl::maximum<int>());
+  for (int it = 0; it < maxiter; it++) {
+    const bool active = it < niter;
+    const int i = start + lane + it * WARPSIZE;
 
-    // count leading zeros in positive delta
-    bcount = 8 - (sycl::clz(diff) >> 3);
-    if (bcount == 2) bcount = 3; // encode 6 lead-zero bytes as 5
+    bcount = 0;
+    diff = 0;
+    if (active) {
+      // calculate delta between value to compress and prediction
+      // and negate if negative
+      if (cbufd[i] >= prev)
+        diff = cbufd[i] - prev;
+      else
+        diff = prev - cbufd[i];
+
+      // count leading zeros in positive delta
+      bcount = 8 - (sycl::clz(diff) >> 3);
+      if (bcount == 2) bcount = 3; // encode 6 lead-zero bytes as 5
+    }
 
     // prefix sum to determine start positions of non-zero delta bytes
     WARP_SYNC(); // previous iteration is done with ibufs
@@ -99,16 +113,18 @@ void CompressionKernel(
     ibufs[iindex] = code;
     WARP_SYNC();
 
-    // write out half-bytes of sign and leading-zero-byte count (every other thread
-    // writes its half-byte and neighbor's half-byte)
-    if ((lane & 1) != 0) {
-      dbufd[off + (lane >> 1)] = ibufs[iindex-1] | (code << 4);
-    }
-    off += tmp + (WARPSIZE/2);
+    if (active) {
+      // write out half-bytes of sign and leading-zero-byte count (every other thread
+      // writes its half-byte and neighbor's half-byte)
+      if ((lane & 1) != 0) {
+        dbufd[off + (lane >> 1)] = ibufs[iindex-1] | (code << 4);
+      }
+      off += tmp + (WARPSIZE/2);
 
-    // save prediction value from this subchunk (based on provided dimensionality)
-    // for use in next subchunk
-    prev = cbufd[i + offset];
+      // save prediction value from this subchunk (based on provided dimensionality)
+      // for use in next subchunk
+      prev = cbufd[i + offset];
+    }
   }
 
   // save final value of off, which is total bytes of compressed output for this chunk
