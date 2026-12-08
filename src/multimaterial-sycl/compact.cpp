@@ -329,7 +329,7 @@ void compact_cell_centric(full_data cc, compact_data ccc, int argc, char** argv)
         } // end for (int ni)
       } // end for (int nj)
 
-      d_rho_mat_ave_compact_list[ix] = rho_sum / Nn;
+      d_rho_mat_ave_compact_list[ix] = Nn > 0 ? rho_sum / Nn : 0.0;
     } // end for (ix = -ix)
    } // end if (ix <= 0)
    else {
@@ -387,7 +387,7 @@ void compact_cell_centric(full_data cc, compact_data ccc, int argc, char** argv)
       } // end for (int ni)
     } // end for (int nj)
 
-    d_rho_mat_ave_compact[i+sizex*j] = rho_sum / Nn;
+    d_rho_mat_ave_compact[i+sizex*j] = Nn > 0 ? rho_sum / Nn : 0.0;
    } // end else
   });
   });
@@ -441,9 +441,12 @@ bool compact_check_results(full_data cc, compact_data ccc)
               return false;
             }
 
-            if (fabs(cc.rho_mat_ave[(i+sizex*j)*Nmats+mat] - ccc.rho_mat_ave_compact_list[ix]) > 0.0001) {
+            const double cell_value = cc.rho_mat_ave[(i+sizex*j)*Nmats+mat];
+            const double other_value = ccc.rho_mat_ave_compact_list[ix];
+            if (!isfinite(cell_value) || !isfinite(other_value) ||
+                fabs(cell_value - other_value) > 0.0001) {
               printf("3. full matrix and compact cell-centric values are not equal! (%f, %f, %d, %d, %d)\n",
-                  cc.rho_mat_ave[(i+sizex*j)*Nmats+mat], ccc.rho_mat_ave_compact_list[ix], i, j, mat);
+                  cell_value, other_value, i, j, mat);
               return false;
             }
           }
@@ -457,9 +460,12 @@ bool compact_check_results(full_data cc, compact_data ccc)
             return false;
           }
 
-          if (fabs(cc.rho_mat_ave[(i+sizex*j)*Nmats+mat] - ccc.rho_mat_ave_compact[i+sizex*j]) > 0.0001) {
+          const double cell_value = cc.rho_mat_ave[(i+sizex*j)*Nmats+mat];
+          const double other_value = ccc.rho_mat_ave_compact[i+sizex*j];
+          if (!isfinite(cell_value) || !isfinite(other_value) ||
+              fabs(cell_value - other_value) > 0.0001) {
             printf("3. full matrix and compact cell-centric values are not equal! (%f, %f, %d, %d, %d)\n",
-                cc.rho_mat_ave[(i+sizex*j)*Nmats+mat], ccc.rho_mat_ave_compact[i+sizex*j], i, j, mat);
+                cell_value, other_value, i, j, mat);
             return false;
           }
         }
