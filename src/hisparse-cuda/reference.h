@@ -373,8 +373,8 @@ inline void hisparse_backup_reference(
 }
 
 // CPU mirror of hisparse_invalidate_written_slots_kernel. For each token,
-// skip an out-of-range request, an out-of-range state, or a negative written
-// slot. Otherwise set every matching device-global id in that state row to -1.
+// skip an out-of-range request or state or a slot that is not a nonnegative
+// int32. Otherwise set every matching device-global id in that state row to -1.
 inline void hisparse_invalidate_reference(
     int32_t* dgi, const int32_t* request_state_indices,
     const int32_t* req_id_per_token, const int64_t* written_slots,
@@ -386,14 +386,48 @@ inline void hisparse_invalidate_reference(
     const int32_t state = request_state_indices[req];
     const int64_t written = written_slots[token];
     if (state < 0 || static_cast<int64_t>(state) >= num_state_rows ||
-        written < 0) {
+        written < 0 || written > INT32_MAX) {
       continue;
     }
     int32_t* row = dgi + static_cast<int64_t>(state) * region_stride;
     for (int64_t offset = 0; offset < region_stride; ++offset) {
-      if (static_cast<int64_t>(row[offset]) == written) row[offset] = -1;
+      if (row[offset] == static_cast<int32_t>(written)) row[offset] = -1;
     }
   }
+}
+
+// Exercise two tokens clearing the same slot and invalid 64-bit slots whose
+// low bits match a live hit. Append these only to invalidation, not backup.
+inline void add_invalidation_fixture_cases(
+    std::vector<int32_t>& req, std::vector<int64_t>& written, int num_writes,
+    int32_t hit_req, int32_t hit_slot) {
+  if (num_writes > 0) {
+    req.push_back(req.front());
+    written.push_back(written.front());
+  }
+  if (hit_req >= 0) {
+    req.push_back(hit_req);
+    written.push_back(static_cast<int64_t>(hit_slot) + (int64_t{1} << 32));
+    req.push_back(hit_req);
+    written.push_back(static_cast<int64_t>(hit_slot) - (int64_t{1} << 32));
+  }
+}
+
+// The fixture gives resident tokens no host row. Their indices must point
+// into the resident tail, and only the LRU prefix may serve host-backed rows.
+inline bool check_fixture_hot_rows(const std::vector<int32_t>& hot_indices,
+                                   const std::vector<int32_t>& resolved,
+                                   int64_t lru_rows, int64_t hot_rows) {
+  for (size_t i = 0; i < hot_indices.size(); ++i) {
+    const int32_t dst = hot_indices[i];
+    if (dst >= hot_rows ||
+        (dst >= 0 && (dst >= lru_rows) != (resolved[i] < 0))) {
+      fprintf(stderr, "fixture hot index %d at %zu outside its cache region\n",
+              dst, i);
+      return false;
+    }
+  }
+  return true;
 }
 
 // CPU mirror of hisparse_gather_plan_kernel. batch_state may be null; a

@@ -1,5 +1,5 @@
 // One HiSparse decode step, in program order:
-//   1. backup        copy newly written device rows into the pinned host pool
+//   1. backup        copy newly written device rows into the host pool
 //   2. invalidate    drop residency entries for those written global slots
 //   3. resolve       assign hot slots for the sparse top-k
 //   4. gather_compact  load misses into this layer's hot cache
@@ -8,7 +8,8 @@
 // The step uses the kernels' full addressing: request ids, a permuted state
 // table, source and resident block tables, a padding row, a fully resident
 // row, and split value/scale cache lines. OpenMP target offload port: every
-// target region and copy is synchronous on the default device.
+// target region and copy is synchronous on the default device. OpenMP 4.5
+// has no mapped host allocator; transfer the host pools via device buffers.
 
 #include <algorithm>
 #include <cerrno>
@@ -33,20 +34,21 @@
     if ((call) != 0) return 1;                                                 \
   } while (0)
 
-// Owns every device allocation and host pool on the default OpenMP device,
-// frees them on destruction (including on the CHECK early returns), and
+struct HostPool {
+  char* host = nullptr;
+  char* device = nullptr;
+};
+
+// Owns allocations on the default OpenMP device, frees them on destruction
+// (including on the CHECK early returns), and
 // moves bytes between host and device memory.
 struct OmpArena {
-  int device_id = omp_get_default_device();
   int host_id = omp_get_initial_device();
+  int device_id = omp_get_num_devices() ? omp_get_default_device() : host_id;
   std::vector<std::pair<char*, size_t>> device;
-  std::vector<void*> pinned;
-
-  // omp_target_free every recorded device pointer and release every
-  // recorded host pool. Only successful allocations are recorded.
+  // Only successful allocations are recorded.
   ~OmpArena() {
     for (const auto& range : device) omp_target_free(range.first, device_id);
-    for (void* p : pinned) free_host(p);
   }
 
   OmpArena() = default;
@@ -68,39 +70,12 @@ struct OmpArena {
     return 0;
   }
 
-  // Allocate bytes bytes of host memory that target regions can read and
-  // write through the same pointer: omp_target_alloc_host with the Intel
-  // compiler, the llvm_omp_target_host_mem_alloc allocator otherwise. On
-  // success set out, record the pointer, and return 0. On failure set out to
-  // nullptr, record nothing, print the size, and return 1.
-  int alloc_pinned(char*& out, size_t bytes) {
-#if defined(__INTEL_LLVM_COMPILER)
-    out = static_cast<char*>(omp_target_alloc_host(bytes, device_id));
-#else
-    out = static_cast<char*>(omp_alloc(bytes, llvm_omp_target_host_mem_alloc));
-#endif
-    if (out == nullptr) {
-      fprintf(stderr, "host pool allocation of %zu bytes failed\n", bytes);
-      return 1;
-    }
-    pinned.push_back(out);
-    return 0;
-  }
-
-  // Release a pointer from alloc_pinned with the matching call.
-  void free_host(void* p) {
-#if defined(__INTEL_LLVM_COMPILER)
-    omp_target_free(p, device_id);
-#else
-    omp_free(p, llvm_omp_target_host_mem_alloc);
-#endif
-  }
-
   // True when p lies inside a recorded device allocation.
   bool on_device(const void* p) const {
-    const char* c = static_cast<const char*>(p);
+    const auto addr = reinterpret_cast<uintptr_t>(p);
     for (const auto& range : device) {
-      if (c >= range.first && c < range.first + range.second) return true;
+      const auto base = reinterpret_cast<uintptr_t>(range.first);
+      if (addr >= base && addr - base < range.second) return true;
     }
     return false;
   }
@@ -113,7 +88,9 @@ struct OmpArena {
     if (bytes == 0) return 0;
     const int dst_id = on_device(dst) ? device_id : host_id;
     const int src_id = on_device(src) ? device_id : host_id;
-    if (omp_target_memcpy(dst, src, bytes, 0, 0, dst_id, src_id) != 0) {
+    // The OpenMP 4.5 signature takes a non-const source but only reads it.
+    if (omp_target_memcpy(dst, const_cast<void*>(src), bytes, 0, 0, dst_id,
+                          src_id) != 0) {
       fprintf(stderr, "omp_target_memcpy of %zu bytes failed\n", bytes);
       return 1;
     }
@@ -294,7 +271,7 @@ static std::vector<ColSpec> build_columns(int top_k, bool full, int block_size) 
 // failed copy, rejected launch, or mismatch. Does not restore the device
 // buffers.
 static int check_gather_zero_fill(
-    OmpArena& arena, char* pinned_host, char* pinned_host_b, char* d_hot, char* d_hot_b,
+    OmpArena& arena, HostPool pool, HostPool pool_b, char* d_hot, char* d_hot_b,
     std::vector<char>& ref_hot, std::vector<char>& ref_hot_b,
     std::vector<char>& got_hot, int32_t* d_swap_host, int32_t* d_swap_device,
     int32_t* d_swap_counts, int32_t* d_resolved, int32_t* d_hot_idx,
@@ -309,7 +286,7 @@ static int check_gather_zero_fill(
   int32_t swap_device = dst;
   int32_t swap_count = 1;
   hisparse_gather_compact_reference(
-      pinned_host, ref_hot.data(), &swap_host, &swap_device, &swap_count, 1, 1,
+      pool.host, ref_hot.data(), &swap_host, &swap_device, &swap_count, 1, 1,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size);
   CHECK(arena.fill(d_swap_host, 0xFF, index_n * sizeof(int32_t)));
@@ -320,7 +297,7 @@ static int check_gather_zero_fill(
   CHECK(arena.copy(d_swap_device, &swap_device, sizeof(swap_device)));
   CHECK(arena.copy(d_swap_counts, &swap_count, sizeof(swap_count)));
   CHECK(hisparse_gather_compact_launch(
-      pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+      pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
       block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
       block_size, num_rows, top_k));
   CHECK(arena.copy(got_hot.data(), d_hot, got_hot.size()));
@@ -335,7 +312,7 @@ static int check_gather_zero_fill(
   int32_t attn = -2;
   int32_t batch = 0;
   hisparse_gather_plan_reference(
-      pinned_host_b, ref_hot_b.data(), &global, &hot, &miss, &attn, &batch, 1, 1,
+      pool_b.host, ref_hot_b.data(), &global, &hot, &miss, &attn, &batch, 1, 1,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size, attention_block_stride);
   CHECK(arena.fill(d_miss, 0, index_n * sizeof(int32_t)));
@@ -343,7 +320,7 @@ static int check_gather_zero_fill(
   CHECK(arena.copy(d_hot_idx, &hot, sizeof(hot)));
   CHECK(arena.copy(d_miss, &miss, sizeof(miss)));
   CHECK(hisparse_gather_plan_launch(
-      pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+      pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
       d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
       value_bytes, block_stride, block_size, num_rows, top_k,
       attention_block_stride));
@@ -394,18 +371,13 @@ int run(int num_rows, int top_k, int repeat) {
   const bool any_pad = num_rows >= 2;
   const int n_active = any_pad ? num_rows - 1 : num_rows;
   const bool any_full = n_active >= 2;
-  {
-    const int64_t rows_per_request =
-        (static_cast<int64_t>(hot_size) + block_size - 1) / block_size *
-        block_size;
-    const int64_t max_attention =
-        (static_cast<int64_t>(n_active) * rows_per_request - 1) / block_size *
-            attention_block_stride +
-        block_size - 1;
-    if (max_attention > std::numeric_limits<int32_t>::max()) {
-      fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
-      return 1;
-    }
+  const int blocks_per_row = (hot_size + block_size - 1) / block_size;
+  const int64_t lru_blocks = static_cast<int64_t>(n_active) * blocks_per_row;
+  const int64_t max_hot_blocks =
+      (INT32_MAX - (block_size - 1)) / attention_block_stride + 1;
+  if (lru_blocks > max_hot_blocks) {
+    fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
+    return 1;
   }
   std::vector<int32_t> request_of_batch(static_cast<size_t>(num_rows), -1);
   std::vector<char> batch_is_full(static_cast<size_t>(num_rows), 0);
@@ -451,7 +423,8 @@ int run(int num_rows, int top_k, int repeat) {
   std::vector<char> source_set(h_source.size(), 0);
   std::vector<char> resident_set(h_source.size(), 0);
   int32_t next_src = 1;
-  int32_t next_res = 1;
+  // Resident pages follow all LRU pages, so a gather cannot overwrite them.
+  int64_t next_res = lru_blocks;
   for (int req = 0; req < n_active; ++req) {
     for (const ColSpec& col : cols[static_cast<size_t>(req)]) {
       if (col.block < 0) continue;
@@ -462,7 +435,11 @@ int run(int num_rows, int top_k, int repeat) {
         source_set[idx] = 1;
       }
       if (col.kind == Resident && !resident_set[idx]) {
-        h_resident[idx] = next_res++;
+        if (next_res >= max_hot_blocks) {
+          fprintf(stderr, "hot cache is too large for the int32 attention ids\n");
+          return 1;
+        }
+        h_resident[idx] = static_cast<int32_t>(next_res++);
         resident_set[idx] = 1;
       }
     }
@@ -497,10 +474,8 @@ int run(int num_rows, int top_k, int repeat) {
     }
   }
 
-  const int blocks_per_row = (hot_size + block_size - 1) / block_size;
   const int64_t hot_table_stride = blocks_per_row;
-  const int64_t hot_rows =
-      static_cast<int64_t>(n_active) * blocks_per_row * block_size;
+  const int64_t hot_rows = next_res * block_size;
   const size_t index_n =
       static_cast<size_t>(num_rows) * static_cast<size_t>(top_k);
   const size_t state_n =
@@ -532,6 +507,7 @@ int run(int num_rows, int top_k, int repeat) {
   bool any_overflow = false;
   bool any_corrupt = false;
   bool any_request_map = false;
+  int32_t hit_req = -1, hit_slot = -1;
   int n_writes = 0;
 
   for (int b = 0; b < num_rows; ++b) {
@@ -575,6 +551,8 @@ int run(int num_rows, int top_k, int repeat) {
       h_global[static_cast<size_t>(b) * top_k + i] = col.token;
       if (col.kind == Hit) {
         h_dgi[static_cast<size_t>(state) * hot_size + n_miss + hit_i] = col.g;
+        hit_req = req;
+        hit_slot = col.g;
         hit_i++;
       } else if (col.kind == Miss) {
         h_dgi[static_cast<size_t>(state) * hot_size + miss_i] = col.g;
@@ -603,7 +581,6 @@ int run(int num_rows, int top_k, int repeat) {
   }
   const int32_t src_rows = std::max(write_i, 1);
   const int32_t num_backup = write_i + 3;
-  const int32_t num_invalidate = write_i + 4;
   h_src_index[static_cast<size_t>(write_i)] = -1;
   h_backup_dst[static_cast<size_t>(write_i)] = 0;
   h_src_index[static_cast<size_t>(write_i) + 1] = 0;
@@ -618,18 +595,20 @@ int run(int num_rows, int top_k, int repeat) {
   h_written[static_cast<size_t>(write_i) + 2] = 1;
   h_req[static_cast<size_t>(write_i) + 3] = n_active + 2;
   h_written[static_cast<size_t>(write_i) + 3] = 1;
+  add_invalidation_fixture_cases(h_req, h_written, write_i, hit_req, hit_slot);
+  const int64_t num_invalidate = h_written.size();
 
   const int64_t host_bytes = cache_bytes(host_rows, block_size, block_stride);
   const int64_t hot_bytes = cache_bytes(hot_rows, block_size, block_stride);
   const int64_t src_bytes = cache_bytes(src_rows, block_size, block_stride);
   OmpArena arena;
-  char* pinned_host = nullptr;
-  char* pinned_host_b = nullptr;
-  CHECK(arena.alloc_pinned(pinned_host, static_cast<size_t>(host_bytes)));
-  CHECK(arena.alloc_pinned(pinned_host_b, static_cast<size_t>(host_bytes)));
-  paint_split(pinned_host, static_cast<size_t>(host_bytes), host_rows,
+  std::vector<char> host_pool(host_bytes), host_pool_b(host_bytes);
+  HostPool pool{host_pool.data()}, pool_b{host_pool_b.data()};
+  CHECK(arena.alloc_device(pool.device, static_cast<size_t>(host_bytes)));
+  CHECK(arena.alloc_device(pool_b.device, static_cast<size_t>(host_bytes)));
+  paint_split(pool.host, static_cast<size_t>(host_bytes), host_rows,
               block_size, block_stride, row_bytes, value_bytes, 0x11);
-  paint_split(pinned_host_b, static_cast<size_t>(host_bytes), host_rows,
+  paint_split(pool_b.host, static_cast<size_t>(host_bytes), host_rows,
               block_size, block_stride, row_bytes, value_bytes, 0x22);
   std::vector<char> h_src(static_cast<size_t>(src_bytes));
   std::vector<char> h_hot(static_cast<size_t>(hot_bytes));
@@ -650,13 +629,13 @@ int run(int num_rows, int top_k, int repeat) {
 
   std::vector<int32_t> ref_dgi = h_dgi;
   std::vector<int16_t> ref_lru = h_lru;
-  std::vector<char> ref_host(pinned_host, pinned_host + host_bytes);
+  std::vector<char> ref_host(pool.host, pool.host + host_bytes);
   hisparse_backup_reference(
       h_src.data(), ref_host.data(), h_src_index.data(), h_backup_dst.data(),
       num_backup, src_rows, host_rows, block_size, block_stride, block_size,
       block_stride, row_bytes, value_bytes);
   if (write_i > 0 &&
-      std::memcmp(ref_host.data(), pinned_host, ref_host.size()) == 0) {
+      std::memcmp(ref_host.data(), pool.host, ref_host.size()) == 0) {
     fprintf(stderr, "backup reference did not change the host pool\n");
     return 1;
   }
@@ -709,6 +688,10 @@ int run(int num_rows, int top_k, int repeat) {
     fprintf(stderr, "corrupt LRU slot was never handed to a miss\n");
     return 1;
   }
+  if (!check_fixture_hot_rows(ref_hot_idx, ref_resolved, lru_blocks * block_size,
+                              hot_rows)) {
+    return 1;
+  }
   const std::vector<int32_t> ref_attn_resolve = ref_attn;
 
   std::vector<char> ref_hot = h_hot;
@@ -719,7 +702,7 @@ int run(int num_rows, int top_k, int repeat) {
       block_size);
   std::vector<char> ref_hot_b = h_hot_b;
   hisparse_gather_plan_reference(
-      pinned_host_b, ref_hot_b.data(), ref_resolved.data(), ref_hot_idx.data(),
+      pool_b.host, ref_hot_b.data(), ref_resolved.data(), ref_hot_idx.data(),
       ref_miss.data(), ref_attn.data(), h_batch_state.data(), num_rows, top_k,
       host_rows, block_size, block_stride, hot_rows, row_bytes, value_bytes,
       block_stride, block_size, attention_block_stride);
@@ -845,18 +828,20 @@ int run(int num_rows, int top_k, int repeat) {
   CHECK(arena.alloc_device(args.scratch_hash_keys,
                            scratch.hash_keys / sizeof(int32_t)));
   CHECK(arena.alloc_device(args.scratch_hash_vals,
-                           scratch.hash_vals / sizeof(int16_t)));
+                           scratch.hash_vals / sizeof(uint32_t)));
   CHECK(arena.alloc_device(args.scratch_lru_out,
                            scratch.lru_out / sizeof(int16_t)));
   CHECK(arena.alloc_device(args.scratch_found,
                            scratch.found / sizeof(int16_t)));
   CHECK(arena.alloc_device(args.scratch_team, scratch.team / sizeof(int32_t)));
 
+  CHECK(arena.copy(pool.device, pool.host, host_bytes));
   CHECK(hisparse_backup_launch(
-      d_src, d_src_index, pinned_host, d_backup_dst, row_bytes, value_bytes,
+      d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
       block_stride, block_size, block_stride, block_size, num_backup, src_rows,
       host_rows));
-  if (!equal_bytes(pinned_host, ref_host.data(), ref_host.size(),
+  CHECK(arena.copy(pool.host, pool.device, host_bytes));
+  if (!equal_bytes(pool.host, ref_host.data(), ref_host.size(),
                    "backup host cache")) {
     return 1;
   }
@@ -910,8 +895,9 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
 
+  CHECK(arena.copy(pool.device, pool.host, host_bytes));
   CHECK(hisparse_gather_compact_launch(
-      pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+      pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
       block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
       block_size, num_rows, top_k));
   CHECK(arena.copy(h_hot.data(), d_hot, h_hot.size()));
@@ -920,8 +906,9 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
 
+  CHECK(arena.copy(pool_b.device, pool_b.host, host_bytes));
   CHECK(hisparse_gather_plan_launch(
-      pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+      pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
       d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
       value_bytes, block_stride, block_size, num_rows, top_k,
       attention_block_stride));
@@ -934,7 +921,7 @@ int run(int num_rows, int top_k, int repeat) {
     return 1;
   }
   if (check_gather_zero_fill(
-          arena, pinned_host, pinned_host_b, d_hot, d_hot_b, ref_hot, ref_hot_b, h_hot,
+          arena, pool, pool_b, d_hot, d_hot_b, ref_hot, ref_hot_b, h_hot,
           d_swap_host, d_swap_device, d_swap_counts, d_resolved, d_hot_idx,
           d_miss, d_attn, d_batch_state, num_rows, top_k, host_rows, hot_rows,
           block_size, block_stride, row_bytes, value_bytes,
@@ -953,21 +940,26 @@ int run(int num_rows, int top_k, int repeat) {
     CHECK(arena.copy(d_dgi, d_dgi_init, state_n * sizeof(int32_t)));
     CHECK(arena.copy(d_lru, d_lru_init, state_n * sizeof(int16_t)));
     CHECK(arena.fill(d_stats, 0, sizeof(got_stats)));
+    // The backup staging buffer already holds the previous pool contents.
+    // Time the download to the host pool and both uploads for gather.
     const auto start = std::chrono::steady_clock::now();
     CHECK(hisparse_backup_launch(
-        d_src, d_src_index, pinned_host, d_backup_dst, row_bytes, value_bytes,
+        d_src, d_src_index, pool.device, d_backup_dst, row_bytes, value_bytes,
         block_stride, block_size, block_stride, block_size, num_backup, src_rows,
         host_rows));
+    CHECK(arena.copy(pool.host, pool.device, host_bytes));
     CHECK(hisparse_invalidate_written_slots_launch(
         d_dgi, d_state, d_req, d_written, num_invalidate, num_request_ids,
         num_state_rows, region_stride));
     CHECK(hisparse_resolve_residency_launch(args));
+    CHECK(arena.copy(pool.device, pool.host, host_bytes));
     CHECK(hisparse_gather_compact_launch(
-        pinned_host, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
+        pool.device, d_hot, d_swap_host, d_swap_device, d_swap_counts, host_rows,
         block_size, block_stride, hot_rows, row_bytes, value_bytes, block_stride,
         block_size, num_rows, top_k));
+    CHECK(arena.copy(pool_b.device, pool_b.host, host_bytes));
     CHECK(hisparse_gather_plan_launch(
-        pinned_host_b, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
+        pool_b.device, d_hot_b, d_resolved, d_hot_idx, d_miss, d_attn,
         d_batch_state, host_rows, block_size, block_stride, hot_rows, row_bytes,
         value_bytes, block_stride, block_size, num_rows, top_k,
         attention_block_stride));
@@ -998,7 +990,8 @@ int run(int num_rows, int top_k, int repeat) {
   printf(" zero-fill");
   if (any_corrupt) printf(" corrupt-lru");
   printf(" split-kv\n");
-  printf("Average execution time of kernels: %f (ms)\n", total_ms / repeat);
+  printf("Average execution time of kernels and host transfers: %f (ms)\n",
+         total_ms / repeat);
   return 0;
 }
 

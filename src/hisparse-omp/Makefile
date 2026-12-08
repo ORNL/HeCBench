@@ -9,10 +9,12 @@ DEBUG     = no
 DEVICE    = gpu
 LAUNCHER  =
 
-# LLVM/AMD offload instead of icpx, e.g.
+# Other OpenMP offload compilers, e.g.
 #   make CC=amdclang++ OFFLOAD="-fopenmp --offload-arch=gfx90a"
 #   make CC=clang++ OFFLOAD="-fopenmp --offload-arch=sm_90"
+#   make CC=nvc++ OFFLOAD="-mp=gpu -gpu=cc90"
 OFFLOAD   =
+NVHPC     := $(filter nvc++ pgc++,$(notdir $(firstword $(CC))))
 
 #===============================================================================
 # Program name & source code list
@@ -47,11 +49,14 @@ endif
 
 ifneq ($(OFFLOAD),)
   CFLAGS += $(OFFLOAD)
+else ifneq ($(NVHPC),)
+  CFLAGS += -mp=gpu
 else ifeq ($(DEVICE),gpu)
   CFLAGS +=-fiopenmp -fopenmp-targets=spir64 -D__STRICT_ANSI__
 else
   CFLAGS +=-qopenmp
 endif
+
 #===============================================================================
 # Targets to Build
 #===============================================================================
