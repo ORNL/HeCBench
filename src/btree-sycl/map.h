@@ -61,12 +61,13 @@ class GpuBTreeMap {
                  KeyT *&d_queries_upper, ValueT *&d_range_results, SizeT &count,
                  SizeT &range_lenght, uint32_t *d_pool, sycl::queue &stream_id);
   bool _handle_memory;
+  bool _sg32;
   sycl::queue &m_q;
 
  public:
   //TODO:  device_id is not used
   GpuBTreeMap(sycl::queue &q, AllocatorT *mem_allocator = nullptr, int device_id = 0) :
-   m_q(q)
+   _sg32(has_sub_group_32(q)), m_q(q)
   {
     if (mem_allocator) {
       _mem_allocator = *mem_allocator;

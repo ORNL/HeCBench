@@ -82,8 +82,8 @@ class PoolAllocator {
   uint32_t* getCount() { return d_count; }
 
  private:
-  uint32_t* d_pool;
-  uint32_t* d_count;
+  uint32_t* d_pool = nullptr;
+  uint32_t* d_count = nullptr;
 
   static constexpr uint64_t NODE_SIZE = 32;
   static constexpr uint64_t MAX_NODES = 1 << 25;
