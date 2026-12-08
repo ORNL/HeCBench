@@ -100,18 +100,21 @@ void cyclic_small_systems_kernel(
     }
     thid_num >>= 1;
   }
+  item.barrier(sycl::access::fence_space::local_space);
 
-  if (thid < 2)
+  // A size-two system has just one thread, which solves both rows.
+  const int solve_threads = half_size == 1 ? 1 : 2;
+  for (int row = thid; row < 2; row += solve_threads)
   {
     int addr1 = stride - 1;
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
+    float num = (row == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
+                           : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
-    x[addr1] = (b[addr2] * d[addr1] - c[addr1] * d[addr2]) / tmp3;
-    x[addr2] = (d[addr2] * b[addr1] - d[addr1] * a[addr2]) / tmp3;
+    x[row == 0 ? addr1 : addr2] = num / tmp3;
 #else
-    x[addr1] = sycl::native::divide((b[addr2] * d[addr1] - c[addr1] * d[addr2]), tmp3);
-    x[addr2] = sycl::native::divide((d[addr2] * b[addr1] - d[addr1] * a[addr2]), tmp3);
+    x[row == 0 ? addr1 : addr2] = sycl::native::divide(num, tmp3);
 #endif
   }
 
@@ -212,18 +215,21 @@ void cyclic_branch_free_kernel(
 
     thid_num >>= 1;
   }
+  item.barrier(sycl::access::fence_space::local_space);
 
-  if (thid < 2)
+  // A size-two system has just one thread, which solves both rows.
+  const int solve_threads = half_size == 1 ? 1 : 2;
+  for (int row = thid; row < 2; row += solve_threads)
   {
     int addr1 = stride - 1;
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
+    float num = (row == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
+                           : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
-    x[addr1] = (b[addr2] * d[addr1] - c[addr1] * d[addr2]) / tmp3;
-    x[addr2] = (d[addr2] * b[addr1] - d[addr1] * a[addr2]) / tmp3;
+    x[row == 0 ? addr1 : addr2] = num / tmp3;
 #else
-    x[addr1] = sycl::native::divide((b[addr2] * d[addr1] - c[addr1] * d[addr2]), tmp3);
-    x[addr2] = sycl::native::divide((d[addr2] * b[addr1] - d[addr1] * a[addr2]), tmp3);
+    x[row == 0 ? addr1 : addr2] = sycl::native::divide(num, tmp3);
 #endif
   }
 
