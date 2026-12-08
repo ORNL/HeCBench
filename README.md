@@ -51,6 +51,15 @@ dvc pull
 
 Some datasets are not stored in the HeCBench remote: they are `dvc import`s that `dvc pull` fetches directly from their upstream repositories (for example `src/data/ced` and `src/data/ss`).
 
+These imports need DVC to be able to clone the upstream repositories over HTTPS: https://github.com/chai-benchmarks/chai, https://github.com/OpenCL/AMD_APP_samples and https://github.com/bkase/CUDA-grep. DVC clones with its bundled Python git library (dulwich), not the `git` command, so a working `git clone` does not prove that DVC can clone. If the clone fails, DVC does not show the error; `dvc pull` instead reports `Checkout failed for following targets: ... Is your cache up to date?` for the files under `src/data/ced`, `src/data/grep`, `src/data/sobel`, `src/data/ss`, `src/data/tonemapping` and `src/data/urng`, and `dvc pull -v` shows `No such file or directory` for the upstream path (for example `CUDA-D/CEDD/input`). To see the real error, run the same check with DVC's own Python:
+
+```bash
+PY=$(head -1 "$(command -v dvc)" | sed 's/^#!//')   # the Python that runs DVC (pip/pipx/uv installs)
+$PY -c "from dulwich import porcelain; porcelain.ls_remote('https://github.com/chai-benchmarks/chai')"
+```
+
+Common causes are a proxy (dulwich reads `https_proxy` and git's `http.proxy`), a site TLS certificate that DVC's Python does not trust, and a `url.git@github.com:.insteadOf https://github.com/` rule in your git config, which makes DVC clone over SSH.
+
 ## Data licensing
 
 The BSD-3-Clause [LICENSE](LICENSE) covers HeCBench's own code. Datasets tracked by DVC keep the license of the project they come from, which may be GPL, LGPL, MPL or another license. Where a benchmark directory has a `DATA-NOTICE` file, it records the data's source, copyright holder and license. That license's text is in the same directory.
@@ -68,7 +77,7 @@ Each benchmark falls into a single category. While such classification is not ac
     all-pairs-distance, bsw, ccs, cm, deredundancy, diamond, epistasis, extend2, frna, fsm, ga, gerbil, local-ht, logan, minibude, minimap2, nbnxm, nw, pcc, prna, sa, snake
 
 ### Computer vision and image processing
-    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, surfel, tgvnn, upsample, voxelization, zoom
+    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, stencil-tc, surfel, tgvnn, upsample, voxelization, zoom
     
 ### Cryptography
     aes, bitcracker, bitpermute, chacha20, columnarSolver, ecdh, keccaktreehash, merkle, msm, present
@@ -86,13 +95,13 @@ Each benchmark falls into a single category. While such classification is not ac
     aidw, coordinates, geodesic, hausdorff, haversine, stsg
 
 ### Graph and Tree
-    cc, floydwarshall, floydwarshall2, gc, graphB+, hbc, hungarian, mis, sssp, rsmt
+    cc, floydwarshall, floydwarshall2, gc, graphB+, hbc, hungarian, kclique, mis, sssp, rsmt
 
 ### Language and kernel features
     adjacent, aligned-types, assert, asta, asyncAllocation, awbarrier, blockAccess, blockexchange, blockScan, clock, collision, concurrentKernels, conversion, dispatch, dp4a, graphExecution, ert, interleave, intrinsics-cast, intrinsics-simd, kernelLaunch, layout, mallocFree, maxFlops, mixbench, nosync, openmp, overlap, pad, pitch, popcount, pointerchase, prefetch, reverse, ring, saxpy-ompt, shuffle, simpleMultiDevice, streamCreateCopyDestroy, streamOrderedAllocation, streamPriority, streamUM, tensorAccessor, threadfence, warpexchange, vote, wmma, wordcount, zerocopy
 
 ### Machine learning  
-    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, heun, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
+    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, heun, hisparse, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
 
 ### Math
     atan2, axpby, bgmv, bicgstab, blas-dot, blas-fp4gemm, blas-fp8gemm, blas-gemm, blas-gemmBatched, blas-gemmStridedBatched, blas-gemmEx, blas-gemmEx2, blas-groupgemm, blas-mxfp6gemm, blas-mxfp8gemm, braycurtis, complex, cross, determinant, divergence, dp, eigenvalue, f16max, f16sp, f8cast, fresnel, fwt, gaussian, geam, gels, gemv, hadamard, hellinger, hmm, idivide, interval, jaccard, jacobi, jacobian, kurtosis, lanczos, langevin, langford, lci, lebesgue, leukocyte, lfib4, log2, lud, ludb, lut-gemm, michalewicz, matrix-rotate, matrixT, minkowski, mr, mrg32k3a, norm2, nqueen, ntt, oziMMU, phmm, pnpoly, quant3MatMul, reverse2D, rfs, romberg, rsc, schur-complement, sddmm-batch, secp256k1, simpleSpmv, slu, spaxpby, spd2s, spgeam, spgemm, spmm, spmv, spnnz, sps2d, spsm, spsort, sptrsv, svd3x3, thomas, vdi, wyllie, zeropoint
@@ -124,6 +133,12 @@ Each benchmark falls into a single category. While such classification is not ac
       
       Navigate to a benchmark in HIP (benchmark-hip) and type  
       `make run`
+
+      NOTE: on ROCm 10.3 and newer, benchmarks that use hipCUB or rocThrust need libhipcxx,
+      which ROCm installs in a separate include root. Set EXTRA_CFLAGS before building:
+      `export EXTRA_CFLAGS="-isystem $ROCM_PATH/include/hipccl"`
+      Without it the build fails with `"libhipcxx could not be found"` or `Could not find libhipcxx!`.
+      Earlier ROCm releases do not need this, and the flag is harmless there.
       
       Navigate to a benchmark in SYCL (benchmark-sycl) and type   
       `make CUDA=yes CUDA_ARCH=sm_70 run`         (targeting an NVIDIA GPU with clang++)
@@ -908,6 +923,10 @@ Early results are shown [here](results/README.md)
 ### hexicton (opencl)
   A Portable and Scalable Solver-Framework for the Hierarchical Equations of Motion (https://github.com/noma/hexciton_benchmark)
   
+### hisparse (cuda, hip, omp, sycl)
+  Sparse MLA decode hot-buffer residency and gather kernels (https://github.com/sgl-project/sglang, https://github.com/vllm-project/vllm)
+  The derived `hisparse_kernels.*` files in all four ports are distributed under the [Apache License 2.0](src/hisparse-cuda/LICENSE).
+
 ### histogram (cuda)
   Histogram (http://github.com/NVlabs/cub/tree/master)
 
@@ -982,6 +1001,9 @@ Early results are shown [here](results/README.md)
 
 ### kda (cuda)
   Fused recurrent Kimi Delta Attention forward pass (https://github.com/fla-org/flash-linear-attention)
+
+### kclique (cuda)
+  Exact k-clique counting with pivot-based recursion on a degeneracy-ordered graph, following Clover/Calico (https://github.com/AluruLab/Calico) without the paper's cover-based pivoting and complement independent-set counting.
 
 ### keccaktreehash (cuda)
   A Keccak tree hash function (http://sites.google.com/site/keccaktreegpu/)
@@ -1739,6 +1761,9 @@ Early results are shown [here](results/README.md)
 
 ### stencil3d (cuda)
   3D stencil (https://github.com/LLNL/cardioid)
+
+### stencil-tc (cuda)
+  2D/3D box and star stencils as banded matrix multiplications on tensor cores (https://arxiv.org/abs/2603.00477). Optionally compared against cuDNN (`CUDNN=yes`), MIOpen (`MIOPEN=yes`) and oneDNN (`ONEDNN=yes`) convolutions.
 
 ### stiff-ode (cuda, hip, sycl, omp)
   Isothermal backward Euler at the detailed n-heptane size (https://rocm.blogs.amd.com/software-tools-optimization/profiling-guide/ai-assist-optimization/README.html)

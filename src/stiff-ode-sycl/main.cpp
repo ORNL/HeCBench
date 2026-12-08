@@ -8,10 +8,10 @@
 // The kernel (full) does split assembly, a panel LU through a local-memory
 // tile, and a blocked substitution. Its shape (work-group size, panel width,
 // and tile width) is tuned for the sub-group width (SolverShapeFor). The
-// driver checks one launch against the host reference, which integrates every
-// zone over OpenMP threads, and returns before the timed launches if that
-// check fails. SYCL has no occupancy query; one work-group per CU is resident,
-// so the default zone count is the CU count.
+// driver checks one launch against the host reference, which integrates the
+// canonical zones over OpenMP threads, and returns before the timed launches if that
+// check fails. The default zone count is kDefaultZones (workload.h), the same
+// in every port.
 
 #include <algorithm>
 #include <chrono>
@@ -71,7 +71,7 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, sycl::queue
             shape->tile_bytes);
     return EXIT_FAILURE;
   }
-  if (zones <= 0) zones = prop.cus;
+  if (zones <= 0) zones = kDefaultZones;
   SynthMech synth;
   build_synthetic(synth);
   Tables tab{};
@@ -125,7 +125,7 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, sycl::queue
   printf("zones: %d  iters: %d  steps: %d  warmup: %d  newton_max: %d\n", zones, iters, steps,
          warmup, kNewtonMax);
 
-  const int ncanon = 45;
+  const int ncanon = kCanonZones;
   std::vector<double> Ccan((size_t)ncanon * NS);
   std::vector<double> Tcan(ncanon);
   for (int z = 0; z < ncanon; ++z)
@@ -359,11 +359,11 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, sycl::queue
     std::vector<double> ref = state0;
     auto t_cpu0 = std::chrono::steady_clock::now();
     const int cpu_bad =
-        host_reference<NS, NR>(tab, temps, ref, steps, dt, row_off.data(), row_reac.data());
+        host_reference_canonical<NS, NR>(tab, temps, ref, steps, dt, row_off.data(), row_reac.data());
     const double cpu_seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - t_cpu0).count();
     // RESULT cpu <seconds> s <PASS|FAIL>
-    //   seconds: wall time for the host reference to integrate every zone
+    //   seconds: wall time for the host reference to integrate the canonical zones
     //   PASS: Newton succeeded in every zone
     printf("RESULT cpu %.6f s %s\n", cpu_seconds, cpu_bad ? "FAIL" : "PASS");
     if (cpu_bad) printf("newton_fail cpu zones %d\n", cpu_bad);

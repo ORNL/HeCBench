@@ -19,6 +19,8 @@
 #define kmax(x,y) ((x>y)?x:y)
 
 #define __syncthreads() item.barrier(sycl::access::fence_space::local_space)
+// step_2 and step_4 also exchange data between work-items through global memory
+#define __syncthreads_global() item.barrier(sycl::access::fence_space::global_and_local)
 
 inline int atomicExch(int& var, const int val) {
   auto atm = sycl::atomic_ref<int,
@@ -137,24 +139,36 @@ void init(sycl::nd_item<1> &item,
 // a) Subtracting the row by the minimum in each row
 const int n_rows_per_block = n / n_blocks_reduction;
 
-void min_in_rows_warp_reduce(sycl::sub_group &sg, data* sdata, int tid) {
-  if (n_threads_reduction >= 64 && n_rows_per_block < 64) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 32 && n_rows_per_block < 32) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 16 && n_rows_per_block < 16) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 8 && n_rows_per_block < 8) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 4 && n_rows_per_block < 4) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 2 && n_rows_per_block < 2) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
+void min_in_rows_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
+  if (n_threads_reduction >= 64 && n_rows_per_block < 64) {
+    if (tid < 32) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 32 && n_rows_per_block < 32) {
+    if (tid < 16) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 16 && n_rows_per_block < 16) {
+    if (tid < 8) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 8 && n_rows_per_block < 8) {
+    if (tid < 4) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 4 && n_rows_per_block < 4) {
+    if (tid < 2) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 2 && n_rows_per_block < 2) {
+    if (tid < 1) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+    __syncthreads();
+  }
 }
 
 void calc_min_in_rows(sycl::nd_item<1> &item, data *slack,
@@ -162,7 +176,6 @@ void calc_min_in_rows(sycl::nd_item<1> &item, data *slack,
 {
   unsigned int tid = item.get_local_id(0);
   unsigned int bid = item.get_group(0);
-  auto sg = item.get_sub_group();
   // One gets the line and column from the blockID and threadID.
   unsigned int l = bid * n_rows_per_block + tid % n_rows_per_block;
   unsigned int c = tid / n_rows_per_block;
@@ -198,31 +211,43 @@ void calc_min_in_rows(sycl::nd_item<1> &item, data *slack,
       sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 64]));
     __syncthreads();
   }
-  if (tid < 32) min_in_rows_warp_reduce(sg, sdata, tid);
+  min_in_rows_warp_reduce(item, sdata, tid);
   if (tid < n_rows_per_block) min_in_rows[bid*n_rows_per_block + tid] = sdata[tid];
 }
 
 // a) Subtracting the column by the minimum in each column
 const int n_cols_per_block = n / n_blocks_reduction;
 
-void min_in_cols_warp_reduce(sycl::sub_group &sg, data* sdata, int tid) {
-  if (n_threads_reduction >= 64 && n_cols_per_block < 64) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 32 && n_cols_per_block < 32) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 16 && n_cols_per_block < 16) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 8 && n_cols_per_block < 8) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 4 && n_cols_per_block < 4) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
-  sycl::group_barrier(sg);
-  if (n_threads_reduction >= 2 && n_cols_per_block < 2) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
+void min_in_cols_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
+  if (n_threads_reduction >= 64 && n_cols_per_block < 64) {
+    if (tid < 32) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 32 && n_cols_per_block < 32) {
+    if (tid < 16) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 16 && n_cols_per_block < 16) {
+    if (tid < 8) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 8 && n_cols_per_block < 8) {
+    if (tid < 4) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 4 && n_cols_per_block < 4) {
+    if (tid < 2) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
+    __syncthreads();
+  }
+  if (n_threads_reduction >= 2 && n_cols_per_block < 2) {
+    if (tid < 1) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+    __syncthreads();
+  }
 }
 
 void calc_min_in_cols(
@@ -233,7 +258,6 @@ void calc_min_in_cols(
 {
   unsigned int tid = item.get_local_id(0);
   unsigned int bid = item.get_group(0);
-  auto sg = item.get_sub_group();
   // One gets the line and column from the blockID and threadID.
   unsigned int c = bid * n_cols_per_block + tid % n_cols_per_block;
   unsigned int l = tid / n_cols_per_block;
@@ -257,7 +281,7 @@ void calc_min_in_cols(
     if (tid < 128) { sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 128])); } __syncthreads(); }
   if (n_threads_reduction >= 128 && n_cols_per_block < 128) {
     if (tid <  64) { sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 64])); } __syncthreads(); }
-  if (tid < 32) min_in_cols_warp_reduce(sg, sdata, tid);
+  min_in_cols_warp_reduce(item, sdata, tid);
   if (tid < n_cols_per_block) min_in_cols[bid*n_cols_per_block + tid] = sdata[tid];
 }
 
@@ -321,9 +345,9 @@ void step_2(
   if (i == 0) s_repeat_kernel = false;
 
   do {
-    __syncthreads();
+    __syncthreads_global();
     if (i == 0) s_repeat = false;
-    __syncthreads();
+    __syncthreads_global();
 
     for (int j = i; j < zeros_size_b[b]; j += item.get_local_range(0))
     {
@@ -348,10 +372,10 @@ void step_2(
         }
       }
     }
-    __syncthreads();
+    __syncthreads_global();
   } while ((s_repeat));
 
-  if ((s_repeat_kernel)) s_repeat_kernel = true;
+  if (i == 0 && s_repeat_kernel) *repeat_kernel = true;
 }
 
 // STEP 3
@@ -429,9 +453,9 @@ void step_4(
   }
 
   do {
-    __syncthreads();
+    __syncthreads_global();
     if (i == 0) s_found = false;
-    __syncthreads();
+    __syncthreads_global();
 
     for (int j = i; j < zeros_size_b[b]; j += item.get_local_range(0))
     {
@@ -459,7 +483,7 @@ void step_4(
       } // for(int n
 
     } // for(int j
-    __syncthreads();
+    __syncthreads_global();
   } while (s_found && !s_goto_5);
 
   if (i == 0 && s_repeat_kernel) *repeat_kernel = true;
@@ -536,25 +560,37 @@ void step_5b(
 // row, and subtract it from every element of each uncovered column.
 // Return to Step 4 without altering any stars, primes, or covered lines.
 
+// Keep the work-group barriers for portability. Starting at the barrier
+// after the offset-32 step, a sub-group barrier would suffice if one
+// sub-group contains the first 32 local IDs (or the whole group if smaller).
+// Every member of that sub-group must call it, including lanes 32-63 in
+// a 64-wide sub-group. A 16-wide sub-group cannot cover the full tail.
 template <unsigned int blockSize>
-void min_warp_reduce(sycl::sub_group &sg, data* sdata, int tid) {
-  if (blockSize >= 64) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
-  sycl::group_barrier(sg);
-  if (blockSize >= 32) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
-  sycl::group_barrier(sg);
-  if (blockSize >= 16) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
-  sycl::group_barrier(sg);
-  if (blockSize >= 8) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
-  sycl::group_barrier(sg);
-  if (blockSize >= 4) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
-  sycl::group_barrier(sg);
-  if (blockSize >= 2) sdata[tid] =
-      sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+void min_warp_reduce(sycl::nd_item<1> &item, data* sdata, int tid) {
+  if (blockSize >= 64) {
+    if (tid < 32) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 32]));
+    __syncthreads();
+  }
+  if (blockSize >= 32) {
+    if (tid < 16) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 16]));
+    __syncthreads();
+  }
+  if (blockSize >= 16) {
+    if (tid < 8) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 8]));
+    __syncthreads();
+  }
+  if (blockSize >= 8) {
+    if (tid < 4) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 4]));
+    __syncthreads();
+  }
+  if (blockSize >= 4) {
+    if (tid < 2) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 2]));
+    __syncthreads();
+  }
+  if (blockSize >= 2) {
+    if (tid < 1) sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 1]));
+    __syncthreads();
+  }
 }
 
 template <unsigned int blockSize>  // blockSize is the size of a block of threads
@@ -567,7 +603,6 @@ void min_reduce1(
   const int *__restrict cover_column,
   data *__restrict sdata)
 {
-  auto sg = item.get_sub_group();
   unsigned int tid = item.get_local_id(0);
   unsigned int i = item.get_group(0) * (blockSize * 2) + tid;
   unsigned int gridSize = blockSize * 2 * item.get_group_range(0);
@@ -611,7 +646,7 @@ void min_reduce1(
       sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 64]));
     } __syncthreads();
   }
-  if (tid < 32) min_warp_reduce<blockSize>(sg, sdata, tid);
+  min_warp_reduce<blockSize>(item, sdata, tid);
   if (tid == 0) g_odata[item.get_group(0)] = sdata[0];
 }
 
@@ -623,7 +658,6 @@ void min_reduce2(
   sycl::nd_item<1> &item,
   data *__restrict sdata)
 {
-  auto sg = item.get_sub_group();
   unsigned int tid = item.get_local_id(0);
   unsigned int i = item.get_group(0) * (blockSize * 2) + tid;
 
@@ -650,7 +684,7 @@ void min_reduce2(
       sdata[tid] = sycl::min((int)(sdata[tid]), (int)(sdata[tid + 64]));
     } __syncthreads();
   }
-  if (tid < 32) min_warp_reduce<blockSize>(sg, sdata, tid);
+  min_warp_reduce<blockSize>(item, sdata, tid);
   if (tid == 0) g_odata[item.get_group(0)] = sdata[0];
 }
 

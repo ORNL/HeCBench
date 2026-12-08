@@ -151,7 +151,8 @@ __global__ void DCT2D8x8(float *__restrict dst, const float *__restrict src, con
 {
   __shared__ float block[KER2_BLOCK_HEIGHT * KER2_SMEMBLOCK_STRIDE];
 
-  if (blockIdx.x * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (threadIdx.y+1) * BLOCK_SIZE*BLOCK_SIZE-1 >= size) return;
+  // every thread has to reach the barriers
+  const bool active = blockIdx.x * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (threadIdx.y+1) * BLOCK_SIZE*BLOCK_SIZE-1 < size;
 
   int offset = threadIdx.y * (BLOCK_SIZE*BLOCK_SIZE) + threadIdx.x;
 
@@ -166,13 +167,22 @@ __global__ void DCT2D8x8(float *__restrict dst, const float *__restrict src, con
   
   float *bl_ptr = block + offset;
 
+  // Each 8x8 tile exchanges shared data only within its eight consecutive
+  // x lanes, which fit in one wave on wave32 and wave64. Both block barriers
+  // could use wave-wide __syncwarp() if every live lane calls it; keep the
+  // calls outside the active guard, including in the final partial block.
+  if (active) {
 #pragma unroll
-
-  for (unsigned int i = 0; i < BLOCK_SIZE; i++)
-    bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE]; //Load column to the shared mem
+    for (unsigned int i = 0; i < BLOCK_SIZE; i++)
+      bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE]; //Load column to the shared mem
+  }
+  __syncthreads();
 
   //process rows
-  InplaceDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  if (active) InplaceDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  __syncthreads();
+
+  if (!active) return;
 
   //process columns
   InplaceDCTvector(bl_ptr, BLOCK_SIZE);
@@ -200,7 +210,8 @@ __global__ void IDCT2D8x8(float *__restrict dst, const float *__restrict src, co
 {
   __shared__ float block[KER2_BLOCK_HEIGHT * KER2_SMEMBLOCK_STRIDE];
 
-  if (blockIdx.x * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (threadIdx.y+1) * BLOCK_SIZE*BLOCK_SIZE-1 >= size) return;
+  // every thread has to reach the barriers
+  const bool active = blockIdx.x * KER2_BLOCK_HEIGHT * KER2_BLOCK_WIDTH + (threadIdx.y+1) * BLOCK_SIZE*BLOCK_SIZE-1 < size;
 
   int offset = threadIdx.y * (BLOCK_SIZE*BLOCK_SIZE) + threadIdx.x;
   
@@ -212,16 +223,25 @@ __global__ void IDCT2D8x8(float *__restrict dst, const float *__restrict src, co
   
   float *bl_ptr = block + offset;
 
+  // Each 8x8 tile exchanges shared data only within its eight consecutive
+  // x lanes, which fit in one wave on wave32 and wave64. Both block barriers
+  // could use wave-wide __syncwarp() if every live lane calls it; keep the
+  // calls outside the active guard, including in the final partial block.
+  if (active) {
 #pragma unroll
-
-  for (unsigned int i = 0; i < BLOCK_SIZE; i++)
-    bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE];
+    for (unsigned int i = 0; i < BLOCK_SIZE; i++)
+      bl_ptr[i * BLOCK_SIZE] = src[i * BLOCK_SIZE];
+  }
+  __syncthreads();
 
   //process rows
-  InplaceIDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  if (active) InplaceIDCTvector(bl_ptr - threadIdx.x + BLOCK_SIZE * threadIdx.x, 1);
+  __syncthreads();
+
+  if (!active) return;
 
   //process columns
-  InplaceIDCTvector(bl_ptr, BLOCK_SIZE);    
+  InplaceIDCTvector(bl_ptr, BLOCK_SIZE);
 
   for (unsigned int i = 0; i < BLOCK_SIZE; i++)
     dst[i * BLOCK_SIZE] = bl_ptr[i * BLOCK_SIZE];
