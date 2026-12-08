@@ -64,7 +64,8 @@ __global__ void init_btree(uint32_t* d_root, AllocatorT allocator) {
 
   root_id = __shfl(root_id, 0, 32);
 
-  *d_root = root_id;
+  if (laneId == 0)
+    *d_root = root_id;
   uint32_t* tree_root = allocator.getAddressPtr(root_id);
 
   if (laneId < 2)
