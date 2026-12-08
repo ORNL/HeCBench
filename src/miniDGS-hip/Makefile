@@ -41,8 +41,9 @@ LIBS	= -lm -L$(PARMETIS_DIR)/ -lparmetis -lmetis -L$(ROCM_PATH)/lib -lamdhip64 -
 # rule for .c files
 .c.o:
 	$(CC) $(CFLAGS) -o $*.o -c $*.c
+# mpicc may link a PIE by default, so the HIP object must be position-independent.
 .cu.o:
-	$(HIPCC) -std=c++17 -Wall $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cu
+	$(HIPCC) -std=c++17 -Wall -fPIC $(CFLAGS) $(DEBUG) $(FAST) -o $*.o -c $*.cu
 
 # objects of the host code, compiled from the shared sources in $(REFDIR)/src
 HOST_OBJS = \
