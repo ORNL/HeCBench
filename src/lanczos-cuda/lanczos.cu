@@ -121,8 +121,9 @@ __global__ void warp_multiply_kernel(const int group_size, const int rows,
             result[threadIdx.x] += values[i] * x[col_ind[i]];
         }
     }
-    // All threads of the block (warp) must reach the barriers below, so the
-    // reduction is outside of the (r < rows) branch. A group never spans warps.
+    // All threads of the warp must reach the barriers below, so the reduction
+    // is outside of the (r < rows) branch. A group of at most 32 threads never
+    // spans a warp.
     int half = group_size / 2;
     while (half > 0) {
         __syncwarp();
