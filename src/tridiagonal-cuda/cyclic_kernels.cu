@@ -110,7 +110,7 @@ __global__ void cyclic_small_systems_kernel(
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
     float num = (row == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
-                            : d[addr2] * b[addr1] - d[addr1] * a[addr2];
+                           : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
     x[row == 0 ? addr1 : addr2] = num / tmp3;
 #else
@@ -225,7 +225,7 @@ __global__ void cyclic_branch_free_kernel(
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
     float num = (row == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
-                            : d[addr2] * b[addr1] - d[addr1] * a[addr2];
+                           : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
     x[row == 0 ? addr1 : addr2] = num / tmp3;
 #else
