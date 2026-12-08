@@ -40,6 +40,11 @@ void bench_op(const char *name, Op op, value_t *d_in, value_t *d_out,
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("%s throughput = %f (G/s)\n", name, 1.f * num_items * repeat / time);
 
+  // Validate a fresh launch. All-ones fills each int64_t with -1, which cannot
+  // be a result for the generated positive inputs or an empty segment.
+  CHECK(hipMemset(d_out, 0xff, num_segments * sizeof(value_t)));
+  CHECK(op(d_temp_storage, temp_storage_bytes, d_in, d_out, num_segments, d_offsets));
+
   std::vector<value_t> h_out(num_segments);
   CHECK(hipMemcpy(h_out.data(), d_out, num_segments * sizeof(value_t),
                   hipMemcpyDeviceToHost));
