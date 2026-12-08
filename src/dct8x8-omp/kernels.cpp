@@ -106,11 +106,9 @@ void DCT8x8(
 
           float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
           float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
-          const float *src = d_Src + globalY * stride + globalX;
-                float *dst = d_Dst + globalY * stride + globalX;
-
           float D[8];
           if (process) {
+            const float *src = d_Src + globalY * stride + globalX;
             for(unsigned int i = 0; i < BLOCK_SIZE; i++)
                 l_V[i * (BLOCK_X + 1)] = src[i * stride];
           }
@@ -130,6 +128,7 @@ void DCT8x8(
                 D[i] = l_V[i * (BLOCK_X + 1)];
             DCT8(D);
 
+            float *dst = d_Dst + globalY * stride + globalX;
             for(unsigned int i = 0; i < BLOCK_SIZE; i++)
                 dst[i * stride] = D[i];
 
@@ -154,11 +153,9 @@ void DCT8x8(
 
           float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
           float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
-          const float *src = d_Src + globalY * stride + globalX;
-                float *dst = d_Dst + globalY * stride + globalX;
-
           float D[8];
           if (process) {
+            const float *src = d_Src + globalY * stride + globalX;
             for(unsigned int i = 0; i < BLOCK_SIZE; i++)
                 l_V[i * (BLOCK_X + 1)] = src[i * stride];
           }
@@ -177,6 +174,7 @@ void DCT8x8(
             for(unsigned int i = 0; i < BLOCK_SIZE; i++)
                 D[i] = l_V[i * (BLOCK_X + 1)];
             IDCT8(D);
+            float *dst = d_Dst + globalY * stride + globalX;
             for(unsigned int i = 0; i < BLOCK_SIZE; i++)
                 dst[i * stride] = D[i];
           }

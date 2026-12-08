@@ -89,11 +89,9 @@ __global__ void DCT8x8_kernel(
 
     float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
     float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
-    d_Src += globalY * stride + globalX;
-    d_Dst += globalY * stride + globalX;
-
     float D[8];
     if (process) {
+        d_Src += globalY * stride + globalX;
         for(unsigned int i = 0; i < BLOCK_SIZE; i++)
             l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
     }
@@ -114,6 +112,7 @@ __global__ void DCT8x8_kernel(
         D[i] = l_V[i * (BLOCK_X + 1)];
     DCT8(D);
 
+    d_Dst += globalY * stride + globalX;
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         d_Dst[i * stride] = D[i];
 }
@@ -138,11 +137,9 @@ __global__ void IDCT8x8_kernel(
 
     float *l_V = &l_Transpose[localY * (BLOCK_X+1) + localX];
     float *l_H = &l_Transpose[(localY + modLocalX) * (BLOCK_X+1) + localX - modLocalX];
-    d_Src += globalY * stride + globalX;
-    d_Dst += globalY * stride + globalX;
-
     float D[8];
     if (process) {
+        d_Src += globalY * stride + globalX;
         for(unsigned int i = 0; i < BLOCK_SIZE; i++)
             l_V[i * (BLOCK_X + 1)] = d_Src[i * stride];
     }
@@ -162,6 +159,7 @@ __global__ void IDCT8x8_kernel(
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         D[i] = l_V[i * (BLOCK_X + 1)];
     IDCT8(D);
+    d_Dst += globalY * stride + globalX;
     for(unsigned int i = 0; i < BLOCK_SIZE; i++)
         d_Dst[i * stride] = D[i];
 }
