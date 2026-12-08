@@ -327,6 +327,17 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
+  int device;
+  cudaDeviceProp props;
+  CUDA_CHECK(cudaGetDevice(&device));
+  CUDA_CHECK(cudaGetDeviceProperties(&props, device));
+  if (props.major < 6 || (props.major == 6 && props.minor == 0)) {
+    fprintf(stderr,
+            "SKIP: Ozaki-II INT8 GEMM requires CUDA compute capability 6.1 or later "
+            "(%s has %d.%d)\n", props.name, props.major, props.minor);
+    return 77; // TEST_ALLOW_SKIP in CMakeLists.txt
+  }
+
   const size_t mk = (size_t)m * k, kn = (size_t)k * n, mn = (size_t)m * n;
   const double flops = 8.0 * (double)m * n * k;  // real flops of a ZGEMM
 

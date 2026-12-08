@@ -9,4 +9,5 @@ add_hecbench_benchmark(
     TEST_ARGS 256 256 256 2
     TEST_REGEX "PASS"
     TEST_TIMEOUT 300
+    TEST_ALLOW_SKIP
 )
