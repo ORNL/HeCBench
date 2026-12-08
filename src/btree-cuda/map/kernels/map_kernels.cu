@@ -58,13 +58,14 @@ template<typename AllocatorT>
 __global__ void init_btree(uint32_t* d_root, AllocatorT allocator) {
   uint32_t laneId = lane_id();
 
-  uint32_t root_id;
+  uint32_t root_id = 0;
   if (laneId == 0)
     root_id = allocator.allocate();
 
   root_id = __shfl_sync(WARP_MASK, root_id, 0);
 
-  *d_root = root_id;
+  if (laneId == 0)
+    *d_root = root_id;
   uint32_t* tree_root = allocator.getAddressPtr(root_id);
 
   if (laneId < 2)

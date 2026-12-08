@@ -65,7 +65,8 @@ inline void init_btree(uint32_t *__restrict d_root,
 
   root_id = sycl::select_from_group(item.get_sub_group(), root_id, 0);
 
-  *d_root = root_id;
+  if (laneId == 0)
+    *d_root = root_id;
   uint32_t* tree_root = getAddressPtr(root_id);
 
   if (laneId < 2)
