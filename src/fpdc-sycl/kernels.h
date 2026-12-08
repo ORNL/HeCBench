@@ -2,8 +2,10 @@
 #define MAX (64*1024*1024)
 #define WARPSIZE 32
 
-#define __threadfence_block() \
-  sycl::atomic_fence(sycl::memory_order::acq_rel,sycl::memory_scope::work_group)
+// Orders the shared memory accesses of the lanes of a warp. A warp is 32
+// consecutive work-items, so the sub-group must contain the whole warp: it has
+// 32 work-items (reqd_sub_group_size) or is a multiple of 32 (e.g. wave64).
+#define WARP_SYNC() sycl::group_barrier(sg)
 
 /*
 This is the GPU compression kernel, which should be launched using the block count
@@ -37,6 +39,7 @@ void CompressionKernel(
    // shared space for prefix sum
 
   const int lid = item.get_local_id(0);
+  const auto sg = item.get_sub_group();
 
   // index within this warp
   lane = lid & 31;
@@ -71,23 +74,15 @@ void CompressionKernel(
     if (bcount == 2) bcount = 3; // encode 6 lead-zero bytes as 5
 
     // prefix sum to determine start positions of non-zero delta bytes
+    WARP_SYNC(); // previous iteration is done with ibufs
     ibufs[iindex] = bcount;
-    __threadfence_block();
-
-    ibufs[iindex] += ibufs[iindex-1];
-    __threadfence_block();
-
-    ibufs[iindex] += ibufs[iindex-2];
-    __threadfence_block();
-
-    ibufs[iindex] += ibufs[iindex-4];
-    __threadfence_block();
-
-    ibufs[iindex] += ibufs[iindex-8];
-    __threadfence_block();
-
-    ibufs[iindex] += ibufs[iindex-16];
-    __threadfence_block();
+    WARP_SYNC();
+    for (int s = 1; s < WARPSIZE; s *= 2) {
+      const int v = ibufs[iindex-s];
+      WARP_SYNC();
+      ibufs[iindex] += v;
+      WARP_SYNC();
+    }
 
     // write out non-zero bytes of delta to compressed buffer
     beg = off + (WARPSIZE/2) + ibufs[iindex-1];
@@ -100,9 +95,9 @@ void CompressionKernel(
     if (bcount >= 3) bcount--; // adjust byte count for the dropped encoding
     tmp = ibufs[lastidx];
     code |= bcount;
+    WARP_SYNC(); // all lanes have read ibufs[lastidx]
     ibufs[iindex] = code;
-
-    __threadfence_block();
+    WARP_SYNC();
 
     // write out half-bytes of sign and leading-zero-byte count (every other thread
     // writes its half-byte and neighbor's half-byte)

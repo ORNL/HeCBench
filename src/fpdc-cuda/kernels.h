@@ -3,10 +3,13 @@
 #define WARPSIZE 32
 
 // Orders the shared memory accesses of the lanes of a warp
-#if defined(__HIP_PLATFORM_AMD__)
-// wavefronts execute in lockstep
+#if defined(__HIP_PLATFORM_AMD__) && \
+    !(defined(HIP_VERSION) && HIP_VERSION >= 70000000 && \
+      !defined(HIP_DISABLE_WARP_SYNC_BUILTINS))
+// ROCm before 7.0 has no __syncwarp(); wavefronts execute in lockstep
 #define WARP_SYNC() __threadfence_block()
 #else
+// CUDA, HIP on NVIDIA, and ROCm 7.0 or later
 #define WARP_SYNC() __syncwarp()
 #endif
 
