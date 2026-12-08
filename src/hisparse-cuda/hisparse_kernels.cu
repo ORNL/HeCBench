@@ -22,8 +22,18 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
-#include <cuda/atomic>
 #include <cuda_runtime.h>
+
+// cuda::atomic_ref first shipped in CUDA 11.6. Guard the header itself:
+// libcu++ requires sm_60, or sm_70 with MSVC. __CUDA_ARCH__ selects the
+// current device pass, so a fat binary can still use the fast path on newer SMs.
+#if CUDART_VERSION >= 11060 && defined(__CUDA_ARCH__) && \
+    (__CUDA_ARCH__ >= 700 || (!defined(_MSC_VER) && __CUDA_ARCH__ >= 600)) && \
+    __has_include(<cuda/atomic>)
+#include <cuda/atomic>
+#define HISPARSE_HAS_CUDA_ATOMIC_REF 1
+#endif
+
 #include "hisparse_kernels.h"
 
 
@@ -801,16 +811,17 @@ __global__ void hisparse_invalidate_written_slots_kernel(
     return;
   }
   int32_t* row = device_global_indices + state_idx * region_stride;
+  const int32_t slot = static_cast<int32_t>(written_slot);
   for (int64_t offset = threadIdx.x; offset < region_stride;
        offset += blockDim.x) {
-    // Blocks for different tokens may scan the same state row. Every store is
-    // -1, so a relaxed atomic load filters non-matches and the CAS runs only
-    // on a match; an entry cannot acquire a new id during this kernel.
+#ifdef HISPARSE_HAS_CUDA_ATOMIC_REF
+    // Every store is -1, so a relaxed atomic load can filter non-matches.
     cuda::atomic_ref<int32_t, cuda::thread_scope_device> owner(row[offset]);
-    if (owner.load(cuda::memory_order_relaxed) ==
-        static_cast<int32_t>(written_slot)) {
-      atomicCAS(&row[offset], static_cast<int32_t>(written_slot), -1);
-    }
+    if (owner.load(cuda::memory_order_relaxed) != slot) continue;
+#endif
+    // Without atomic_ref, go straight to CAS. A plain read could race with
+    // another block invalidating the same state row.
+    atomicCAS(&row[offset], slot, -1);
   }
 }
 
