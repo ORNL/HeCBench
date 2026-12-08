@@ -24,7 +24,17 @@
 
 #pragma once
 
+#include <cuda_runtime.h>
+
+// cuda::atomic_ref first shipped in CUDA 11.6. Guard the header itself:
+// libcu++ requires sm_60, or sm_70 with MSVC. Select per device pass so a
+// mixed-architecture build can retain the fast path on supported targets.
+#if CUDART_VERSION >= 11060 && defined(__CUDA_ARCH__) && \
+    (__CUDA_ARCH__ >= 700 || (!defined(_MSC_VER) && __CUDA_ARCH__ >= 600)) && \
+    __has_include(<cuda/atomic>)
 #include <cuda/atomic>
+#define BTREE_HAS_CUDA_ATOMIC_REF 1
+#endif
 
 namespace GpuBTree {
 namespace warps {
@@ -35,13 +45,22 @@ namespace warps {
 // under the lock, and the lock bit shares a word with node data, so every
 // access during insertion and deletion must be atomic.
 __forceinline__ __device__ uint32_t memRead(uint32_t* address) {
+#ifdef BTREE_HAS_CUDA_ATOMIC_REF
   return cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).load(
       cuda::memory_order_relaxed);
+#else
+  // Return the previous word without changing its value.
+  return atomicCAS(address, 0u, 0u);
+#endif
 }
 
 __forceinline__ __device__ void memWrite(uint32_t* address, uint32_t data) {
+#ifdef BTREE_HAS_CUDA_ATOMIC_REF
   cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).store(
       data, cuda::memory_order_relaxed);
+#else
+  atomicExch(address, data);
+#endif
 }
 
 __forceinline__ __device__ uint32_t nodeReadRev(uint32_t* nodeAddress) {
