@@ -7,6 +7,12 @@ files to generate a comprehensive benchmarks.yaml metadata file.
 
 Usage:
     python3 generate_metadata.py [--output benchmarks.yaml]
+
+Note: categories come from each CMakeLists.txt when present, otherwise they are
+inferred from the benchmark name. The checked-in benchmarks.yaml contains
+hand-maintained categories and test blocks, so regenerating it over the
+checked-in file will overwrite them. Write to a different file and compare, or
+review the diff before committing.
 """
 
 import argparse
@@ -30,7 +36,7 @@ CATEGORY_PATTERNS = {
     # Machine Learning
     r'(adam|adamw|attention|backprop|bn|crossEntropy|dense-embedding|dropout|'
     r'gelu|glu|groupnorm|knn|layernorm|logprob|lr|mnist|multinomial|nlll|'
-    r'perplexity|rmsnorm|softmax|swish|transformer)': ['machinelearning'],
+    r'perplexity|rmsnorm|softmax|transformer)': ['ml'],
 
     # Imaging/Graphics
     r'(bilateral|boxfilter|dct|dxtc|entropy|gabor|gamma|gaussian|histogram|'
@@ -66,10 +72,23 @@ CMAKE_KEYWORDS = {
 
 
 def parse_benchmark_call(text: str) -> dict:
-    """Parse the first add_hecbench_benchmark(...) call into {KEYWORD: [values]}."""
+    """Parse the first add_hecbench_benchmark(...) call into {KEYWORD: [values]}.
+
+    Only the first call in the file is read (each benchmark directory registers
+    one benchmark). Quoted arguments, bracket arguments ([[...]], [=[...]=]),
+    line comments and bracket comments are handled.
+    """
     start = re.search(r'add_hecbench_benchmark\s*\(', text)
     if not start:
         return {}
+
+    bracket_open = re.compile(r'\[(=*)\[')
+
+    def bracket_end(pos: int, m: re.Match) -> int:
+        """Return the index just past the bracket closing the one matched by m."""
+        close = ']' + m.group(1) + ']'
+        k = text.find(close, m.end())
+        return len(text) if k < 0 else k + len(close)
 
     # Tokenize up to the matching ')', honouring quoted strings and comments
     tokens = []
@@ -77,8 +96,18 @@ def parse_benchmark_call(text: str) -> dict:
     while i < len(text) and depth > 0:
         c = text[i]
         if c == '#':
-            while i < len(text) and text[i] != '\n':
-                i += 1
+            m = bracket_open.match(text, i + 1)
+            if m:  # bracket comment: #[[ ... ]]
+                i = bracket_end(i, m)
+            else:  # line comment
+                while i < len(text) and text[i] != '\n':
+                    i += 1
+        elif c == '[' and bracket_open.match(text, i):
+            m = bracket_open.match(text, i)
+            end = bracket_end(i, m)
+            close_len = len(m.group(1)) + 2
+            tokens.append(text[m.end():end - close_len])
+            i = end
         elif c == '"':
             j = i + 1
             while j < len(text) and text[j] != '"':

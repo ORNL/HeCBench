@@ -488,6 +488,7 @@ boxfilter:
     timeout: 300
 
 braycurtis:
+  # No CMakeLists.txt (Python extension built with setup.py); category is the default
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
