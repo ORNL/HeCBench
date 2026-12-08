@@ -329,7 +329,6 @@ void test_collisionMask(sycl::queue &q, const int ND) {
       printf("Error: numDups=%d expected=%x mask=%x\n", numDups, expected, mask);
       break;
     }
-    if (numDups == 1) break;
   }
 }
 
