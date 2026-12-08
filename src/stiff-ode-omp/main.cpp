@@ -8,11 +8,11 @@
 //
 // The kernel (full) runs split assembly, a sub-panel LU through a team-shared
 // tile, and a blocked substitution. Its shape (team size, panel width, and
-// tile width) is tuned for the wavefront width (SolverShapeFor). The driver
-// checks one launch against the host reference, which integrates every zone
+// tile width) is fixed (kBlock, kPanel, kSub) on every device. The driver
+// checks one launch against the host reference, which integrates the canonical zones
 // over OpenMP threads on the host, and returns before the timed launches if
-// that check fails. OpenMP has no occupancy API; the team-shared tile allows
-// one team per CU, so the default zone count is the CU count.
+// that check fails. The default zone count is kDefaultZones (workload.h), the
+// same in every port; one zone is one team.
 
 #include <algorithm>
 #include <chrono>
@@ -25,15 +25,6 @@
 
 #include <omp.h>
 
-#ifdef STIFF_ODE_HAS_HSA
-#include <hsa/hsa.h>
-#include <hsa/hsa_ext_amd.h>
-#endif
-
-#ifdef STIFF_ODE_HAS_CUDA
-#include <cuda_runtime.h>
-#endif
-
 #include "kinetics.h"
 #include "../stiff-ode-cuda/workload.h"
 #include "../stiff-ode-cuda/reference.h"
@@ -41,175 +32,11 @@
 constexpr double kRelTol = 1e-12;
 constexpr double kJacTol = 1e-4;
 
-struct DeviceInfo {
-  char name[128];
-  char arch[160];
-  int cus = 0;
-  int wavefront = 0;
-  int index = 0;
-};
-
 // Prints the accepted arguments.
 void usage(const char* argv0) {
   fprintf(stderr,
           "usage: %s [--zones N] [--iters N] [--steps N] [--warmup N] [--dt SEC]\n",
           argv0);
-}
-
-#ifdef STIFF_ODE_HAS_HSA
-// Copies src into dst, dropping leading and trailing spaces.
-static void trim_copy(char* dst, size_t dstn, const char* src) {
-  while (*src == ' ') ++src;
-  snprintf(dst, dstn, "%s", src);
-  size_t n = std::strlen(dst);
-  while (n > 0 && dst[n - 1] == ' ') dst[--n] = '\0';
-}
-
-// atexit hook. HSA stays up until the process exits.
-static void shutdown_hsa() { hsa_shut_down(); }
-
-struct HsaPick {
-  DeviceInfo* info;
-  int gpu_ord;
-  bool found;
-};
-
-// Records the first 32- or 64-wide GPU with at least 16 CUs.
-static hsa_status_t pick_agent(hsa_agent_t agent, void* data) {
-  HsaPick* pick = static_cast<HsaPick*>(data);
-  hsa_device_type_t type;
-  if (hsa_agent_get_info(agent, HSA_AGENT_INFO_DEVICE, &type) != HSA_STATUS_SUCCESS)
-    return HSA_STATUS_SUCCESS;
-  if (type != HSA_DEVICE_TYPE_GPU) return HSA_STATUS_SUCCESS;
-  uint32_t wave = 0, cu = 0;
-  hsa_agent_get_info(agent, HSA_AGENT_INFO_WAVEFRONT_SIZE, &wave);
-  hsa_agent_get_info(agent, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_COMPUTE_UNIT_COUNT, &cu);
-  if (!pick->found && (wave == 32 || wave == 64) && (int)cu >= 16) {
-    char prod[64] = {};
-    hsa_agent_get_info(agent, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_PRODUCT_NAME, prod);
-    hsa_isa_t isa{};
-    hsa_agent_get_info(agent, HSA_AGENT_INFO_ISA, &isa);
-    char isa_name[256] = {};
-    uint32_t len = 0;
-    if (hsa_isa_get_info_alt(isa, HSA_ISA_INFO_NAME_LENGTH, &len) == HSA_STATUS_SUCCESS &&
-        len > 0 && len < sizeof(isa_name)) {
-      hsa_isa_get_info_alt(isa, HSA_ISA_INFO_NAME, isa_name);
-    }
-    trim_copy(pick->info->name, sizeof(pick->info->name), prod[0] ? prod : "AMD GPU");
-    const char* gfx = std::strstr(isa_name, "gfx");
-    snprintf(pick->info->arch, sizeof(pick->info->arch), "%s", gfx ? gfx : isa_name);
-    pick->info->cus = (int)cu;
-    pick->info->wavefront = (int)wave;
-    pick->info->index = pick->gpu_ord;
-    pick->found = true;
-  }
-  ++pick->gpu_ord;
-  return HSA_STATUS_SUCCESS;
-}
-
-// Fills info from the HSA runtime.
-static bool query_hsa(DeviceInfo& info) {
-  if (hsa_init() != HSA_STATUS_SUCCESS) return false;
-  HsaPick pick{&info, 0, false};
-  hsa_iterate_agents(pick_agent, &pick);
-  if (!pick.found) {
-    hsa_shut_down();
-    return false;
-  }
-  std::atexit(shutdown_hsa);
-  return true;
-}
-#endif
-
-#ifdef STIFF_ODE_HAS_CUDA
-// Fills info from CUDA device 0.
-static bool query_cuda(DeviceInfo& info) {
-  int n = 0;
-  if (cudaGetDeviceCount(&n) != cudaSuccess || n < 1) return false;
-  cudaDeviceProp prop{};
-  if (cudaGetDeviceProperties(&prop, 0) != cudaSuccess) return false;
-  snprintf(info.name, sizeof(info.name), "%s", prop.name);
-  snprintf(info.arch, sizeof(info.arch), "sm_%d%d", prop.major, prop.minor);
-  info.cus = prop.multiProcessorCount;
-  info.wavefront = prop.warpSize;
-  info.index = 0;
-  return true;
-}
-#endif
-
-// Fills info from KFD topology sysfs.
-static bool query_kfd(DeviceInfo& info) {
-  int gpu_ord = 0;
-  bool found = false;
-  for (int node = 0; node < 64; ++node) {
-    char path[256];
-    snprintf(path, sizeof(path), "/sys/class/kfd/kfd/topology/nodes/%d/properties", node);
-    FILE* f = std::fopen(path, "r");
-    if (!f) continue;
-    int simd_count = 0, simd_per_cu = 0, wave = 0, gfx = 0, device_id = 0, vendor = 0;
-    char key[128];
-    long val = 0;
-    while (std::fscanf(f, "%127s %ld", key, &val) == 2) {
-      if (!std::strcmp(key, "simd_count")) simd_count = (int)val;
-      else if (!std::strcmp(key, "simd_per_cu")) simd_per_cu = (int)val;
-      else if (!std::strcmp(key, "wave_front_size")) wave = (int)val;
-      else if (!std::strcmp(key, "gfx_target_version")) gfx = (int)val;
-      else if (!std::strcmp(key, "device_id")) device_id = (int)val;
-      else if (!std::strcmp(key, "vendor_id")) vendor = (int)val;
-    }
-    std::fclose(f);
-    if (vendor != 4098 || simd_count <= 0 || simd_per_cu <= 0) continue;
-    int cus = simd_count / simd_per_cu;
-    if (!found && (wave == 32 || wave == 64) && cus >= 16) {
-      info.cus = cus;
-      info.wavefront = wave;
-      info.index = gpu_ord;
-      if (device_id == 29856 && gfx == 90402) {
-        // hipDeviceProp_t for this SKU: name and gcnArchName.
-        snprintf(info.name, sizeof(info.name), "AMD Instinct MI300A");
-        snprintf(info.arch, sizeof(info.arch), "gfx942:sramecc+:xnack-");
-      } else {
-        int major = gfx / 10000;
-        int minor = (gfx / 100) % 100;
-        int step = gfx % 100;
-        snprintf(info.name, sizeof(info.name), "AMD GPU %d", device_id);
-        if (step < 10)
-          snprintf(info.arch, sizeof(info.arch), "gfx%d%d%d", major, minor, step);
-        else
-          snprintf(info.arch, sizeof(info.arch), "gfx%d%d%x", major, minor, step);
-      }
-      found = true;
-    }
-    ++gpu_ord;
-  }
-  return found;
-}
-
-// OpenMP reports a device count, not a wavefront or CU count. The 32-wide
-// shape is the one this port runs when the vendor query is absent.
-static bool query_openmp(DeviceInfo& info) {
-  const int ndev = omp_get_num_devices();
-  if (ndev < 1) return false;
-  const int dev = omp_get_default_device();
-  snprintf(info.name, sizeof(info.name), "OpenMP device %d", dev);
-  snprintf(info.arch, sizeof(info.arch), "spir64");
-  info.cus = 0;
-  info.wavefront = 32;
-  info.index = dev;
-  return true;
-}
-
-// Tries HSA, then CUDA, then KFD, then the OpenMP default device.
-static bool query_device(DeviceInfo& info) {
-  info = DeviceInfo{};
-#ifdef STIFF_ODE_HAS_HSA
-  if (query_hsa(info)) return true;
-#endif
-#ifdef STIFF_ODE_HAS_CUDA
-  if (query_cuda(info)) return true;
-#endif
-  if (query_kfd(info)) return true;
-  return query_openmp(info);
 }
 
 // Device buffers, the arguments of the HIP solver_kernel launch.
@@ -223,7 +50,6 @@ struct DeviceArgs {
   double* w;
   double* rhs;
   double* J;
-  int* perm;
   double* kf;
   double* k0;
   double* logKc;
@@ -235,12 +61,28 @@ struct DeviceArgs {
 };
 
 #pragma omp declare target
+// The read-only tables, copied to the device once before the launches. The
+// kernel never writes these globals, so the compiler can load the pointers
+// into scalar registers instead of carrying them per lane. nvc++ builds
+// read the tables from DeviceArgs.
+#if !defined(__NVCOMPILER)
+#define STIFF_ODE_TABLE_GLOBALS 1
+Tables g_tab;
+const int* g_row_off;
+const int* g_row_reac;
+#endif
+
 // Every thread of a team's parallel region: the zones of that team, with the
-// team-shared tile, pivot partials, and scalars. diag[0..1] records the team
-// size and team count.
-template <int Ws>
-inline void team_zones(const DeviceArgs& a, int steps, double dt, double* tile, double* srel,
-                       int* sfail, double* piv_v, int* piv_i) {
+// team-shared tile, pivot partials, interchanges, and scalars. diag[0..1]
+// records the team size and team count.
+inline void team_zones(const DeviceArgs& args, int steps, double dt, double* tile, double* srel,
+                       int* sfail, double* piv_v, int* piv_i, int* perm) {
+  DeviceArgs a = args;
+#ifdef STIFF_ODE_TABLE_GLOBALS
+  a.tab = g_tab;
+  a.row_off = g_row_off;
+  a.row_reac = g_row_reac;
+#endif
   const int nteams = omp_get_num_teams();
   const int team = omp_get_team_num();
   TeamCtx ctx;
@@ -251,88 +93,57 @@ inline void team_zones(const DeviceArgs& a, int steps, double dt, double* tile, 
   ctx.sfail = sfail;
   ctx.piv_v = piv_v;
   ctx.piv_i = piv_i;
+  ctx.perm = perm;
   if (team == 0 && ctx.tid == 0) {
     a.diag[0] = ctx.bdim;
     a.diag[1] = nteams;
   }
+  // The assembly loop needs one complete row group. Do not enter the
+  // solver with uninitialized shared state if the runtime supplies fewer.
+  if (ctx.bdim < kRowGroup) {
+    if (ctx.tid == 0)
+      for (int zone = team; zone < a.zones; zone += nteams)
+        a.status[zone] = 1;
+    return;
+  }
   for (int zone = team; zone < a.zones; zone += nteams) {
     ctx.zone = zone;
-    solver_kernel<Ws>(a.tab, a.row_off, a.row_reac, a.T, a.C, a.C0, a.w, a.rhs, a.J, a.perm, a.kf,
-                  a.k0, a.logKc, steps, dt, a.status, a.niters, a.part, ctx);
+    solver_kernel(a.tab, a.row_off, a.row_reac, a.T, a.C, a.C0, a.w, a.rhs, a.J, a.kf, a.k0,
+                  a.logKc, steps, dt, a.status, a.niters, a.part, ctx);
 #pragma omp barrier
   }
 }
 #pragma omp end declare target
 
-// One team per zone. The team-shared arrays are the HIP dynamic LDS and the
-// __shared__ scalars. Clang takes them as statics in omp_pteam_mem_alloc.
-// icpx ignores that allocator on a static and gives each thread its own copy,
-// so the pivot tile is not shared and a later team barrier does not complete.
-// omp_alloc(omp_pteam_mem_alloc) in the teams region is the shared tile on
-// icpx. NVHPC has no allocate directive; it puts variables declared in the
-// teams region, outside the parallel region, in CUDA shared memory when they
-// fit in 48 KB (Makefile.nvc sizes the tile for that).
-template <int Ws>
+// One team per zone. The team-shared arrays are declared in the teams region,
+// outside the parallel region (OpenMP 4.5 form), so every thread of the team's
+// parallel region shares them. This is the only form used: OpenMP 6.0 does not
+// permit omp_pteam_mem_alloc on a variable with static storage duration (GCC
+// rejects it), and it is not portable to icpx (static copies per thread) or to
+// nvc++ (no allocate directive). The teams region code makes clang launch the
+// kernel in generic mode; the kernel takes any team of at least one row group
+// (kRowGroup threads).
 void launch_solver(const DeviceArgs& a, int steps, double dt) {
-  constexpr int kTileWords = kTileBytes<SolverShapeFor<Ws>::sub> / 8;
+  constexpr int kTileWords = kTileBytes<kSub> / 8;
   const int zones = a.zones;
   const DeviceArgs args = a;
-#if defined(__INTEL_LLVM_COMPILER)
-#pragma omp target teams num_teams(zones) thread_limit(SolverShapeFor<Ws>::block) firstprivate(args)
-  {
-    double* team_tile =
-        static_cast<double*>(omp_alloc(sizeof(double) * kTileWords, omp_pteam_mem_alloc));
-    double* team_srel = static_cast<double*>(omp_alloc(sizeof(double), omp_pteam_mem_alloc));
-    int* team_sfail = static_cast<int*>(omp_alloc(sizeof(int), omp_pteam_mem_alloc));
-    double* team_piv_v =
-        static_cast<double*>(omp_alloc(sizeof(double) * kMaxWave, omp_pteam_mem_alloc));
-    int* team_piv_i = static_cast<int*>(omp_alloc(sizeof(int) * kMaxWave, omp_pteam_mem_alloc));
-    if (team_tile && team_srel && team_sfail && team_piv_v && team_piv_i) {
-#pragma omp parallel num_threads(SolverShapeFor<Ws>::block)
-      team_zones<Ws>(args, steps, dt, team_tile, team_srel, team_sfail, team_piv_v, team_piv_i);
-    } else if (omp_get_team_num() == 0) {
-      args.diag[0] = -2;
-    }
-    omp_free(team_piv_i, omp_pteam_mem_alloc);
-    omp_free(team_piv_v, omp_pteam_mem_alloc);
-    omp_free(team_sfail, omp_pteam_mem_alloc);
-    omp_free(team_srel, omp_pteam_mem_alloc);
-    omp_free(team_tile, omp_pteam_mem_alloc);
-  }
-#elif defined(__NVCOMPILER)
-#pragma omp target teams num_teams(zones) thread_limit(SolverShapeFor<Ws>::block) firstprivate(args)
+#pragma omp target teams num_teams(zones) thread_limit(kBlock) firstprivate(args)
   {
     double team_tile[kTileWords];
     double team_srel;
     int team_sfail;
-    double team_piv_v[kMaxWave];
-    int team_piv_i[kMaxWave];
-#pragma omp parallel num_threads(SolverShapeFor<Ws>::block)
-    team_zones<Ws>(args, steps, dt, team_tile, &team_srel, &team_sfail, team_piv_v, team_piv_i);
+    double team_piv_v[kScanLanes];
+    int team_piv_i[kScanLanes];
+    int team_perm[NS];
+#pragma omp parallel num_threads(kBlock)
+    team_zones(args, steps, dt, team_tile, &team_srel, &team_sfail, team_piv_v, team_piv_i,
+               team_perm);
   }
-#else
-#pragma omp target teams num_teams(zones) thread_limit(SolverShapeFor<Ws>::block) firstprivate(args)
-#pragma omp parallel num_threads(SolverShapeFor<Ws>::block)
-  {
-    static double team_tile[kTileWords];
-    static double team_srel;
-    static int team_sfail;
-    static double team_piv_v[kMaxWave];
-    static int team_piv_i[kMaxWave];
-#pragma omp allocate(team_tile, team_srel, team_sfail, team_piv_v, team_piv_i) \
-    allocator(omp_pteam_mem_alloc)
-    team_zones<Ws>(args, steps, dt, team_tile, &team_srel, &team_sfail, team_piv_v, team_piv_i);
-  }
-#endif
 }
 
 // Verifies one launch against the host reference, then times the kernel.
-int run(int zones, int iters, int steps, int warmup, double dt_user, const DeviceInfo& prop) {
-  if (zones <= 0) zones = prop.cus;
-  if (zones <= 0) {
-    fprintf(stderr, "OpenMP did not report a compute-unit count; pass --zones N\n");
-    return EXIT_FAILURE;
-  }
+int run(int zones, int iters, int steps, int warmup, double dt_user) {
+  if (zones <= 0) zones = kDefaultZones;
   SynthMech synth;
   build_synthetic(synth);
   Tables tab{};
@@ -378,17 +189,15 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
     }
   }
 
-  printf("device: %s  arch: %s  compute units: %d  wavefront: %d\n", prop.name, prop.arch, prop.cus,
-         prop.wavefront);
-  const SolverShape shape = solver_shape(prop.wavefront);
+  printf("device: OpenMP device %d\n", omp_get_default_device());
   printf("species: %d  reactions: %d  csr: %d  max_row: %d\n", NS, NR, (int)row_reac.size(),
          max_row);
-  printf("block: %d  panel: %d  sub: %d  team_mem: %d\n", shape.block, shape.panel, shape.sub,
-         shape.tile_bytes);
+  printf("block: %d  panel: %d  sub: %d  team_mem: %d\n", kBlock, kPanel, kSub,
+         kTileBytes<kSub>);
   printf("zones: %d  iters: %d  steps: %d  warmup: %d  newton_max: %d\n", zones, iters, steps,
          warmup, kNewtonMax);
 
-  const int ncanon = 45;
+  const int ncanon = kCanonZones;
   std::vector<double> Ccan((size_t)ncanon * NS);
   std::vector<double> Tcan(ncanon);
   for (int z = 0; z < ncanon; ++z)
@@ -567,13 +376,12 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
   int* d_row_reac = copy_i(row_reac.data(), row_reac.size());
   double* d_T = copy_d(temps.data(), zones);
   double *d_C, *d_C0, *d_w, *d_rhs, *d_J, *d_kf, *d_k0, *d_logKc, *d_part;
-  int *d_perm, *d_status, *d_niters;
+  int *d_status, *d_niters;
   alloc(d_C, state0.size());
   alloc(d_C0, state0.size());
   alloc(d_w, state0.size());
   alloc(d_rhs, state0.size());
   alloc(d_J, state0.size() * NS);
-  alloc(d_perm, state0.size());
   alloc(d_kf, (size_t)zones * NR);
   alloc(d_k0, (size_t)zones * NR);
   alloc(d_logKc, (size_t)zones * NR);
@@ -592,17 +400,17 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
     return EXIT_FAILURE;
   }
 
-  DeviceArgs args{dtab, d_row_off, d_row_reac, d_T,     d_C,      d_C0,   d_w,
-                  d_rhs, d_J,      d_perm,     d_kf,    d_k0,     d_logKc, d_status,
-                  d_niters, d_part, d_diag,    zones};
-  const int ws = prop.wavefront;
-  // Launches one solver kernel for the device wavefront.
-  auto launch = [&]() {
-    if (ws == 64)
-      launch_solver<64>(args, steps, dt);
-    else
-      launch_solver<32>(args, steps, dt);
-  };
+  DeviceArgs args{dtab,     d_row_off, d_row_reac, d_T,      d_C,    d_C0,   d_w,
+                  d_rhs,    d_J,       d_kf,       d_k0,     d_logKc, d_status,
+                  d_niters, d_part,    d_diag,     zones};
+#ifdef STIFF_ODE_TABLE_GLOBALS
+  g_tab = dtab;
+  g_row_off = d_row_off;
+  g_row_reac = d_row_reac;
+#pragma omp target update to(g_tab, g_row_off, g_row_reac) device(dev)
+#endif
+  // Launches one solver kernel.
+  auto launch = [&]() { launch_solver(args, steps, dt); };
 
   struct Outcome {
     double seconds = 0;  // per timed launch
@@ -616,13 +424,12 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
   // Untimed launches, then timed ones, all continuing from state0. The timed
   // interval is host wall time through the launches, which return after the
   // kernel. states holds the result after every launch has run. OpenMP may
-  // field fewer threads than num_threads asks for (NVHPC sizes teams by
-  // register use). The kernel strides by the team size, so any whole number of
-  // waves gives the same answer; a partial wave fails. Fewer teams only stride
-  // the zones.
+  // field fewer threads than num_threads asks for. The kernel strides by the
+  // team size, so any team of at least one row group gives the same answer.
+  // Fewer teams only stride the zones.
   auto exec = [&](int untimed, int timed) {
     Outcome o;
-    const int blk = shape.block;
+    const int blk = kBlock;
     h2d(d_C, state0.data(), sizeof(double) * state0.size());
     h2d(d_status, zeros.data(), sizeof(int) * (size_t)zones);
     h2d(d_niters, zeros.data(), sizeof(int) * (size_t)zones);
@@ -635,15 +442,12 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
     o.seconds = std::chrono::duration<double>(t1 - t0).count() / timed;
     int diag[2] = {0, 0};
     d2h(diag, d_diag, sizeof(diag));
-    if (diag[0] == -2) {
-      fprintf(stderr, "team allocation failed\n");
-    } else if (diag[0] != blk) {
+    if (diag[0] != blk)
       printf("compiler_limit: requested %d threads, OpenMP launched %d\n", blk, diag[0]);
-    }
-    if (diag[0] != -2 && diag[1] != zones)
+    if (diag[1] != zones)
       printf("compiler_limit: requested %d teams, OpenMP launched %d (zones strided across teams)\n",
              zones, diag[1]);
-    o.launched = diag[0] >= ws && diag[0] % ws == 0 && diag[1] >= 1;
+    o.launched = diag[0] >= kRowGroup && diag[1] >= 1;
     std::vector<int> st(zones, 0), ni(zones, 0);
     d2h(st.data(), d_status, sizeof(int) * (size_t)zones);
     d2h(ni.data(), d_niters, sizeof(int) * (size_t)zones);
@@ -670,11 +474,11 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
   std::vector<double> ref = state0;
   auto t_cpu0 = std::chrono::steady_clock::now();
   const int cpu_bad =
-      host_reference<NS, NR>(tab, temps, ref, steps, dt, row_off.data(), row_reac.data());
+      host_reference_canonical<NS, NR>(tab, temps, ref, steps, dt, row_off.data(), row_reac.data());
   const double cpu_seconds =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - t_cpu0).count();
   // RESULT cpu <seconds> s <PASS|FAIL>
-  //   seconds: wall time for the host reference to integrate every zone
+  //   seconds: wall time for the host reference to integrate the canonical zones
   //   PASS: Newton succeeded in every zone
   printf("RESULT cpu %.6f s %s\n", cpu_seconds, cpu_bad ? "FAIL" : "PASS");
   if (cpu_bad) printf("newton_fail cpu zones %d\n", cpu_bad);
@@ -694,9 +498,9 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
   //   block-size: threads requested per team
   //   seconds: mean host wall time of one timed launch (STEPS backward-Euler steps)
   //   relative-error: largest relative error of the check launch against the host reference
-  //   PASS: the timed launch had a whole number of waves and Newton succeeded;
+  //   PASS: the timed launch had at least one row group per team and Newton succeeded;
   //   the check was already within 1e-12
-  printf("RESULT block-size %d %.6f s relative-error %.3e %s\n", shape.block, timed.seconds,
+  printf("RESULT block-size %d %.6f s relative-error %.3e %s\n", kBlock, timed.seconds,
          rel.max_rel, pass ? "PASS" : "FAIL");
   printf("speedup_vs_cpu: %.3fx\n", cpu_seconds / timed.seconds);
   printf("stiff-ode: %s\n", pass ? "PASS" : "FAIL");
@@ -704,7 +508,7 @@ int run(int zones, int iters, int steps, int warmup, double dt_user, const Devic
   return pass ? 0 : EXIT_FAILURE;
 }
 
-// Parses the arguments, queries a device, and runs the benchmark.
+// Parses the arguments and runs the benchmark on the default OpenMP device.
 int main(int argc, char** argv) {
   int zones = 0;
   int iters = 10;
@@ -740,25 +544,10 @@ int main(int argc, char** argv) {
     return EXIT_FAILURE;
   }
 
-  DeviceInfo prop;
-  if (!query_device(prop)) {
-    fprintf(stderr, "no device with a 32- or 64-wide wavefront\n");
-    return EXIT_FAILURE;
-  }
   if (omp_get_num_devices() < 1) {
     fprintf(stderr, "no OpenMP target device\n");
     return EXIT_FAILURE;
   }
-  if (prop.index < 0 || prop.index >= omp_get_num_devices()) {
-    fprintf(stderr, "OpenMP device count %d does not include selected GPU %d\n",
-            omp_get_num_devices(), prop.index);
-    return EXIT_FAILURE;
-  }
-  omp_set_default_device(prop.index);
-  if (prop.wavefront != 32 && prop.wavefront != 64) {
-    fprintf(stderr, "unsupported wavefront size %d\n", prop.wavefront);
-    return EXIT_FAILURE;
-  }
 
-  return run(zones, iters, steps, warmup, dt_user, prop);
+  return run(zones, iters, steps, warmup, dt_user);
 }

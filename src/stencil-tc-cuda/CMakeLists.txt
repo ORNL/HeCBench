@@ -1,0 +1,29 @@
+# stencil-tc-cuda/CMakeLists.txt
+
+# Optional: also benchmark the stencil as a cuDNN convolution when cuDNN is found
+# (set CUDNN_HOME or CMAKE_PREFIX_PATH to help the search).
+find_path(STENCIL_TC_CUDNN_INCLUDE cudnn.h
+    HINTS $ENV{CUDNN_HOME} ${CUDNN_HOME} ${CUDAToolkit_ROOT} $ENV{CUDA_HOME}
+    PATH_SUFFIXES include)
+find_library(STENCIL_TC_CUDNN_LIB cudnn
+    HINTS $ENV{CUDNN_HOME} ${CUDNN_HOME} ${CUDAToolkit_ROOT} $ENV{CUDA_HOME}
+    PATH_SUFFIXES lib lib64)
+
+set(STENCIL_TC_CUDNN_OPTIONS "")
+set(STENCIL_TC_CUDNN_INCLUDES "")
+set(STENCIL_TC_CUDNN_LIBS "")
+if(STENCIL_TC_CUDNN_INCLUDE AND STENCIL_TC_CUDNN_LIB)
+    set(STENCIL_TC_CUDNN_OPTIONS -DUSE_CUDNN=1)
+    set(STENCIL_TC_CUDNN_INCLUDES ${STENCIL_TC_CUDNN_INCLUDE})
+    set(STENCIL_TC_CUDNN_LIBS ${STENCIL_TC_CUDNN_LIB})
+endif()
+
+add_hecbench_benchmark(
+    NAME stencil-tc
+    MODEL cuda
+    SOURCES main.cu
+    CATEGORIES imaging
+    COMPILE_OPTIONS ${STENCIL_TC_CUDNN_OPTIONS}
+    INCLUDE_DIRS ${STENCIL_TC_CUDNN_INCLUDES}
+    LINK_LIBRARIES ${STENCIL_TC_CUDNN_LIBS}
+)

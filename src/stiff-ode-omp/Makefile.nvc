@@ -9,7 +9,9 @@ DEVICE    = gpu
 SM        ?= cc80
 LAUNCHER  ?=
 
-# One zone per resident full block. Each launch runs STEPS backward-Euler
+# Zones per launch: 2048 by default (kDefaultZones in
+# ../stiff-ode-cuda/workload.h, the same in every port); --zones N overrides it.
+# Each launch runs STEPS backward-Euler
 # steps. WARMUP is the untimed full launch count, ITERS the timed one.
 STEPS  ?= 100
 WARMUP ?= 5
@@ -43,12 +45,7 @@ ifeq ($(OPTIMIZE),yes)
 endif
 
 ifeq ($(DEVICE),gpu)
-  # NVHPC sizes teams by register use; 128 registers field 480 of the 512
-  # threads instead of 224.
-  CFLAGS += -mp=gpu -gpu=$(SM),maxregcount:128
-  # The device query uses the CUDA runtime.
-  CFLAGS += -DSTIFF_ODE_HAS_CUDA
-  LDFLAGS += -cuda
+  CFLAGS += -mp=gpu -gpu=$(SM)
 else
   CFLAGS += -mp
 endif

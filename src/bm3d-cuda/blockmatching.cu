@@ -136,7 +136,6 @@ void block_matching(
   int2 from;
   from.y = (p.y - (int)params.n < 0) ? -p.y : -(int)params.n;
   from.x = (((int)p_rectangle_start) - (int)params.n < 0) ? -((int)p_rectangle_start) : -(int)params.n;
-  from.x += wid;
 
   //For each displacement (x,y) in n neighbourhood
   for(int y = from.y; y <= (int)params.n; ++y)
@@ -144,10 +143,13 @@ void block_matching(
     q.y = p.y + y;
     if (q.y >= stacks_dim.y) break;
 
-    for(int x = from.x; x <= (int)params.n; x += num_warps)
+    //every warp of the block runs the same iterations, so that all threads reach the barriers
+    for(int x0 = from.x; x0 <= (int)params.n; x0 += num_warps)
     {
+      const int x = x0 + wid;
+
       //Reference patch is always the most similar to itself (there is no need to copute it)
-      if (x == 0 && y == 0) continue; 
+      const bool displaced = x <= (int)params.n && !(x == 0 && y == 0);
 
       //Each warp is computing the same patch with slightly different displacement.
       //Compute distance of reference patch p from current patch q which is dispaced by (x+tid,y)
@@ -156,7 +158,12 @@ void block_matching(
       uint q_rectangle_start = p_rectangle_start + x;
       q.x = q_rectangle_start + inner_p_x;
 
+      // These two loop barriers protect each warp's private s_diff slice.
+      // They could use __syncwarp() if every lane reaches both calls before
+      // any lane skips the rest of the iteration. The barriers before and
+      // after the displacement loops still synchronize across warps.
       //Compute distance for each column of reference patch
+      if (displaced)
       for(uint i = tid; i < p_rectangle_width && p_rectangle_start+i < image_dim.x && 
                         q_rectangle_start+i < image_dim.x; i+=warpSize)
       {
@@ -168,13 +175,16 @@ void block_matching(
         }
         s_diff[i] = dist;
       }
-
-      if (p.x >= stacks_dim.x || q.x >= stacks_dim.x) continue;
+      __syncthreads();
 
       //Sum column distances to obtain patch distance
       uint diff = 0;
-      for (uint i = 0; i < params.k; ++i) 
-        diff += s_diff[inner_p_x + i];
+      if (displaced && p.x < stacks_dim.x && q.x < stacks_dim.x)
+        for (uint i = 0; i < params.k; ++i)
+          diff += s_diff[inner_p_x + i];
+      __syncthreads();
+
+      if (!displaced || p.x >= stacks_dim.x || q.x >= stacks_dim.x) continue;
 
       //Distance threshold
       if(diff < params.Tn)

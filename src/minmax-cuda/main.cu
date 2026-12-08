@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <thrust/distance.h>
 #include <thrust/extrema.h>
 #include <thrust/execution_policy.h>
 #include <thrust/device_vector.h>

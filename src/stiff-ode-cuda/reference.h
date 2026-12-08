@@ -127,6 +127,27 @@ int host_reference(const Tables& tab, const std::vector<double>& temps, std::vec
   return bad;
 }
 
+// host_reference for zones that repeat kCanonZones canonical states (see
+// init_zone): integrates only the first kCanonZones zones and copies each
+// result to the zones that repeat it. C holds every zone on entry and the
+// reference on return. The cost does not grow with the zone count.
+template <int SpeciesCount, int ReactionCount>
+int host_reference_canonical(const Tables& tab, const std::vector<double>& temps,
+                             std::vector<double>& C, int steps, double dt, const int* row_off,
+                             const int* row_reac) {
+  const int zones = (int)temps.size();
+  const int n = std::min(zones, kCanonZones);
+  std::vector<double> tc(temps.begin(), temps.begin() + n);
+  std::vector<double> Cc(C.begin(), C.begin() + (size_t)n * SpeciesCount);
+  const int bad = host_reference<SpeciesCount, ReactionCount>(tab, tc, Cc, steps, dt, row_off,
+                                                              row_reac);
+  for (int z = 0; z < zones; ++z)
+    std::copy(Cc.begin() + (size_t)(z % kCanonZones) * SpeciesCount,
+              Cc.begin() + (size_t)(z % kCanonZones + 1) * SpeciesCount,
+              C.begin() + (size_t)z * SpeciesCount);
+  return bad;
+}
+
 // Largest element imbalance in the production rates, relative to their scale.
 template <int SpeciesCount, int ElementCount>
 double element_residual(const double* w, const int* comp) {
