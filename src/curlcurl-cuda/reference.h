@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 // Truncated forward-difference matrix: (D x)_i = x_{i+1} - x_i, (D x)_{n-1} = -x_{n-1}
@@ -302,6 +303,8 @@ static double max_relative_residual(int64_t nr, int64_t ntheta, int64_t nz, int6
         bb += bi * bi;
       }
     const double rel = std::sqrt(rr / bb);
+    // NaN compares false against worst and would otherwise be ignored.
+    if (!std::isfinite(rel)) return std::numeric_limits<double>::infinity();
     if (rel > worst) worst = rel;
   }
   return worst;
