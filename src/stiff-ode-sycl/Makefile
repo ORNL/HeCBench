@@ -51,9 +51,8 @@ ifeq ($(VENDOR), AdaptiveCpp)
     CFLAGS = $(filter-out -fsycl, $(CFLAGS_TMP))
 endif
 
-# Let the compiler driver select the OpenMP runtime for its host code.
-LDFLAGS = -fopenmp
-
+# The link recipe also uses CFLAGS, so the OpenMP flag stays host-only.
+LDFLAGS =
 
 ifeq ($(CUDA), yes)
   CFLAGS += -fsycl-targets=nvptx64-nvidia-cuda \
