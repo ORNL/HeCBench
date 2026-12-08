@@ -107,12 +107,12 @@ __global__ void cyclic_small_systems_kernel(
     int addr1 = stride - 1;
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
+    float num = (thid == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
+                            : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
-    x[addr1] = (b[addr2] * d[addr1] - c[addr1] * d[addr2]) / tmp3;
-    x[addr2] = (d[addr2] * b[addr1] - d[addr1] * a[addr2]) / tmp3;
+    x[thid == 0 ? addr1 : addr2] = num / tmp3;
 #else
-    x[addr1] = __fdiv_rn((b[addr2] * d[addr1] - c[addr1] * d[addr2]), tmp3);
-    x[addr2] = __fdiv_rn((d[addr2] * b[addr1] - d[addr1] * a[addr2]), tmp3);
+    x[thid == 0 ? addr1 : addr2] = __fdiv_rn(num, tmp3);
 #endif
   }
 
@@ -220,12 +220,12 @@ __global__ void cyclic_branch_free_kernel(
     int addr1 = stride - 1;
     int addr2 = (stride << 1) - 1;
     float tmp3 = b[addr2] * b[addr1] - c[addr1] * a[addr2];
+    float num = (thid == 0) ? b[addr2] * d[addr1] - c[addr1] * d[addr2]
+                            : d[addr2] * b[addr1] - d[addr1] * a[addr2];
 #ifndef NATIVE_DIVIDE
-    x[addr1] = (b[addr2] * d[addr1] - c[addr1] * d[addr2]) / tmp3;
-    x[addr2] = (d[addr2] * b[addr1] - d[addr1] * a[addr2]) / tmp3;
+    x[thid == 0 ? addr1 : addr2] = num / tmp3;
 #else
-    x[addr1] = __fdiv_rn((b[addr2] * d[addr1] - c[addr1] * d[addr2]), tmp3);
-    x[addr2] = __fdiv_rn((d[addr2] * b[addr1] - d[addr1] * a[addr2]), tmp3);
+    x[thid == 0 ? addr1 : addr2] = __fdiv_rn(num, tmp3);
 #endif
   }
 
