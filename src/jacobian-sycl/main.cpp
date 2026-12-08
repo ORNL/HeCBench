@@ -157,6 +157,7 @@ void softmax_jacobian_k2(sycl::queue& q, const T* input, T* jac, int dim,
           }
           it.barrier(sycl::access::fence_space::local_space);
           const T maxv = wpart[0];
+          it.barrier(sycl::access::fence_space::local_space);  // all work-items have read wpart[0] before it is reused
 
           // ---- exp + sum reduction: same sub-group pattern ----
           T lsum = 0;
