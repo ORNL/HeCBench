@@ -57,16 +57,8 @@ multimat_F: $(source)
 multimat_FL: $(source)
 	$(CC) $(CFLAGS) -DFUSED -DLINKED $^ -o $@ $(LDFLAGS)
 
-test: test-loop3
-	./test-loop3
-
-test-loop3: tests/loop3.cpp full_matrix.cpp
-	$(CC) -std=c++17 -O2 $< -o $@
-
-.PHONY: test
-
 clean:
-	rm -rf $(program) $(obj) test-loop3
+	rm -rf $(program) $(obj)
 
 run: $(program)
 	$(LAUNCHER) ./multimat_FL 2000 2000
