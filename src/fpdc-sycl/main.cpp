@@ -81,19 +81,6 @@ static void Compress(sycl::queue &q, int blocks, int warpsperblock, int repeat, 
 
   const int num_warps = blocks * warpsperblock;
 
-  // A warp (WARPSIZE work-items) must lie within one sub-group so that a
-  // sub-group barrier orders the shared memory accesses of all its lanes.
-  // Request sub-groups of WARPSIZE when supported; otherwise every supported
-  // sub-group size must be a multiple of WARPSIZE.
-  const auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
-  const bool sg32 = std::find(sg_sizes.begin(), sg_sizes.end(), WARPSIZE) != sg_sizes.end();
-  if (!sg32 && std::any_of(sg_sizes.begin(), sg_sizes.end(),
-                           [](size_t s) { return s % WARPSIZE != 0; })) {
-    fprintf(stderr, "The device does not support a sub-group size of %d\n", WARPSIZE);
-    free(cbuf);
-    return;
-  }
-
   char *dbuf = (char *)malloc(sizeof(char) * ((MAX+1)/2*17)); // compressed data
   if (dbuf == NULL) {
     fprintf(stderr, "cannot allocate dbuf\n");
@@ -156,21 +143,12 @@ static void Compress(sycl::queue &q, int blocks, int warpsperblock, int repeat, 
   for (int i = 0; i < repeat; i++) {
     q.submit([&](sycl::handler &cgh) {
       sycl::local_accessor<int, 1> ibufs (sycl::range<1>(32 * (3 * WARPSIZE / 2)), cgh);
-      if (sg32) {
-        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
-          [[sycl::reqd_sub_group_size(WARPSIZE)]]
-        {
-          CompressionKernel(item, dimensionality, cbufd, dbufd, cutd, offd,
-                            ibufs.get_multi_ptr<sycl::access::decorated::no>().get());
-        });
-      } else {
-        // the sub-group size is a multiple of WARPSIZE (e.g. 64)
-        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
-        {
-          CompressionKernel(item, dimensionality, cbufd, dbufd, cutd, offd,
-                            ibufs.get_multi_ptr<sycl::access::decorated::no>().get());
-        });
-      }
+      cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
+        //[[sycl::reqd_sub_group_size(WARPSIZE)]]
+      {
+        CompressionKernel(item, dimensionality, cbufd, dbufd, cutd, offd,
+                          ibufs.get_multi_ptr<sycl::access::decorated::no>().get());
+      });
     });
   }
 
