@@ -239,7 +239,9 @@ int main(int argc, char* argv[])
 
   // 16x16 tile is ~71KB on the default image, above the old 48KB cap.
   zf[0] = 0.12f; zf[1] = 0.12f;
-  zoom(repeat, input_sizes, zf);
+  // Skip the stress case if either output dimension would round down to zero.
+  if (input_sizes[2] * zf[0] >= 1.0f && input_sizes[3] * zf[1] >= 1.0f)
+    zoom(repeat, input_sizes, zf);
 
   return 0;
 }
