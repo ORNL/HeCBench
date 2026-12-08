@@ -12,6 +12,7 @@ Exit codes:
     0 - Success (output matched regex)
     1 - Failure (output didn't match regex or benchmark crashed)
     2 - Timeout
+    77 - Skipped (benchmark exited with 77 and --allow-skip was set)
 """
 
 import argparse
@@ -27,6 +28,7 @@ def main():
     parser.add_argument('--timeout', type=int, default=300, help='Timeout in seconds')
     parser.add_argument('--working-dir', help='Working directory for the benchmark')
     parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
+    parser.add_argument('--allow-skip', action='store_true', help='Forward benchmark exit code 77 as a test skip')
     parser.add_argument('cmd', nargs=argparse.REMAINDER, help='Benchmark binary followed by its arguments')
 
     args = parser.parse_args()
@@ -60,6 +62,9 @@ def main():
             print(f"Return code: {result.returncode}")
 
         # Check return code
+        if args.allow_skip and result.returncode == 77:
+            print(output.rstrip() or "SKIP: Benchmark exited with code 77")
+            return 77
         if result.returncode != 0:
             print(f"FAIL: Benchmark exited with code {result.returncode}")
             return 1
