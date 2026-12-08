@@ -24,20 +24,14 @@ void MaxwellsRun3d(Mesh *mesh, double FinalTime, double dt){
       const float fa = (float)mesh->rk4a[INTRK-1];
       const float fb = (float)mesh->rk4b[INTRK-1];
 
-#ifdef CUDA
       MaxwellsKernel3d(mesh, fa, fb, fdt);
-#else
-      MaxwellsRHS3d(mesh, fa, fb, fdt);
-#endif
     }
     
     time += dt;     /* increment current time */
     tstep++;        /* increment timestep */
   }    
 
-#ifdef CUDA
-  cudaDeviceSynchronize();
-#endif
+  gpu_synchronize();
 
   double flopsV = p_Np*p_Np*36 + p_Np*66; /* V3 */
   double flopsS = p_Nfp*p_Nfaces*(15 + 10 + 36) + p_Np*(p_Nfaces*p_Nfp*12 + 6);

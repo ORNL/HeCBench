@@ -213,11 +213,8 @@ void BuildMaps3d(Mesh *mesh){
         if(d12<NODETOL){
           int fld;
           for(fld=0;fld<p_Nfields;++fld){
-#ifdef CUDA
+            /* index into the padded GPU storage of the fields */
             mesh->parmapOUT[sk++] = k1*BSIZE*p_Nfields+mesh->Fmask[f1][n1] + BSIZE*fld; 
-#else
-            mesh->parmapOUT[sk++] = p_Nfields*(k1*p_Np+mesh->Fmask[f1][n1]) + fld;
-#endif
           }
         }
       }
