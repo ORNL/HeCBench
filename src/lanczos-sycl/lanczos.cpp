@@ -98,27 +98,43 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
     sycl::local_accessor<T, 1> result(sycl::range<1>(THREADS_PER_BLOCK), cgh);
     cgh.parallel_for<class k_multiply<T>>(
       sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
-      int index = item.get_global_id(0);
-      int lid = item.get_local_id(0);
-      int r = index / group_size;
-      int lane = index % group_size;
+      sycl::sub_group sg = item.get_sub_group();
+      const int lid = item.get_local_id(0);
+      const int sg_lid = sg.get_local_id()[0];
+      const int sg_size = sg.get_max_local_range()[0];
+      // A row is reduced by the lanes of one sub-group only, so that a
+      // sub-group barrier orders the reduction. If a sub-group is narrower
+      // than group_size, a row uses fewer lanes and a sub-group handles
+      // more rows in the loop below.
+      const int gsize = group_size < sg_size ? group_size : sg_size;
+      const int lane = sg_lid % gsize;
+      const int groups_per_sg = sg_size / gsize;
+      const int sgs_per_wg = sg.get_group_range()[0];
+      const int sg_index = item.get_group(0) * sgs_per_wg + sg.get_group_id()[0];
+      const int total_groups = item.get_group_range(0) * sgs_per_wg * groups_per_sg;
 
-      result[lid] = 0;
-      if (r < rows) {
-        int start = row_ptr[r];
-        int end = row_ptr[r + 1];
-        for (int i = start + lane; i < end; i+= group_size)
-          result[lid] += values[i] * x[col_ind[i]];
+      // The trip count is the same for all work-items of a sub-group, so all of
+      // them reach the barriers.
+      for (int row = sg_index * groups_per_sg; row < rows; row += total_groups) {
+        const int r = row + sg_lid / gsize;
+
+        result[lid] = 0;
+        if (r < rows) {
+          int start = row_ptr[r];
+          int end = row_ptr[r + 1];
+          for (int i = start + lane; i < end; i+= gsize)
+            result[lid] += values[i] * x[col_ind[i]];
+        }
+        int half = gsize / 2;
+        while (half > 0) {
+          sycl::group_barrier(sg);
+          if (lane < half) result[lid] += result[lid + half];
+          half /= 2;
+        }
+        if (r < rows && lane == 0) y[r] = result[lid];
+        // result[lid] is rewritten by the next iteration
+        sycl::group_barrier(sg);
       }
-      // All work-items must reach the barriers, so the reduction is outside
-      // of the (r < rows) branch
-      int half = group_size / 2;
-      while (half > 0) {
-        item.barrier(sycl::access::fence_space::local_space);
-        if (lane < half) result[lid] += result[lid + half];
-        half /= 2;
-      }
-      if (r < rows && lane == 0) y[r] = result[lid];
     });
   });
 }

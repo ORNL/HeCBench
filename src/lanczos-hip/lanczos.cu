@@ -2,6 +2,7 @@
 #include <cassert>
 #include <iostream>
 #include <hip/hip_runtime.h>
+#include <hip/hip_version.h>
 #include <unistd.h>
 #include <cmath>
 #include <utility>
@@ -12,6 +13,16 @@
 #include "cycle_timer.h"
 
 #define THREADS_PER_BLOCK 256
+
+// Wavefront-level barrier. __syncwarp() is available on the NVIDIA backend and
+// in ROCm 7.0 and newer; older ROCm releases fall back to a block barrier,
+// which every thread of the block reaches as well.
+#if defined(__HIP_PLATFORM_NVIDIA__) || defined(__HIP_PLATFORM_NVCC__) || \
+    (HIP_VERSION_MAJOR >= 7)
+#define WARP_SYNC() __syncwarp()
+#else
+#define WARP_SYNC() __syncthreads()
+#endif
 
 using std::cout;
 using std::endl;
@@ -122,11 +133,12 @@ __global__ void warp_multiply_kernel(const int group_size, const int rows,
             result[threadIdx.x] += values[i] * x[col_ind[i]];
         }
     }
-    // All threads of the block (warp) must reach the barriers below, so the
-    // reduction is outside of the (r < rows) branch. A group never spans warps.
+    // All threads of the warp must reach the barriers below, so the reduction
+    // is outside of the (r < rows) branch. A group of at most 32 threads never
+    // spans a warp or wavefront.
     int half = group_size / 2;
     while (half > 0) {
-        __syncthreads();
+        WARP_SYNC();
         if (lane < half) {
             result[threadIdx.x] += result[threadIdx.x + half];
         }
