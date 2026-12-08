@@ -144,6 +144,7 @@ void full_matrix_cell_centric(full_data cc)
                 continue;
 
               for (int ni = -1; ni <= 1; ni++) {
+                if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
                 if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
                   continue;
 
@@ -153,7 +154,7 @@ void full_matrix_cell_centric(full_data cc)
                 }
               }
             }
-            rho_mat_ave[(i+sizex*j)*Nmats+mat] = rho_sum / Nn;
+            rho_mat_ave[(i+sizex*j)*Nmats+mat] = Nn > 0 ? rho_sum / Nn : 0.0;
           }
           else {
             rho_mat_ave[(i+sizex*j)*Nmats+mat] = 0.0;
@@ -310,6 +311,7 @@ void full_matrix_material_centric(full_data cc, full_data mc)
                 continue;
 
               for (int ni = -1; ni <= 1; ni++) {
+                if (ni == 0 && nj == 0) continue; // skip the centre cell (zero distance)
                 if ((i + ni < 0) || (i + ni >= sizex)) // TODO: better way?
                   continue;
 
@@ -329,7 +331,7 @@ void full_matrix_material_centric(full_data cc, full_data mc)
               }
             }
 
-            rho_mat_ave[ncells*mat + i+sizex*j] = rho_sum / Nn;
+            rho_mat_ave[ncells*mat + i+sizex*j] = Nn > 0 ? rho_sum / Nn : 0.0;
           }
           else {
             rho_mat_ave[ncells*mat + i+sizex*j] = 0.0;
@@ -369,9 +371,12 @@ bool full_matrix_check_results(full_data cc, full_data mc)
           return false;
         }
 
-        if (fabs(cc.rho_mat_ave[(i+sizex*j)*Nmats+mat] - mc.rho_mat_ave[ncells*mat + i+sizex*j]) > 0.0001) {
+        const double cell_value = cc.rho_mat_ave[(i+sizex*j)*Nmats+mat];
+        const double other_value = mc.rho_mat_ave[ncells*mat + i+sizex*j];
+        if (!isfinite(cell_value) || !isfinite(other_value) ||
+            fabs(cell_value - other_value) > 0.0001) {
           printf("3. cell-centric and material-centric values are not equal! (%f, %f, %d, %d, %d)\n",
-              cc.rho_mat_ave[(i+sizex*j)*Nmats+mat], mc.rho_mat_ave[ncells*mat + i+sizex*j], i, j, mat);
+              cell_value, other_value, i, j, mat);
           return false;
         }
       }
