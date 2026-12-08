@@ -78,56 +78,61 @@ def parse_benchmark_call(text: str) -> dict:
     one benchmark). Quoted arguments, bracket arguments ([[...]], [=[...]=]),
     line comments and bracket comments are handled.
     """
-    start = re.search(r'add_hecbench_benchmark\s*\(', text)
-    if not start:
-        return {}
-
+    benchmark_start = re.compile(r'add_hecbench_benchmark\s*\(', re.IGNORECASE)
     bracket_open = re.compile(r'\[(=*)\[')
 
-    def bracket_end(pos: int, m: re.Match) -> int:
-        """Return the index just past the bracket closing the one matched by m."""
-        close = ']' + m.group(1) + ']'
-        k = text.find(close, m.end())
-        return len(text) if k < 0 else k + len(close)
-
-    # Tokenize up to the matching ')', honouring quoted strings and comments
+    # Scan from the beginning so a call inside a comment or another command's
+    # arguments cannot be mistaken for the benchmark registration.
     tokens = []
-    i, depth = start.end(), 1
-    while i < len(text) and depth > 0:
+    i, depth = 0, 0
+    in_benchmark = False
+    while i < len(text):
         c = text[i]
-        if c == '#':
-            m = bracket_open.match(text, i + 1)
-            if m:  # bracket comment: #[[ ... ]]
-                i = bracket_end(i, m)
-            else:  # line comment
-                while i < len(text) and text[i] != '\n':
-                    i += 1
-        elif c == '[' and bracket_open.match(text, i):
-            m = bracket_open.match(text, i)
-            end = bracket_end(i, m)
-            close_len = len(m.group(1)) + 2
-            tokens.append(text[m.end():end - close_len])
-            i = end
+        is_comment = c == '#'
+        bracket = bracket_open.match(text, i + 1 if is_comment else i)
+        if bracket:
+            close = ']' + bracket.group(1) + ']'
+            end = text.find(close, bracket.end())
+            if end < 0:
+                return {}
+            if in_benchmark and not is_comment:
+                tokens.append(text[bracket.end():end])
+            i = end + len(close)
+        elif is_comment:
+            end = text.find('\n', i)
+            i = len(text) if end < 0 else end + 1
         elif c == '"':
             j = i + 1
             while j < len(text) and text[j] != '"':
                 j += 2 if text[j] == '\\' else 1
-            tokens.append(text[i + 1:j])
+            if in_benchmark:
+                tokens.append(text[i + 1:j])
             i = j + 1
         elif c == '(':
             depth += 1
             i += 1
         elif c == ')':
             depth -= 1
+            if in_benchmark and depth == 0:
+                break
             i += 1
         elif c.isspace():
             i += 1
         else:
+            start = benchmark_start.match(text, i) if depth == 0 else None
+            if start:
+                in_benchmark = True
+                i, depth = start.end(), 1
+                continue
             j = i
             while j < len(text) and not text[j].isspace() and text[j] not in '()"#':
-                j += 1
-            tokens.append(text[i:j])
+                j += 2 if text[j] == '\\' and j + 1 < len(text) else 1
+            if in_benchmark:
+                tokens.append(text[i:j])
             i = j
+
+    if not in_benchmark or depth != 0:
+        return {}
 
     args, key = {}, None
     for tok in tokens:
