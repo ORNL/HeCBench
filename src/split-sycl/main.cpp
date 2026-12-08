@@ -17,78 +17,23 @@
 
 using uint4 = sycl::uint4;
 
-//----------------------------------------------------------------------------
-// Scans each warp in parallel ("warp-scan"), one element per thread.
-// uses 2 numElements of shared memory per thread (64 = elements per warp)
-//----------------------------------------------------------------------------
-#define WARP_SIZE 32
-
-uint scanwarp(sycl::nd_item<1> &item, uint val, volatile uint* sData, const int maxlevel)
+// Scan four consecutive keys per work-item in local-ID order. The
+// work-group collective is independent of the device's sub-group size.
+static uint4 scan4(sycl::nd_item<1> item, const uint4 values)
 {
-  // The following is the same as 2 * RadixSort::WARP_SIZE * warpId + threadInWarp =
-  // 64*(threadIdx.x >> 5) + (threadIdx.x & (RadixSort::WARP_SIZE - 1))
-  int localId = item.get_local_id(0);
-  int idx = 2 * localId - (localId & (WARP_SIZE - 1));
-  sData[idx] = 0;
-  idx += WARP_SIZE;
-  sData[idx] = val;
-
-  if (0 <= maxlevel) { sData[idx] += sData[idx - 1]; }
-  if (1 <= maxlevel) { sData[idx] += sData[idx - 2]; }
-  if (2 <= maxlevel) { sData[idx] += sData[idx - 4]; }
-  if (3 <= maxlevel) { sData[idx] += sData[idx - 8]; }
-  if (4 <= maxlevel) { sData[idx] += sData[idx -16]; }
-
-  return sData[idx] - val;  // convert inclusive -> exclusive
+  const uint xy = values.x() + values.y();
+  const uint xyz = xy + values.z();
+  const uint prefix = sycl::exclusive_scan_over_group(
+      item.get_group(), xyz + values.w(), sycl::plus<uint>());
+  return uint4(prefix, prefix + values.x(), prefix + xy, prefix + xyz);
 }
 
-//----------------------------------------------------------------------------
-// scan4 scans 4*RadixSort::CTA_SIZE numElements in a block (4 per thread), using
-// a warp-scan algorithm
-//----------------------------------------------------------------------------
-uint4 scan4(sycl::nd_item<1> item, const uint4 idata, uint* ptr)
-{
-
-  uint idx = item.get_local_id(0);
-
-  uint4 val4 = idata;
-  uint sum[3];
-  sum[0] = val4.x();
-  sum[1] = val4.y() + sum[0];
-  sum[2] = val4.z() + sum[1];
-
-  uint val = val4.w() + sum[2];
-
-  val = scanwarp(item, val, ptr, 4);
-  item.barrier(sycl::access::fence_space::local_space);
-
-  if ((idx & (WARP_SIZE - 1)) == WARP_SIZE - 1)
-  {
-    ptr[idx >> 5] = val + val4.w() + sum[2];
-  }
-  item.barrier(sycl::access::fence_space::local_space);
-
-  if (idx < WARP_SIZE)
-    ptr[idx] = scanwarp(item, ptr[idx], ptr, 2);
-
-  item.barrier(sycl::access::fence_space::local_space);
-
-  val += ptr[idx >> 5];
-
-  val4.x() = val;
-  val4.y() = val + sum[0];
-  val4.z() = val + sum[1];
-  val4.w() = val + sum[2];
-
-  return val4;
-}
-
-uint4 rank4(sycl::nd_item<1> &item, const uint4 preds, uint* sMem, uint &numtrue)
+uint4 rank4(sycl::nd_item<1> &item, const uint4 preds, uint &numtrue)
 {
   int localId = item.get_local_id(0);
   int localSize = item.get_local_range(0);
 
-  uint4 address = scan4(item, preds, sMem);
+  uint4 address = scan4(item, preds);
 
   if (localId == localSize - 1)
   {
@@ -133,7 +78,7 @@ void radixSortBlocksKeysK(
 
     uint4 r;
 
-    r = rank4(item, lsb, sMem, numtrue);
+    r = rank4(item, lsb, numtrue);
 
     // This arithmetic strides the ranks across 4 CTA_SIZE regions
     sMem[(r.x() & 3) * localSize + (r.x() >> 2)] = key.x();

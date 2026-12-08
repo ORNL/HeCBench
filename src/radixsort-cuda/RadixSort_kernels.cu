@@ -23,13 +23,17 @@ unsigned int scanwarp(unsigned int val, volatile unsigned int* sData, const int 
   int idx = 2 * localId - (localId & (WARP_SIZE - 1));
   sData[idx] = 0;
   idx += WARP_SIZE;
-  sData[idx] = val;     
+  sData[idx] = val;
+  __syncwarp();
 
-  if (0 <= maxlevel) { sData[idx] += sData[idx - 1]; }
-  if (1 <= maxlevel) { sData[idx] += sData[idx - 2]; }
-  if (2 <= maxlevel) { sData[idx] += sData[idx - 4]; }
-  if (3 <= maxlevel) { sData[idx] += sData[idx - 8]; }
-  if (4 <= maxlevel) { sData[idx] += sData[idx -16]; }
+  // Hillis-Steele scan: every step reads, synchronizes, then writes, so that
+  // a lane never updates its slot while a neighbour is still reading it
+  for (int level = 0; level <= maxlevel; level++) {
+    unsigned int t = sData[idx - (1 << level)];
+    __syncwarp();
+    sData[idx] += t;
+    __syncwarp();
+  }
 
   return sData[idx] - val;  // convert inclusive -> exclusive
 }
