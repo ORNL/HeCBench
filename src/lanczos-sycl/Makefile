@@ -42,12 +42,14 @@ LDFLAGS =
 
 ifeq ($(CUDA), yes)
   CFLAGS += -fsycl-targets=nvptx64-nvidia-cuda \
-            -Xsycl-target-backend --cuda-gpu-arch=$(CUDA_ARCH)
+            -Xsycl-target-backend --cuda-gpu-arch=$(CUDA_ARCH) \
+            -DWARP_SIZE=32
 endif
 
 ifeq ($(HIP), yes)
   CFLAGS += -fsycl-targets=amdgcn-amd-amdhsa \
-	    -Xsycl-target-backend --offload-arch=$(HIP_ARCH) 
+	    -Xsycl-target-backend --offload-arch=$(HIP_ARCH) \
+            -DWARP_SIZE=64
 endif
 
 # Debug Flags

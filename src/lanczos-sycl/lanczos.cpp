@@ -11,6 +11,12 @@
 
 #define THREADS_PER_BLOCK 256
 
+// Sub-group (warp/wavefront) size: 32 by default; build with -DWARP_SIZE=64 for
+// wave64 GPUs. It must be at least the largest group_size (32).
+#ifndef WARP_SIZE
+#define WARP_SIZE 32
+#endif
+
 // Forward declarations
 template <typename T>
 class k_multiply_inplace;
@@ -98,7 +104,7 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
     sycl::local_accessor<T, 1> result(sycl::range<1>(THREADS_PER_BLOCK), cgh);
     cgh.parallel_for<class k_multiply<T>>(
       sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
-      [[sycl::reqd_sub_group_size(32)]] {
+      [[sycl::reqd_sub_group_size(WARP_SIZE)]] {
       int index = item.get_global_id(0);
       int lid = item.get_local_id(0);
       int r = index / group_size;
