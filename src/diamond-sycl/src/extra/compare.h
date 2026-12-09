@@ -106,7 +106,7 @@ void query_sens(match_file::mcont &v1,
 			get_target_seq(i, j, v1.end(), v2.end(), stat);
 		}
 	}
-	if (stat.matches1 - matches > 0)
+	if (stat.matches1 > matches)
 		stat.query_sens += double(stat.matches1_hit - matches_hit) / (stat.matches1 - matches);
 }
 
