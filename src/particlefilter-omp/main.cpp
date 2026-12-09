@@ -361,6 +361,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   int k;
 
   int num_blocks = (Nparticles + BLOCK_SIZE - 1) / BLOCK_SIZE;
+  float * partial_max = (float *) calloc(num_blocks, sizeof (float));
 #ifdef DEBUG
   printf("BLOCK_SIZE=%d \n",BLOCK_SIZE);
 #endif
@@ -370,6 +371,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
              ind[0:countOnes*Nparticles], \
              u[0:Nparticles], \
              partial_sums[0:Nparticles+1], \
+             partial_max[0:num_blocks], \
              CDF[0:Nparticles]) \
   map(from: arrayX[0:Nparticles], \
             arrayY[0:Nparticles]) \
@@ -396,11 +398,14 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
           int y;
           int indX, indY;
           float u, v;
+          // -FLT_MAX is the identity of the max reduction for threads past the last
+          // particle. It is never passed to expf: those threads contribute 0 to the sum
+          // and block_max is finite because every block has at least one particle.
+          float l = -FLT_MAX;
 
           if(i < Nparticles){
             arrayX[i] = xj[i];
             arrayY[i] = yj[i];
-            weights[i] = 1.0f / ((float) (Nparticles));
             seed[i] = (A*seed[i] + C) % M;
             u = fabsf(seed[i]/((float)M));
             seed[i] = (A*seed[i] + C) % M;
@@ -435,13 +440,31 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
             for(int x = 0; x < countOnes; x++)
               likelihoodSum += ((I[ind[i*countOnes + x]] - 100) * (I[ind[i*countOnes + x]] - 100) -
                   (I[ind[i*countOnes + x]] - 228) * (I[ind[i*countOnes + x]] - 228)) / 50.0f;
-            likelihood[i] = likelihoodSum/countOnes-SCALE_FACTOR;
-
-            weights[i] = weights[i] * expf(likelihood[i]);
-
+            l = likelihoodSum/countOnes-SCALE_FACTOR;
+            likelihood[i] = l;
           }
 
-          weights_local[thread_id] = (i < Nparticles) ?  weights[i] : 0.f;
+          // The weights are exp(likelihood), and the likelihood can be far
+          // below the float range of expf (about -103). Scale the weights of
+          // a team by exp(-team_max) so that the largest one is 1; the sum
+          // below rescales the team sums to the global maximum.
+          weights_local[thread_id] = l;
+
+          #pragma omp barrier
+
+          for(unsigned int s=block_dim/2; s>0; s>>=1)
+          {
+            if(thread_id < s)
+            {
+              weights_local[thread_id] = fmaxf(weights_local[thread_id], weights_local[thread_id + s]);
+            }
+          #pragma omp barrier
+          }
+          const float block_max = weights_local[0];
+
+          #pragma omp barrier
+
+          weights_local[thread_id] = (i < Nparticles) ? expf(l - block_max) : 0.f;
 
           #pragma omp barrier
 
@@ -456,18 +479,28 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
           if(thread_id == 0)
           {
             partial_sums[block_id] = weights_local[0];
+            partial_max[block_id] = block_max;
           }
         }
       }
 
+      // On return, partial_max[0] is the maximum likelihood and
+      // partial_sums[0] is the sum of exp(likelihood - partial_max[0]).
+      // A single thread is enough: there is one entry per block, so the two
+      // passes below (maximum, then rescaled sum) are short.
       #pragma omp target
       {
-        float sum = 0;
         int num_blocks = (Nparticles + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        float max_l = partial_max[0];
+        for (int x = 1; x < num_blocks; x++) {
+          max_l = fmaxf(max_l, partial_max[x]);
+        }
+        float sum = 0;
         for (int x = 0; x < num_blocks; x++) {
-          sum += partial_sums[x];
+          sum += partial_sums[x] * expf(partial_max[x] - max_l);
         }
         partial_sums[0] = sum;
+        partial_max[0] = max_l;
       }
 
 #ifdef DEBUG
@@ -482,7 +515,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
       // a separate target region.
       #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
       for (int i = 0; i < Nparticles; i++) {
-        weights[i] = weights[i]/partial_sums[0];
+        weights[i] = expf(likelihood[i] - partial_max[0])/partial_sums[0];
       }
 
       #pragma omp target
@@ -582,6 +615,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   //free regular memory
   free(likelihood);
   free(partial_sums);
+  free(partial_max);
   free(arrayX);
   free(arrayY);
   free(xj);

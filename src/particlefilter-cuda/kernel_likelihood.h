@@ -8,9 +8,9 @@ kernel_likelihood (
     const int*__restrict__ objxy,
     float*__restrict__ likelihood,
     const unsigned char*__restrict__ I,
-    float*__restrict__ weights,
     int*__restrict__ seed,
     float*__restrict__ partial_sums,
+    float*__restrict__ partial_max,
     const int Nparticles,
     const int countOnes,
     const int IszY,
@@ -26,12 +26,15 @@ kernel_likelihood (
   int y;
   int indX, indY;
   float u, v;
+  // -FLT_MAX is the identity of the max reduction for threads past the last
+  // particle. It is never passed to expf: those threads contribute 0 to the sum
+  // and block_max is finite because every block has at least one particle.
+  float l = -FLT_MAX;
 
   if(i < Nparticles){
     arrayX[i] = xj[i]; 
     arrayY[i] = yj[i]; 
 
-    weights[i] = 1.0f / ((float) (Nparticles)); 
     seed[i] = (A*seed[i] + C) % M;
     u = fabsf(seed[i]/((float)M));
     seed[i] = (A*seed[i] + C) % M;
@@ -67,13 +70,31 @@ kernel_likelihood (
     for(int x = 0; x < countOnes; x++)
       likelihoodSum += ((I[ind[i*countOnes + x]] - 100) * (I[ind[i*countOnes + x]] - 100) -
           (I[ind[i*countOnes + x]] - 228) * (I[ind[i*countOnes + x]] - 228)) / 50.0f;
-    likelihood[i] = likelihoodSum/countOnes-SCALE_FACTOR;
-
-    weights[i] = weights[i] * expf(likelihood[i]); //Donnie Newell - added the missing exponential function call
-
+    l = likelihoodSum/countOnes-SCALE_FACTOR;
+    likelihood[i] = l;
   }
 
-  weights_local[thread_id] = (i < Nparticles) ? weights[i] : 0.f;
+  // The weights are exp(likelihood), and the likelihood can be far below
+  // the float range of expf (about -103). Scale the weights of a block by
+  // exp(-block_max) so that the largest one is 1; kernel_sum rescales the
+  // block sums to the global maximum.
+  weights_local[thread_id] = l;
+
+  __syncthreads();
+
+  for(unsigned int s=BLOCK_SIZE/2; s>0; s>>=1)
+  {
+    if(thread_id < s)
+    {
+      weights_local[thread_id] = fmaxf(weights_local[thread_id], weights_local[thread_id + s]);
+    }
+    __syncthreads();
+  }
+  const float block_max = weights_local[0];
+
+  __syncthreads();
+
+  weights_local[thread_id] = (i < Nparticles) ? expf(l - block_max) : 0.f;
 
   __syncthreads();
 
@@ -88,5 +109,6 @@ kernel_likelihood (
   if(thread_id == 0)
   {
     partial_sums[block_id] = weights_local[0];
+    partial_max[block_id] = block_max;
   }
 }

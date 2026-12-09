@@ -1,4 +1,4 @@
 int i = item.get_global_id(0);
 if(i < Nparticles) {
-    weights_d[i] = weights_d[i]/partial_sums_d[0];
+    weights_d[i] = sycl::exp(likelihood_d[i] - partial_max_d[0])/partial_sums_d[0];
 }

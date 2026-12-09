@@ -6,12 +6,14 @@
 __global__ void
 kernel_normalize_weights (
     float* __restrict__ weights,
+    const float* __restrict__ likelihood,
     const float* __restrict__ partial_sums,
+    const float* __restrict__ partial_max,
     const int Nparticles )
 {
   int i = blockDim.x * blockIdx.x + threadIdx.x;
   if(i < Nparticles) {
-    weights[i] = weights[i]/partial_sums[0];
+    weights[i] = expf(likelihood[i] - partial_max[0])/partial_sums[0];
   }
 }
 

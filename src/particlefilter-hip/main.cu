@@ -359,6 +359,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   float* yj_GPU;
   float* CDF_GPU;
   float* partial_sums_GPU;
+  float* partial_max_GPU;
   float* u_GPU;
   int* objxy_GPU;
   int* ind_GPU;
@@ -394,6 +395,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   hipMemcpy(seed_GPU, seed, Nparticles*sizeof(int), hipMemcpyHostToDevice);
 
   hipMalloc((void**)&partial_sums_GPU, (Nparticles+1)*sizeof(float));
+  hipMalloc((void**)&partial_max_GPU, num_blocks*sizeof(float));
   //hipMemcpy(partial_sums_GPU, likelihood, (Nparticles+1)*sizeof(float), hipMemcpyHostToDevice);
 
   hipMalloc((void**)&objxy_GPU, 2*countOnes*sizeof(int));
@@ -406,7 +408,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
     /****************** L I K E L I H O O D ************************************/
     kernel_likelihood<<<num_blocks, BLOCK_SIZE>>>(
         arrayX_GPU, arrayY_GPU, xj_GPU, yj_GPU, ind_GPU,
-        objxy_GPU, likelihood_GPU, I_GPU, weights_GPU, seed_GPU, partial_sums_GPU,
+        objxy_GPU, likelihood_GPU, I_GPU, seed_GPU, partial_sums_GPU, partial_max_GPU,
         Nparticles, countOnes, IszY, Nfr, k, max_size);
 
 #ifdef DEBUG
@@ -417,7 +419,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
     printf("\n");
 #endif
 
-    kernel_sum<<<1, 1>>>(partial_sums_GPU, Nparticles);
+    kernel_sum<<<1, 1>>>(partial_sums_GPU, partial_max_GPU, Nparticles);
 
 #ifdef DEBUG
     // this shows the sum of all partial_sum results
@@ -428,7 +430,9 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
 
     kernel_normalize_weights<<<num_blocks, BLOCK_SIZE>>>(
         weights_GPU,
+        likelihood_GPU,
         partial_sums_GPU,
+        partial_max_GPU,
         Nparticles );
 
     kernel_cdf_u0<<<1, 1>>>(
@@ -468,6 +472,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   hipFree(yj_GPU);
   hipFree(CDF_GPU);
   hipFree(partial_sums_GPU);
+  hipFree(partial_max_GPU);
   hipFree(objxy_GPU);
   hipFree(u_GPU);
   hipFree(ind_GPU);
