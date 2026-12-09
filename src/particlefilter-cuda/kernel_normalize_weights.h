@@ -1,44 +1,51 @@
+// The weight normalization, the CDF/u[0] computation, and the filling of u are
+// separate kernels. The CDF needs every normalized weight, and every u[i]
+// needs u[0], but __syncthreads() only orders the threads of one block.
+// Kernel boundaries provide the ordering across blocks.
+
 __global__ void
 kernel_normalize_weights (
     float* __restrict__ weights,
     const float* __restrict__ partial_sums,
+    const int Nparticles )
+{
+  int i = blockDim.x * blockIdx.x + threadIdx.x;
+  if(i < Nparticles) {
+    weights[i] = weights[i]/partial_sums[0];
+  }
+}
+
+// Launched with a single thread
+__global__ void
+kernel_cdf_u0 (
+    const float* __restrict__ weights,
     float* __restrict__ CDF,
     float* __restrict__ u,
     int* __restrict__ seed,
     const int Nparticles )
 {
-  __shared__ float u1;
-  __shared__ float sumWeights;
-  int local_id = threadIdx.x;
+  CDF[0] = weights[0];
+  for(int x = 1; x < Nparticles; x++){
+    CDF[x] = weights[x] + CDF[x-1];
+  }
+
+  seed[0] = (A*seed[0] + C) % M;
+  float p = fabsf(seed[0]/((float)M));
+  seed[0] = (A*seed[0] + C) % M;
+  float q = fabsf(seed[0]/((float)M));
+  u[0] = (1.0f/((float)(Nparticles))) *
+    (sqrtf(-2.0f*log(p))*cosf(2.0f*PI*q));
+}
+
+// All threads in all blocks use the same u[0]. u[0] is not written here.
+__global__ void
+kernel_fill_u (
+    float* __restrict__ u,
+    const int Nparticles )
+{
   int i = blockDim.x * blockIdx.x + threadIdx.x;
-  if(0 == local_id)
-    sumWeights = partial_sums[0];
-  __syncthreads();
-  if(i < Nparticles) {
-    weights[i] = weights[i]/sumWeights;
-  }
-  __syncthreads();
-  if(i == 0) {
-    CDF[0] = weights[0];
-    for(int x = 1; x < Nparticles; x++){
-      CDF[x] = weights[x] + CDF[x-1];
-    }
-
-    seed[i] = (A*seed[i] + C) % M;
-    float p = fabsf(seed[i]/((float)M));
-    seed[i] = (A*seed[i] + C) % M;
-    float q = fabsf(seed[i]/((float)M));
-    u[0] = (1.0f/((float)(Nparticles))) * 
-      (sqrtf(-2.0f*log(p))*cosf(2.0f*PI*q));
-    // do this to allow all threads in all blocks to use the same u1
-  }
-  __syncthreads();
-  if(0 == local_id)
-    u1 = u[0];
-
-  __syncthreads();
-  if(i < Nparticles)
+  if(i > 0 && i < Nparticles)
   {
-    u[i] = u1 + i/((float)(Nparticles));
+    u[i] = u[0] + i/((float)(Nparticles));
   }
 }

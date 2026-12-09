@@ -1,0 +1,6 @@
+// All work-items in all work-groups use the same u_d[0], which is not written here.
+int i = item.get_global_id(0);
+if(i > 0 && i < Nparticles)
+{
+  u_d[i] = u_d[0] + i/((float)(Nparticles));
+}

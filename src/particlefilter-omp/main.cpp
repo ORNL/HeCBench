@@ -477,48 +477,33 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
           k, partial_sums[0]);
 #endif
 
-      #pragma omp target teams num_teams(num_blocks) thread_limit(BLOCK_SIZE)
+      // The CDF needs every normalized weight, and every u[i] needs u[0].
+      // A barrier only synchronizes the threads of one team, so each step is
+      // a separate target region.
+      #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
+      for (int i = 0; i < Nparticles; i++) {
+        weights[i] = weights[i]/partial_sums[0];
+      }
+
+      #pragma omp target
       {
-        float u1;
-        float sumWeights;
-        #pragma omp parallel
-        {
-          int local_id = omp_get_thread_num();
-          int i = omp_get_team_num() * omp_get_num_threads() + local_id;
-          if(0 == local_id)
-            sumWeights = partial_sums[0];
-
-          #pragma omp barrier
-          if(i < Nparticles) {
-            weights[i] = weights[i]/sumWeights;
-          }
-
-          #pragma omp barrier
-          if(i == 0) {
-            CDF[0] = weights[0];
-            for(int x = 1; x < Nparticles; x++){
-              CDF[x] = weights[x] + CDF[x-1];
-            }
-
-            seed[i] = (A*seed[i] + C) % M;
-            float p = fabsf(seed[i]/((float)M));
-            seed[i] = (A*seed[i] + C) % M;
-            float q = fabsf(seed[i]/((float)M));
-            u[0] = (1.0f/((float)(Nparticles))) *
-              (sqrtf(-2.0f*logf(p))*cosf(2.0f*PI*q));
-            // do this to allow all threads in all blocks to use the same u1
-          }
-
-          #pragma omp barrier
-          if(0 == local_id)
-            u1 = u[0];
-
-          #pragma omp barrier
-          if(i < Nparticles)
-          {
-            u[i] = u1 + i/((float)(Nparticles));
-          }
+        CDF[0] = weights[0];
+        for(int x = 1; x < Nparticles; x++){
+          CDF[x] = weights[x] + CDF[x-1];
         }
+
+        seed[0] = (A*seed[0] + C) % M;
+        float p = fabsf(seed[0]/((float)M));
+        seed[0] = (A*seed[0] + C) % M;
+        float q = fabsf(seed[0]/((float)M));
+        u[0] = (1.0f/((float)(Nparticles))) *
+          (sqrtf(-2.0f*logf(p))*cosf(2.0f*PI*q));
+      }
+
+      // All threads in all teams use the same u[0], which is not written here
+      #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
+      for (int i = 1; i < Nparticles; i++) {
+        u[i] = u[0] + i/((float)(Nparticles));
       }
 
 #ifdef DEBUG

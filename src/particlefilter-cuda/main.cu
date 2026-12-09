@@ -429,9 +429,17 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
     kernel_normalize_weights<<<num_blocks, BLOCK_SIZE>>>(
         weights_GPU,
         partial_sums_GPU,
+        Nparticles );
+
+    kernel_cdf_u0<<<1, 1>>>(
+        weights_GPU,
         CDF_GPU,
         u_GPU,
         seed_GPU,
+        Nparticles );
+
+    kernel_fill_u<<<num_blocks, BLOCK_SIZE>>>(
+        u_GPU,
         Nparticles );
 
     kernel_find_index<<<num_blocks, BLOCK_SIZE>>>(
