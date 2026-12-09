@@ -63,7 +63,7 @@ interParser::parseInit(char*& c, size_t& serial) {
     _eMgr = new EvalMgr(EvalC,  0);
 
     size_t tableSize = EvalC*TRUTH_SIZE;
-    h_eTable = new char[tableSize];
+    h_eTable = new char[tableSize](); // zeroed: truth entries are OR-ed in
     truth_iPortSize.reserve(EvalC);
 
     ++serial;
@@ -77,6 +77,23 @@ interParser::parseEval(char*& c, size_t& serial) {
                 is, MAX_INPUT_PORT);
         exit(EXIT_FAILURE);
     }
+
+    // A truth table is 4^is entries, each a value in [0,3], followed by '\n'.
+    // Check this before the table is built or packed into h_eTable.
+    const size_t entries = (size_t)1 << (2 * is);
+    for (size_t k = 0; k < entries; ++k) {
+        if (c[k] < '0' || c[k] > '3') {
+            fprintf(stderr, "Invalid truth table %zu: entry %zu of %zu is not in [0,3]\n",
+                    serial, k, entries);
+            exit(EXIT_FAILURE);
+        }
+    }
+    if (c[entries] != '\n') {
+        fprintf(stderr, "Invalid truth table %zu: more than %zu entries\n",
+                serial, entries);
+        exit(EXIT_FAILURE);
+    }
+
     (*_eMgr)[serial] = new tTable(is, c);
 
     truth_iPortSize.push_back((char)is);
