@@ -128,29 +128,6 @@ void launch_warp_multiply(sycl::queue &q, const int group_size, const int rows,
   });
 }
 
-// Sub-group size of the device: the warp (32) or the wavefront (64)
-static int get_warp_size(sycl::queue &q) {
-  auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
-  return *std::max_element(sg_sizes.begin(), sg_sizes.end());
-}
-
-template <typename T>
-void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
-                          int *row_ptr, int *col_ind,
-                          T *values, T *x, T *y) {
-
-  // A group (at most 32 work-items) must fit in one sub-group
-  static const int warp_size = get_warp_size(q);
-  if (warp_size == 32) {
-    launch_warp_multiply<T, 32>(q, group_size, rows, row_ptr, col_ind, values, x, y);
-  } else if (warp_size == 64) {
-    launch_warp_multiply<T, 64>(q, group_size, rows, row_ptr, col_ind, values, x, y);
-  } else {
-    std::cerr << "unsupported sub-group size " << warp_size << std::endl;
-    std::exit(EXIT_FAILURE);
-  }
-}
-
 template <typename T>
 T device_dot_product(sycl::queue &q, const int n, T *x, T *y, T *z) {
 
@@ -222,6 +199,17 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   assert(rows == cols);
   assert(cols == v.size());
 
+  // Select the row reduction once for this queue's device, before timing.
+  const auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
+  const auto warp_size = sg_sizes.empty() ? 0 :
+      *std::max_element(sg_sizes.begin(), sg_sizes.end());
+  if (warp_size != 32 && warp_size != 64) {
+    std::cerr << "unsupported sub-group size " << warp_size << std::endl;
+    std::exit(EXIT_FAILURE);
+  }
+  const auto warp_multiply = warp_size == 32 ?
+      &launch_warp_multiply<T, 32> : &launch_warp_multiply<T, 64>;
+
   // Malloc device space
 
   T *x_prev = sycl::malloc_device<T>(cols, q);
@@ -242,6 +230,8 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   T *x = sycl::malloc_device<T>(cols, q);
   q.memcpy(x, v.data(), sizeof(T) * cols);
 
+  q.wait();
+
   const int row_nonzeros = nonzeros / rows;
   int group_size = row_nonzeros > 16 ? 32 : 16;
   group_size = row_nonzeros > 8 ? group_size : 8;
@@ -252,8 +242,7 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   double start_time = cycle_timer::current_seconds();
   for (int i = 0; i < steps; i++) {
     // y_i = M*x_i
-    warp_multiply_kernel<T>(q, group_size,
-        rows, row_ptr, col_ind, values, x, y);
+    warp_multiply(q, group_size, rows, row_ptr, col_ind, values, x, y);
 
     // alpha_i <- y_i*x_i
     T product = device_dot_product(q, rows, x, y, scratch);
