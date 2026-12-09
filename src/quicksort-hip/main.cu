@@ -295,18 +295,19 @@ void GPUQSort(size_t size, T* d, T* dn)  {
     blocks.clear();
     for(auto it = news.begin(); it != news.end(); ++it) {
       if (it->direction != EMPTY_RECORD) {
-        if (it->end - it->start <= QUICKSORT_BLOCK_SIZE /*size/MAXSEQ*/) {
-          if (it->end - it->start > 0)
+        // skip empty (and malformed, end < start) records before the unsigned subtraction
+        if (it->end > it->start) {
+          if (it->end - it->start <= QUICKSORT_BLOCK_SIZE /*size/MAXSEQ*/)
             done.push_back(*it);
-        } else {
-          work.push_back(*it);
+          else
+            work.push_back(*it);
         }
       }
     }
     news.clear();
   }
   for(auto it = work.begin(); it != work.end(); ++it) {
-    if (it->end - it->start > 0)
+    if (it->end > it->start)
       done.push_back(*it);
   }
 

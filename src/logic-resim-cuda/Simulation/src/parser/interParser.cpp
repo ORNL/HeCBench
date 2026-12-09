@@ -2,6 +2,8 @@
 #include "getChar.h"
 
 #include<algorithm>
+#include<cstdio>
+#include<cstdlib>
 using std::sort;
 
 char*
@@ -61,7 +63,7 @@ interParser::parseInit(char*& c, size_t& serial) {
     _eMgr = new EvalMgr(EvalC,  0);
 
     size_t tableSize = EvalC*TRUTH_SIZE;
-    h_eTable = new char[tableSize];
+    h_eTable = new char[tableSize](); // zeroed: truth entries are OR-ed in
     truth_iPortSize.reserve(EvalC);
 
     ++serial;
@@ -70,6 +72,28 @@ interParser::parseInit(char*& c, size_t& serial) {
 void
 interParser::parseEval(char*& c, size_t& serial) {
     size_t is = getSizeT(c, 0);
+    if (is > MAX_INPUT_PORT) {
+        fprintf(stderr, "Invalid truth table input port count %zu (max %d)\n",
+                is, MAX_INPUT_PORT);
+        exit(EXIT_FAILURE);
+    }
+
+    // A truth table is 4^is entries, each a value in [0,3], followed by '\n'.
+    // Check this before the table is built or packed into h_eTable.
+    const size_t entries = (size_t)1 << (2 * is);
+    for (size_t k = 0; k < entries; ++k) {
+        if (c[k] < '0' || c[k] > '3') {
+            fprintf(stderr, "Invalid truth table %zu: entry %zu of %zu is not in [0,3]\n",
+                    serial, k, entries);
+            exit(EXIT_FAILURE);
+        }
+    }
+    if (c[entries] != '\n') {
+        fprintf(stderr, "Invalid truth table %zu: more than %zu entries\n",
+                serial, entries);
+        exit(EXIT_FAILURE);
+    }
+
     (*_eMgr)[serial] = new tTable(is, c);
 
     truth_iPortSize.push_back((char)is);
@@ -202,11 +226,23 @@ void
 interParser::parseGate(char*& c, size_t& serial, bool useGPU) {
     size_t funcSer = getSizeT(c, 0);
     if (useGPU) {
+        h_gate[serial].funcSer = funcSer;
+        if (funcSer == EvalC) { // padding record: only valid after the last gate
+            oWireSer[serial] = 0; ++serial; return ;
+        }
+        if (funcSer > EvalC || funcSer >= truth_iPortSize.size()) {
+            fprintf(stderr, "Invalid gate function %zu (only %zu truth tables)\n",
+                    funcSer, EvalC);
+            exit(EXIT_FAILURE);
+        }
+        if (serial != simulateSize) {
+            // the simulator uses the first simulateSize slots, so padding
+            // must not be followed by a real gate
+            fprintf(stderr, "Gate %zu follows a padding record\n", serial);
+            exit(EXIT_FAILURE);
+        }
         size_t iPortSize    = truth_iPortSize[funcSer];
         size_t inputSizeArr[MAX_INPUT_PORT] = {0};
-
-        h_gate[serial].funcSer = funcSer;
-        if (funcSer >= EvalC) { oWireSer[serial] = 0; ++serial; return ; }
 
         for(unsigned short i=0;i < iPortSize; ++i) {
             wireSer = getSizeT(c, 0);
@@ -226,7 +262,12 @@ interParser::parseGate(char*& c, size_t& serial, bool useGPU) {
             h_gate[serial].dTable[i] = getSizeT(c, 0);
         ++simulateSize;
     } else {
-        if (funcSer >= EvalC)  { ++serial; return; }
+        if (funcSer == EvalC)  { ++serial; return; } // padding record
+        if (funcSer > EvalC || funcSer >= truth_iPortSize.size()) {
+            fprintf(stderr, "Invalid gate function %zu (only %zu truth tables)\n",
+                    funcSer, EvalC);
+            exit(EXIT_FAILURE);
+        }
 
         tTable* table     = (*_eMgr)[funcSer];
         size_t  inputSize = table->input_size();
