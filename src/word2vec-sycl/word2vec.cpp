@@ -336,7 +336,7 @@ void ReadVocab() {
 void InitNet() {
   int a, b;
   unsigned int next_random = 1;
-  a = posix_memalign((void **)&syn0, 128, (int)vocab_size * layer1_size_aligned * sizeof(real));
+  a = posix_memalign((void **)&syn0, 128, (size_t)vocab_size * layer1_size_aligned * sizeof(real));
   if (syn0 == NULL) {printf("Memory allocation failed\n"); exit(1);}
 
   for (a = 0; a < vocab_size; a++) for (b = 0; b < layer1_size; b++) {
@@ -482,13 +482,13 @@ void TrainModel() {
     int *centcn = (int *)malloc(classes * sizeof(int));
     int *cl = (int *)calloc(vocab_size, sizeof(int));
     real closev, x;
-    real *cent = (real *)calloc(classes * layer1_size, sizeof(real));
+    real *cent = (real *)calloc((size_t)classes * layer1_size, sizeof(real));
     for (a = 0; a < vocab_size; a++) cl[a] = a % clcn;
     for (a = 0; a < iter; a++) {
-      for (b = 0; b < clcn * layer1_size; b++) cent[b] = 0;
+      for (b = 0; b < (long)clcn * layer1_size; b++) cent[b] = 0;
       for (b = 0; b < clcn; b++) centcn[b] = 1;
       for (c = 0; c < vocab_size; c++) {
-        for (d = 0; d < layer1_size; d++) cent[layer1_size * cl[c] + d] += syn0[c * layer1_size_aligned + d];
+        for (d = 0; d < layer1_size; d++) cent[(long)layer1_size * cl[c] + d] += syn0[c * layer1_size_aligned + d];
         centcn[cl[c]]++;
       }
       for (b = 0; b < clcn; b++) {

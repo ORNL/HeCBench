@@ -107,7 +107,7 @@ int main(int argc, char* argv[])
   float* h_cum_log_probs    = (float*) malloc(batch_size        * sizeof(float));
   float* h_cum_log_probs_ref= (float*) malloc(batch_size        * sizeof(float));
   int*   h_lengths          = (int*)   malloc(batch_size        * sizeof(int));
-  int*   h_ids              = (int*)   malloc(batch_size * max_length * sizeof(int));
+  int*   h_ids              = (int*)   malloc((size_t)batch_size * max_length * sizeof(int));
 
   std::default_random_engine g(123);
   std::uniform_real_distribution<float> distr(-6.f, 6.f);

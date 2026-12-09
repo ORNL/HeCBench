@@ -18,7 +18,7 @@ void moe_sum_kernel(
 
       #pragma unroll
       for (int k = 0; k < TOPK; k++) {
-        x += input[input_base + k * d + idx];
+        x += input[input_base + (int64_t)k * d + idx];
       }
 
       out[output_base + idx] = x;
@@ -55,7 +55,7 @@ void moe_sum_kernel_vec(
 
         #pragma unroll
         for (int i = 0; i < VL; i++) {
-          v[i] = input[input_base + k * d + idx * VL + i];
+          v[i] = input[input_base + (int64_t)k * d + idx * VL + i];
           acc[i] += v[i];
         }
       }

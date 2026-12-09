@@ -128,13 +128,13 @@ int setup(int argc, char **argv) {
 		read(infile, &nfeatures, sizeof(int));        
 
 		/* allocate space for features[][] and read attributes of all objects */
-		buf         = (float*) malloc(npoints*nfeatures*sizeof(float));
+		buf         = (float*) malloc((size_t)npoints*nfeatures*sizeof(float));
 		features    = (float**)malloc(npoints*          sizeof(float*));
-		features[0] = (float*) malloc(npoints*nfeatures*sizeof(float));
+		features[0] = (float*) malloc((size_t)npoints*nfeatures*sizeof(float));
 		for (i=1; i<npoints; i++)
 			features[i] = features[i-1] + nfeatures;
 
-		read(infile, buf, npoints*nfeatures*sizeof(float));
+		read(infile, buf, (size_t)npoints*nfeatures*sizeof(float));
 
 		close(infile);
 	}
@@ -157,9 +157,9 @@ int setup(int argc, char **argv) {
 		}        
 
 		/* allocate space for features[] and read attributes of all objects */
-		buf         = (float*) malloc(npoints*nfeatures*sizeof(float));
+		buf         = (float*) malloc((size_t)npoints*nfeatures*sizeof(float));
 		features    = (float**)malloc(npoints*          sizeof(float*));
-		features[0] = (float*) malloc(npoints*nfeatures*sizeof(float));
+		features[0] = (float*) malloc((size_t)npoints*nfeatures*sizeof(float));
 		for (i=1; i<npoints; i++)
 			features[i] = features[i-1] + nfeatures;
 		rewind(infile);
@@ -190,7 +190,7 @@ int setup(int argc, char **argv) {
 	}
 
 	srand(7);												/* seed for future random number generator */	
-	memcpy(features[0], buf, npoints*nfeatures*sizeof(float)); /* now features holds 2-dimensional array of features */
+	memcpy(features[0], buf, (size_t)npoints*nfeatures*sizeof(float)); /* now features holds 2-dimensional array of features */
 	free(buf);
 
 	/* ======================= core of the clustering ===================*/

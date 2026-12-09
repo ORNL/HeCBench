@@ -24,7 +24,7 @@ double* generateGaborKernelDevice(
   const double center_x = (double)width / 2.0;
   const double scale = 1.0/(2.0*M_PI*sx*sy);
 
-  size_t image_size_bytes = height * width * sizeof(double);
+  size_t image_size_bytes = (size_t)height * width * sizeof(double);
   double *gabor_spatial = (double*) malloc (image_size_bytes);
 
   #pragma omp target data map (from: gabor_spatial[0:height * width])

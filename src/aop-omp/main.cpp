@@ -1036,10 +1036,10 @@ int main(int argc, char **argv)
   std::normal_distribution<double> norm_dist(0.0, 1.0);
 
   // normally distributed random numbers.
-  double *h_samples = (double*) malloc (num_timesteps*num_paths*sizeof(double));
+  double *h_samples = (double*) malloc ((size_t)num_timesteps*num_paths*sizeof(double));
 
   // the asset price along the paths. The last column contains the discounted payoffs.
-  double *h_paths = (double*) malloc (num_timesteps*num_paths*sizeof(double));
+  double *h_paths = (double*) malloc ((size_t)num_timesteps*num_paths*sizeof(double));
 
   // keep intermediate SVD matrices.
   double *h_svds = (double*) malloc (16*num_timesteps*sizeof(double));

@@ -29,22 +29,22 @@ Source * initialize_sources( Input * I )
 
   // Allocate Fine Source Data
   float * data = (float *) malloc(
-      I->source_3D_regions * I->fine_axial_intervals *
+      (size_t)I->source_3D_regions * I->fine_axial_intervals *
       I->egroups * sizeof(float));
-  I->nbytes += I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float);
+  I->nbytes += (size_t)I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float);
   for( int i = 0; i < I->source_3D_regions; i++ )
     sources[i].fine_source = &data[i*I->fine_axial_intervals*I->egroups];
 
   // Allocate Fine Flux Data
   data = (float *) malloc(
-      I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float));
-  I->nbytes += I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float);
+      (size_t)I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float));
+  I->nbytes += (size_t)I->source_3D_regions * I->fine_axial_intervals * I->egroups * sizeof(float);
   for( int i = 0; i < I->source_3D_regions; i++ )
     sources[i].fine_flux = &data[i*I->fine_axial_intervals*I->egroups];
 
   // Allocate SigT
-  data = (float *) malloc( I->source_3D_regions * I->egroups * sizeof(float));
-  I->nbytes += I->source_3D_regions * I->egroups * sizeof(float);
+  data = (float *) malloc( (size_t)I->source_3D_regions * I->egroups * sizeof(float));
+  I->nbytes += (size_t)I->source_3D_regions * I->egroups * sizeof(float);
   for( int i = 0; i < I->source_3D_regions; i++ )
     sources[i].sigT = &data[i * I->egroups];
 
@@ -111,15 +111,15 @@ Source* copy_sources( Input * I, Source *S )
   sources->sigT = NULL;
 
   // Allocate Fine Source Data
-  posix_memalign((void**)&(sources->fine_source), 1024,  I->source_3D_regions * I->fine_axial_intervals *
+  posix_memalign((void**)&(sources->fine_source), 1024,  (size_t)I->source_3D_regions * I->fine_axial_intervals *
       I->egroups * sizeof(float));
 
   // Allocate Fine Flux Data
-  posix_memalign((void**)&(sources->fine_flux), 1024,  I->source_3D_regions * I->fine_axial_intervals *
+  posix_memalign((void**)&(sources->fine_flux), 1024,  (size_t)I->source_3D_regions * I->fine_axial_intervals *
       I->egroups * sizeof(float));
 
   // Allocate SigT
-  posix_memalign((void**)&(sources->sigT), 1024,  I->source_3D_regions * I->egroups * sizeof(float));
+  posix_memalign((void**)&(sources->sigT), 1024,  (size_t)I->source_3D_regions * I->egroups * sizeof(float));
 
   // Initialize fine source and flux 
   for( int i = 0; i < I->source_3D_regions; i++ )

@@ -74,7 +74,7 @@ int main(int argc, char *argv [])
   par_cpu.alpha = 0.5;
 
   // total number of boxes
-  dim_cpu.number_boxes = dim_cpu.boxes1d_arg * dim_cpu.boxes1d_arg * dim_cpu.boxes1d_arg; // 8*8*8=512
+  dim_cpu.number_boxes = (long)dim_cpu.boxes1d_arg * dim_cpu.boxes1d_arg * dim_cpu.boxes1d_arg; // 8*8*8=512
 
   // how many particles space has in each direction
   dim_cpu.space_elem = dim_cpu.number_boxes * NUMBER_PAR_PER_BOX;              //512*100=51,200

@@ -306,7 +306,7 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
       left_over = tot_extensions % iterations;
     else
       left_over = 0;
-    std::vector<CtgWithReads> slice_data (&data_in[slice*slice_size], &data_in[(slice + 1)*slice_size + left_over]);
+    std::vector<CtgWithReads> slice_data (&data_in[(size_t)slice*slice_size], &data_in[((size_t)slice + 1)*slice_size + left_over]);
     uint32_t vec_size = slice_data.size();
     print_vals("current_slice vec_size:", vec_size);
     print_vals("current_slice slice_size:", slice_size);

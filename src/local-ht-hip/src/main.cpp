@@ -203,24 +203,24 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
   double cpu_mem_aloc_time = 0, gpu_mem_aloc_time = 0, cpu_mem_dealoc_time = 0, gpu_mem_dealoc_time = 0;
 
   mem_timer.timer_start();
-  auto ctg_seqs_h            = std::make_unique<char[]>(max_ctg_size * slice_size);
+  auto ctg_seqs_h            = std::make_unique<char[]>((size_t)max_ctg_size * slice_size);
   auto cid_h                 = std::make_unique<uint32_t[]>(slice_size);
-  auto ctgs_seqs_rc_h        = std::make_unique<char[]>(max_ctg_size * slice_size);
+  auto ctgs_seqs_rc_h        = std::make_unique<char[]>((size_t)max_ctg_size * slice_size);
   auto ctg_seq_offsets_h     = std::make_unique<uint32_t[]>(slice_size);
   auto depth_h               = std::make_unique<double[]>(slice_size);
-  auto reads_left_h          = std::make_unique<char[]>(max_l_count * max_read_size * slice_size);
-  auto reads_right_h         = std::make_unique<char[]>(max_r_count * max_read_size * slice_size);
-  auto quals_right_h         = std::make_unique<char[]>(max_r_count * max_read_size * slice_size);
-  auto quals_left_h          = std::make_unique<char[]>(max_l_count * max_read_size * slice_size);
-  auto reads_l_offset_h      = std::make_unique<uint32_t[]>(max_l_count * slice_size);
-  auto reads_r_offset_h      = std::make_unique<uint32_t[]>(max_r_count * slice_size);
+  auto reads_left_h          = std::make_unique<char[]>((size_t)max_l_count * max_read_size * slice_size);
+  auto reads_right_h         = std::make_unique<char[]>((size_t)max_r_count * max_read_size * slice_size);
+  auto quals_right_h         = std::make_unique<char[]>((size_t)max_r_count * max_read_size * slice_size);
+  auto quals_left_h          = std::make_unique<char[]>((size_t)max_l_count * max_read_size * slice_size);
+  auto reads_l_offset_h      = std::make_unique<uint32_t[]>((size_t)max_l_count * slice_size);
+  auto reads_r_offset_h      = std::make_unique<uint32_t[]>((size_t)max_r_count * slice_size);
   auto rds_l_cnt_offset_h    = std::make_unique<uint32_t[]>(slice_size);
   auto rds_r_cnt_offset_h    = std::make_unique<uint32_t[]>(slice_size);
   auto term_counts_h         = std::make_unique<uint32_t[]>(3);
-  auto longest_walks_r_h     = std::make_unique<char[]>(slice_size * max_walk_len * iterations);
-  auto longest_walks_l_h     = std::make_unique<char[]>(slice_size * max_walk_len * iterations);
-  auto final_walk_lens_r_h   = std::make_unique<uint32_t[]>(slice_size * iterations);
-  auto final_walk_lens_l_h   = std::make_unique<uint32_t[]>(slice_size * iterations);
+  auto longest_walks_r_h     = std::make_unique<char[]>((size_t)slice_size * max_walk_len * iterations);
+  auto longest_walks_l_h     = std::make_unique<char[]>((size_t)slice_size * max_walk_len * iterations);
+  auto final_walk_lens_r_h   = std::make_unique<uint32_t[]>((size_t)slice_size * iterations);
+  auto final_walk_lens_l_h   = std::make_unique<uint32_t[]>((size_t)slice_size * iterations);
   auto prefix_ht_size_h      = std::make_unique<uint32_t[]>(slice_size);
   mem_timer.timer_end();
   cpu_mem_aloc_time += mem_timer.get_total_time();
@@ -300,7 +300,7 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
       left_over = tot_extensions % iterations;
     else
       left_over = 0;
-    std::vector<CtgWithReads> slice_data (&data_in[slice*slice_size], &data_in[(slice + 1)*slice_size + left_over]);
+    std::vector<CtgWithReads> slice_data (&data_in[(size_t)slice*slice_size], &data_in[((size_t)slice + 1)*slice_size + left_over]);
     uint32_t vec_size = slice_data.size();
     print_vals("current_slice vec_size:", vec_size);
     print_vals("current_slice slice_size:", slice_size);

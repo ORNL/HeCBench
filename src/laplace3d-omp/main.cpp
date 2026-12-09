@@ -41,7 +41,7 @@ int main(int argc, char **argv){
  
   // allocate memory for arrays
 
-  const size_t grid3D_size = NX * NY * NZ ;
+  const size_t grid3D_size = (size_t)NX * NY * NZ ;
   const size_t grid3D_bytes = grid3D_size * sizeof(float);
 
   float *h_u1 = (float *) malloc (grid3D_bytes);

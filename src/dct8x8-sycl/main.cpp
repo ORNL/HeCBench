@@ -68,9 +68,9 @@ int main(int argc, char **argv)
 
   printf("Allocating and initializing host memory...\n");
   float *h_Input, *h_OutputCPU, *h_OutputGPU;
-  h_Input     = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputCPU = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputGPU = (float *)malloc(imageH * stride * sizeof(float));
+  h_Input     = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputCPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputGPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
   srand(2009);
   for(unsigned int i = 0; i < imageH; i++)
     for(unsigned int j = 0; j < imageW; j++)

@@ -69,7 +69,7 @@ long t_Compute = 0;
 void tileComputeSymm(int type, int size, int njk, int *jkSizes, int nBins,
                      long long *histo, sycl::queue&stream) {
   // Storage for GPUHistogram output
-  unsigned int* subHistoTemp = (unsigned int*)malloc(njk*nBins*sizeof(unsigned int));
+  unsigned int* subHistoTemp = (unsigned int*)malloc((size_t)njk*nBins*sizeof(unsigned int));
 
   // Find number of kernels necessary on each 'axis'
   int nkernels = iDivUp(size, GRID_SIZE);
@@ -101,7 +101,7 @@ void tileComputeSymm(int type, int size, int njk, int *jkSizes, int nBins,
       });
     });
     index = 0;
-    memset(subHistoTemp, 0, njk*nBins*sizeof(unsigned int));
+    memset(subHistoTemp, 0, (size_t)njk*nBins*sizeof(unsigned int));
     for(int k=0; k<njk; k++) {
       if(jkSizes[i*njk + k] != 0) {
         GPUHistogram(&subHistoTemp[nBins*k], &d_odata1[index], jkSizes[i*njk + k]*GRID_SIZE, stream);
@@ -136,7 +136,7 @@ void tileComputeSymm(int type, int size, int njk, int *jkSizes, int nBins,
         });
       });
       index = 0;
-      memset(subHistoTemp, 0, njk*nBins*sizeof(unsigned int));
+      memset(subHistoTemp, 0, (size_t)njk*nBins*sizeof(unsigned int));
       for(int k=0; k<njk; k++) {
         if(jkSizes[i*njk + k] != 0) {
           GPUHistogram(&subHistoTemp[nBins*k], &d_odata1[index], jkSizes[i*njk + k]*GRID_SIZE, stream);
@@ -156,7 +156,7 @@ void tileComputeSymm(int type, int size, int njk, int *jkSizes, int nBins,
 // All else: See descriptions in tileComputeSymm
 void tileCompute(int dataSize, int randomSize, int njk, int *jkSizes, int nBins,
                  long long *histo, sycl::queue&stream) {
-  unsigned int* subHistoTemp = (unsigned int*)malloc(njk*nBins*sizeof(unsigned int));
+  unsigned int* subHistoTemp = (unsigned int*)malloc((size_t)njk*nBins*sizeof(unsigned int));
 
   int ndkernels = iDivUp(dataSize, GRID_SIZE);
   int nrkernels = iDivUp(randomSize, GRID_SIZE);
@@ -184,7 +184,7 @@ void tileCompute(int dataSize, int randomSize, int njk, int *jkSizes, int nBins,
         });
       });
       index = 0;
-      memset(subHistoTemp, 0, njk*nBins*sizeof(unsigned int));
+      memset(subHistoTemp, 0, (size_t)njk*nBins*sizeof(unsigned int));
       for(int k=0; k<njk; k++) {
         if(jkSizes[i*njk + k] != 0) {
           GPUHistogram(&subHistoTemp[nBins*k], &d_odata1[index], jkSizes[i*njk + k]*GRID_SIZE, stream);
@@ -227,19 +227,19 @@ void doComputeGPU(char *dataName, char *randomNames, int nr,
 #endif
 
   // DDs, DRs, RRs are not assumed to be allocated or cleared.
-  *DDs = (long long*)malloc(nBins*njk*sizeof(long long));
-  *DRs = (long long*)malloc(nBins*njk*nr*sizeof(long long));
-  *RRs = (long long*)malloc(nBins*nr*sizeof(long long));
-  memset(*DDs, 0, nBins*njk*sizeof(long long));
-  memset(*DRs, 0, nBins*njk*nr*sizeof(long long));
-  memset(*RRs, 0, nBins*nr*sizeof(long long));
+  *DDs = (long long*)malloc((size_t)nBins*njk*sizeof(long long));
+  *DRs = (long long*)malloc((size_t)nBins*njk*nr*sizeof(long long));
+  *RRs = (long long*)malloc((size_t)nBins*nr*sizeof(long long));
+  memset(*DDs, 0, (size_t)nBins*njk*sizeof(long long));
+  memset(*DRs, 0, (size_t)nBins*njk*nr*sizeof(long long));
+  memset(*RRs, 0, (size_t)nBins*nr*sizeof(long long));
 
   int ndkernels = iDivUp(dataSize, GRID_SIZE);
   int nrkernels = iDivUp(randomSize, GRID_SIZE);
-  int* dkerneljkSizes = (int*)malloc(njk*ndkernels*sizeof(int));
-  int* rkerneljkSizes = (int*)malloc(njk*nrkernels*sizeof(int));
-  memset(dkerneljkSizes, 0, njk*ndkernels*sizeof(int));
-  memset(rkerneljkSizes, 0, njk*nrkernels*sizeof(int));
+  int* dkerneljkSizes = (int*)malloc((size_t)njk*ndkernels*sizeof(int));
+  int* rkerneljkSizes = (int*)malloc((size_t)njk*nrkernels*sizeof(int));
+  memset(dkerneljkSizes, 0, (size_t)njk*ndkernels*sizeof(int));
+  memset(rkerneljkSizes, 0, (size_t)njk*nrkernels*sizeof(int));
 
   int currentjk = 0;
   int numwrittencurrentjk = 0;
@@ -351,13 +351,13 @@ void doComputeGPU(char *dataName, char *randomNames, int nr,
   // Correct for error introduced by padding vectors.
   int padfactor = randomSizePadded - randomSize;
   for(int i=0; i<nr; i++) {
-    (*RRs)[nBins*i + zeroBin] -= padfactor*randomSize;
+    (*RRs)[nBins*i + zeroBin] -= (long long)padfactor*randomSize;
     for(int j=0; j<njk; j++) {
-      (*DRs)[nBins*njk*i + nBins*j + zeroBin] -= padfactor*jkSizes[j];
+      (*DRs)[nBins*njk*i + nBins*j + zeroBin] -= (long long)padfactor*jkSizes[j];
     }
   }
   for(int i=0; i<njk; i++) {
-    (*DDs)[nBins*i + zeroBin] -= padfactor*jkSizes[i];
+    (*DDs)[nBins*i + zeroBin] -= (long long)padfactor*jkSizes[i];
   }
 
   // Tidy up.

@@ -173,8 +173,8 @@ int main(int argc, char **argv) {
     task_t *h_task_pool   = (task_t *)malloc(p.pool_size * sizeof(task_t));
     task_t *h_task_queues = (task_t *)malloc(p.queue_size * sizeof(task_t));
 
-    int *   h_data_pool   = (int *)malloc(p.pool_size * p.n_gpu_threads * sizeof(int));
-    int *   h_data_queues = (int *)malloc(p.queue_size * p.n_gpu_threads * sizeof(int));
+    int *   h_data_pool   = (int *)malloc((size_t)p.pool_size * p.n_gpu_threads * sizeof(int));
+    int *   h_data_queues = (int *)malloc((size_t)p.queue_size * p.n_gpu_threads * sizeof(int));
 
     int *  h_consumed = (int *)malloc(sizeof(int));
 
@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
 
     // Initialize
     read_input(h_pattern, h_task_pool, p);
-    memset((void *)h_data_pool, 0, p.pool_size * p.n_gpu_threads * sizeof(int));
+    memset((void *)h_data_pool, 0, (size_t)p.pool_size * p.n_gpu_threads * sizeof(int));
     memset((void *)h_consumed, 0, sizeof(int));
 
 #ifdef USE_GPU
@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
     for(int rep = 0; rep < p.n_reps + p.n_warmup; rep++) {
 
         // Reset
-        memset((void *)h_data_pool, 0, p.pool_size * p.n_gpu_threads * sizeof(int));
+        memset((void *)h_data_pool, 0, (size_t)p.pool_size * p.n_gpu_threads * sizeof(int));
         int n_written_tasks = 0;
 
         for(int n_consumed_tasks = 0; n_consumed_tasks < p.pool_size; n_consumed_tasks += p.queue_size) {

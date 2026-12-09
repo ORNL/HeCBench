@@ -217,8 +217,8 @@ void BezierCPU(const XYZ *inp, XYZ *outp, const int NI, const int NJ, const int 
 
 void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, const Params &p) {
 
-  XYZ *cpu_out = (XYZ *)malloc(out_size_i * out_size_j * sizeof(XYZ));
-  XYZ *gpu_out = (XYZ *)malloc(out_size_i * out_size_j * sizeof(XYZ));
+  XYZ *cpu_out = (XYZ *)malloc((size_t)out_size_i * out_size_j * sizeof(XYZ));
+  XYZ *gpu_out = (XYZ *)malloc((size_t)out_size_i * out_size_j * sizeof(XYZ));
 
   // CPU run
   auto start = std::chrono::steady_clock::now();

@@ -92,8 +92,8 @@ int main(int argc, char *argv[])
   inputFile >> width;
   inputFile >> height;
 
-  float *input = (float*) aligned_alloc(1024, height * width * sizeof(float) * numChannels);
-  float *output = (float*) aligned_alloc(1024, height * width * sizeof(float) * numChannels);
+  float *input = (float*) aligned_alloc(1024, (size_t)height * width * sizeof(float) * numChannels);
+  float *output = (float*) aligned_alloc(1024, (size_t)height * width * sizeof(float) * numChannels);
   for (unsigned int y = 0; y < height; y++)
   {
     for (unsigned int x = 0; x < width; x++)

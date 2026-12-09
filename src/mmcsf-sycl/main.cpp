@@ -111,8 +111,8 @@ int main(int argc, char* argv[]){
   int mode = Opt.mode;
   int nr = U[mode].nRows;  
   int nc = U[mode].nCols;
-  DTYPE *out = (DTYPE*)malloc(nr * nc * sizeof(DTYPE));
-  memcpy(out, U[mode].vals, nr*nc * sizeof(DTYPE));
+  DTYPE *out = (DTYPE*)malloc((size_t)nr * nc * sizeof(DTYPE));
+  memcpy(out, U[mode].vals, (size_t)nr*nc * sizeof(DTYPE));
 
   print_matrix(U, mode);
   randomize_mats(X, U, Opt);

@@ -700,7 +700,7 @@ int main(int argc, char** argv) {
   //Alg3
   size_t alg3 = 0;
   //read x & y
-  alg3 += 2*sizex*sizey*sizeof(double);
+  alg3 += 2*(size_t)sizex*sizey*sizeof(double);
   //read imaterial (sizex*sizey)*sizeof(int)
   alg3 += (sizex*sizey)*sizeof(int);
   //write rho_mat_ave_compact+list cell_mat_count*sizeof(double)

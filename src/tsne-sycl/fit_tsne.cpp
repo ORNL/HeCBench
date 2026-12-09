@@ -130,9 +130,9 @@ double tsne::RunTsne(tsne::Options& opt)
     // TODO: Pre-determine GPU/CPU memory requirements, since we will know them ahead of time, and can estimate
     // if you're going to run out of GPU memory
     // TODO: Investigate what it takes to use unified memory + Async fetch and execution
-    long*  knn_indices      = new long[ num_points * num_neighbors];
-    float* knn_distances    = new float[num_points * num_neighbors];
-    memset(knn_distances, 0.0f, num_points * num_neighbors * sizeof(float));
+    long*  knn_indices      = new long[ (size_t)num_points * num_neighbors];
+    float* knn_distances    = new float[(size_t)num_points * num_neighbors];
+    memset(knn_distances, 0.0f, (size_t)num_points * num_neighbors * sizeof(float));
 
     if (opt.verbosity > 0) {
         std::cout << "done.\nKNN Load...\n" << std::flush;

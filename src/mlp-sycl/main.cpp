@@ -129,7 +129,7 @@ int main(int argc, char* argv[])
 
   scalar_t *input, *d_input;
   size_t in_size = sizeof(scalar_t) * batch_size * input_features;
-  d_input = sycl::malloc_device<scalar_t>(batch_size * input_features, q);
+  d_input = sycl::malloc_device<scalar_t>((size_t)batch_size * input_features, q);
 
   input = (scalar_t*) malloc (in_size);
 #ifdef DEBUG
@@ -152,9 +152,9 @@ int main(int argc, char* argv[])
   get_mlp_bias_space(b_ptr, num_layers, output_features);
 
   // create output/workspace tensor
-  auto out_size = batch_size * num_outputs * sizeof(scalar_t);
+  auto out_size = (size_t)batch_size * num_outputs * sizeof(scalar_t);
   scalar_t *out, *d_out;
-  d_out = sycl::malloc_device<scalar_t>(batch_size * num_outputs, q);
+  d_out = sycl::malloc_device<scalar_t>((size_t)batch_size * num_outputs, q);
   out = (scalar_t *) malloc (out_size);
 
   scalar_t *reserved_space;

@@ -56,7 +56,7 @@ void write_unaligned(Output_stream *file);
 
 inline unsigned get_source_query_len(unsigned query_id)
 {
-	return align_mode.query_translated ? (unsigned)query_seqs::get().reverse_translated_len(query_id*align_mode.query_contexts) : (unsigned)query_seqs::get().length(query_id);
+	return align_mode.query_translated ? (unsigned)query_seqs::get().reverse_translated_len((size_t)query_id*align_mode.query_contexts) : (unsigned)query_seqs::get().length(query_id);
 }
 
 extern Seed_set *query_seeds;

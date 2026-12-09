@@ -43,7 +43,7 @@ float extend2(struct extend2_dat *d)
   eh_t *eh = NULL; /* score array*/
   char *qp = NULL; /* query profile*/
   posix_memalign((void**)&eh, 64, (d->qlen+1) * 8);
-  posix_memalign((void**)&qp, 64, d->qlen * d->m);
+  posix_memalign((void**)&qp, 64, (size_t)d->qlen * d->m);
   memset(eh, 0, (d->qlen+1) * 8);
 
   int d_qle, 

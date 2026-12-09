@@ -392,8 +392,8 @@ void backprojectionDDb(double* const h_pVolume,
   const int nPixXMap = nPixX + 1;
   const int nPixYMap = nPixY + 1;
 
-  double* d_pProj = (double*) malloc (nDetXMap*nDetYMap*nProj * sizeof(double));
-  double* d_sliceI = (double*) malloc (nPixXMap*nPixYMap * sizeof(double));
+  double* d_pProj = (double*) malloc ((size_t)nDetXMap*nDetYMap*nProj * sizeof(double));
+  double* d_sliceI = (double*) malloc ((size_t)nPixXMap*nPixYMap * sizeof(double));
   double* d_pVolume = h_pVolume;
 
   // Copy projection data padding with zeros for image integation
@@ -430,7 +430,7 @@ void backprojectionDDb(double* const h_pVolume,
 
   // device memory for mapped coordinates
   double* d_pDetmY = (double*) malloc (nDetYMap * sizeof(double));
-  double* d_pDetmX = (double*) malloc (nDetYMap * nDetXMap * sizeof(double));
+  double* d_pDetmX = (double*) malloc ((size_t)nDetYMap * nDetXMap * sizeof(double));
 
   // device memory for rotated detector coords
   double* d_pRdetY = (double*) malloc (nDetYMap * sizeof(double));

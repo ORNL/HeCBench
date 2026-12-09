@@ -25,10 +25,10 @@ int main(int argc, char **argv)
   const int numIterations = atoi(argv[3]);
 
   float* h_Kernel    = (float*)malloc(KERNEL_LENGTH * sizeof(float));
-  float* h_Input     = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_Buffer    = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_OutputCPU = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_OutputGPU = (float*)malloc(imageW * imageH * sizeof(float));
+  float* h_Input     = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_Buffer    = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_OutputCPU = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_OutputGPU = (float*)malloc((size_t)imageW * imageH * sizeof(float));
 
   srand(2009);
   for(unsigned int i = 0; i < KERNEL_LENGTH; i++)

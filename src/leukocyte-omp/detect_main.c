@@ -112,7 +112,7 @@ int main(int argc, char ** argv) {
   int num_work_groups = grad_n - (2 * MaxR);
 
   size_t work_group_size = 256;
-  size_t global_work_size = num_work_groups * local_work_size;
+  size_t global_work_size = (size_t)num_work_groups * local_work_size;
 
 #ifdef DEBUG
   printf("Find: local_work_size = %zu, global_work_size = %zu \n" ,work_group_size, global_work_size);
@@ -164,7 +164,7 @@ int main(int argc, char ** argv) {
   float *host_dilated = (float *) malloc(sizeof(float)*max_gicov_m * max_gicov_n);
 
   // Setup execution parameters
-  global_work_size = max_gicov_m * max_gicov_n;
+  global_work_size = (size_t)max_gicov_m * max_gicov_n;
   local_work_size = 176; // as an argument in thread_limit()
 
 #ifdef DEBUG
@@ -200,8 +200,8 @@ int main(int argc, char ** argv) {
 
   // Find possible matches for cell centers based on GICOV and record the rows/columns in which they are found
   pair_counter = 0;
-  crow = (int *) malloc(gicov->m * gicov->n * sizeof(int));
-  ccol = (int *) malloc(gicov->m * gicov->n * sizeof(int));
+  crow = (int *) malloc((size_t)gicov->m * gicov->n * sizeof(int));
+  ccol = (int *) malloc((size_t)gicov->m * gicov->n * sizeof(int));
   for(i = 0; i < gicov->m; i++) {
     for(j = 0; j < gicov->n; j++) {
       if(!double_eq(m_get_val(gicov,i,j), 0.0) && 

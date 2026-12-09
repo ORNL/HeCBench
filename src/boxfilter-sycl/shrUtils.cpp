@@ -1630,7 +1630,7 @@ shrBOOL shrComparePPM( const char *src_file, const char *ref_file, const float e
 	}
 
 	// compare the images
-	if (shrCompareubt(ref_data, src_data, src_width*src_height*4, epsilon, threshold ) == shrFALSE) 
+	if (shrCompareubt(ref_data, src_data, (size_t)src_width*src_height*4, epsilon, threshold ) == shrFALSE) 
 	{
 		error_count=1;
 	}
@@ -1685,7 +1685,7 @@ shrBOOL shrComparePGM( const char *src_file, const char *ref_file, const float e
 	}
 
 	// compare the images
-	if (shrCompareubt(ref_data, src_data, src_width*src_height*4, epsilon, threshold ) == shrFALSE) 
+	if (shrCompareubt(ref_data, src_data, (size_t)src_width*src_height*4, epsilon, threshold ) == shrFALSE) 
 	{
 		error_count=1;
 	}

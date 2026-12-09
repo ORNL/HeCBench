@@ -88,8 +88,8 @@ ELLMatrix {
   void reserve_space(unsigned nrows, unsigned ncols_per_row)
   {
     rows.resize(nrows);
-    cols.resize(nrows * ncols_per_row);
-    coefs.resize(nrows * ncols_per_row);
+    cols.resize((size_t)nrows * ncols_per_row);
+    coefs.resize((size_t)nrows * ncols_per_row);
     num_cols_per_row = ncols_per_row;
   }
 

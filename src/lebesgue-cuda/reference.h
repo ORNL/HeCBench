@@ -4,7 +4,7 @@ bool verify (const double res,
              const int nfun,
              const double *__restrict__ xfun)  
 {
-  double *linterp = (double*) malloc ( n * nfun * sizeof ( double ) );
+  double *linterp = (double*) malloc ( (size_t)n * nfun * sizeof ( double ) );
   
   double lmax = 0.0;
   for (int j = 0; j < nfun; j++) {

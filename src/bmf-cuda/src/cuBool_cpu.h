@@ -87,7 +87,7 @@ class cuBool
     // allocate memory for matrix, factors and distances, copy matrix to device
     bool initializeMatrix(const bit_matrix_t& C)
     {
-      if( SDIV(height_,32) * width_ != C.size()) {
+      if( (size_t)SDIV(height_,32) * width_ != C.size()) {
         std::cerr << "cuBool construction: Matrix dimension mismatch." << std::endl;
         return false;
       }

@@ -375,8 +375,8 @@ void ComputeFlowGold(const float *I0, const float *I1, int width, int height,
   }
 
   // initial approximation
-  memset(u, 0, stride * height * sizeof(float));
-  memset(v, 0, stride * height * sizeof(float));
+  memset(u, 0, (size_t)stride * height * sizeof(float));
+  memset(v, 0, (size_t)stride * height * sizeof(float));
 
   // compute flow
   for (; currentLevel < nLevels; ++currentLevel) {

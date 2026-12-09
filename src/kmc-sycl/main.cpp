@@ -14,10 +14,10 @@ void cal_km(struct svm_problem *pecm)
   int len_tv = prob.x[0].dim;
   int ntv = prob.l;
 
-  float *tva = (float*) malloc ( len_tv * ntv* sizeof(float) );
+  float *tva = (float*) malloc ( (size_t)len_tv * ntv* sizeof(float) );
   float *vtm = (float*) malloc ( len_tv * sizeof(float) );
   float *dp  = (float*) malloc ( ntv * sizeof(float) );
-  float *tr_ar = (float*) malloc ( len_tv * ntv* sizeof(float) );
+  float *tr_ar = (float*) malloc ( (size_t)len_tv * ntv* sizeof(float) );
 
   double *tv_sq = (double*) malloc ( ntv * sizeof(double) );
   double *v_f_g = (double*) malloc ( ntv * sizeof(double) );

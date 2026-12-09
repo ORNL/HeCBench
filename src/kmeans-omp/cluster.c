@@ -34,7 +34,7 @@ int cluster(int npoints,         /* number of data points */
   /* new memberships of points computed by the device */
   int *membership_OCL = (int*) malloc(npoints * sizeof(int));
 
-  float *feature_swap = (float*) malloc(npoints * nfeatures * sizeof(float));
+  float *feature_swap = (float*) malloc((size_t)npoints * nfeatures * sizeof(float));
 
   float* feature = features[0];
 
@@ -59,7 +59,7 @@ int cluster(int npoints,         /* number of data points */
     // create clusters of size 'nclusters'
     float** clusters;
     clusters    = (float**) malloc(nclusters *             sizeof(float*));
-    clusters[0] = (float*)  malloc(nclusters * nfeatures * sizeof(float));
+    clusters[0] = (float*)  malloc((size_t)nclusters * nfeatures * sizeof(float));
     for (int i=1; i<nclusters; i++) clusters[i] = clusters[i-1] + nfeatures;
 
     /* initialize the random clusters */

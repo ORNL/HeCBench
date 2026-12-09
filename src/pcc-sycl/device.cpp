@@ -46,7 +46,7 @@ int CorMat_singlePass(float *upper_tri, float *data, int N, int L) {
   size_t M1 = (N-1); //computing the  size of correlaion matrix
   M1 *= N;
   M1 /= 2;
-  size_t total=N*N;//size of total correlation matrix
+  size_t total=(size_t)N*N;//size of total correlation matrix
 
   preprocessing(data, N, L);//Preprocessing fMRI data in CPU
 

@@ -42,7 +42,7 @@ int cluster(int npoints,         /* number of data points */
 
   // associated with feature[0]
   float *d_feature = sycl::malloc_device<float>(npoints * nfeatures, q);
-  q.memcpy(d_feature, features[0], npoints * nfeatures * sizeof(float));
+  q.memcpy(d_feature, features[0], (size_t)npoints * nfeatures * sizeof(float));
 
   // d_feature_swap is written by the first kernel, and read by the second kernel
   float *d_feature_swap = sycl::malloc_device<float>(npoints * nfeatures, q);
@@ -80,7 +80,7 @@ int cluster(int npoints,         /* number of data points */
     // create clusters of size 'nclusters'
     float** clusters;
     clusters    = (float**) malloc(nclusters *             sizeof(float*));
-    clusters[0] = (float*)  malloc(nclusters * nfeatures * sizeof(float));
+    clusters[0] = (float*)  malloc((size_t)nclusters * nfeatures * sizeof(float));
     for (int i=1; i<nclusters; i++) clusters[i] = clusters[i-1] + nfeatures;
 
     /* initialize the random clusters */
@@ -130,7 +130,7 @@ int cluster(int npoints,         /* number of data points */
       do {
         delta = 0.0;
 
-        q.memcpy(d_clusters, clusters[0], nclusters * nfeatures * sizeof(float));
+        q.memcpy(d_clusters, clusters[0], (size_t)nclusters * nfeatures * sizeof(float));
 
         q.submit([&](sycl::handler& cgh) {
           cgh.parallel_for<class find_membership>(

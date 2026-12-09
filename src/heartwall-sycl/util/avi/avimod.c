@@ -46,7 +46,7 @@ FP* chop_flip_image(	char *image,
 	int i, j;
 
 	// allocate memory for cropped/flipped frame
-	FP* result = (FP *) malloc(height_new * width_new * sizeof(FP));
+	FP* result = (FP *) malloc((size_t)height_new * width_new * sizeof(FP));
 
 	// crop/flip and scale frame
 	FP temp;
@@ -78,7 +78,7 @@ FP* chop_flip_image(	char *image,
 	}
 
 // convert storage method (from row-major to column-major)
-	FP* result_converted = (FP *) malloc(height_new * width_new * sizeof(FP));
+	FP* result_converted = (FP *) malloc((size_t)height_new * width_new * sizeof(FP));
 	if(converted==1){
 		for(i = 0; i <width_new; i++){				// rows
 			for(j = 0; j <height_new; j++){			// colums
@@ -115,7 +115,7 @@ FP* get_frame(	avi_t* cell_file,
 	AVI_set_video_position(cell_file, frame_num);
 
 	//Read in the frame from the AVI
-	char* image_buf = (char*) malloc(width * height * sizeof(char));
+	char* image_buf = (char*) malloc((size_t)width * height * sizeof(char));
 	status = AVI_read_frame(cell_file, image_buf, &dummy);
 	if(status == -1) {
 		AVI_print_error((char*) "Error with AVI_read_frame");

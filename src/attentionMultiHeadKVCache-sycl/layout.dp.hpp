@@ -86,7 +86,7 @@ struct tensor_info_t {
   inline size_t get_o_elem_offset(uint32_t qo_idx,
                                            uint32_t qo_head_idx,
                                            uint32_t feat_idx) const {
-    return get_elem_offset_impl(qo_idx, qo_head_idx, feat_idx, num_qo_heads * head_dim, head_dim);
+    return get_elem_offset_impl(qo_idx, qo_head_idx, feat_idx, (size_t)num_qo_heads * head_dim, head_dim);
   }
 
   inline size_t get_kv_elem_offset(uint32_t kv_idx,

@@ -146,7 +146,7 @@ int main(int argc, char* argv[])
   int input_size = b * n * 3;
   size_t input_size_bytes = input_size * sizeof(int);
 
-  size_t output_size = b * n * 8;
+  size_t output_size = (size_t)b * n * 8;
   size_t output_size_bytes = output_size * sizeof(int);
 
   const int radius = 512;

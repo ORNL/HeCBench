@@ -38,7 +38,7 @@ void IMGVF_SYCL(sycl::queue &q, MAT **IE, MAT **IMGVF,
   size_t total_size = 0;
   for (int cell_num = 0; cell_num < num_cells; cell_num++) {
     MAT *I = IE[cell_num];
-    size_t size = I->m * I->n;
+    size_t size = (size_t)I->m * I->n;
     total_size += size;
   }
   size_t total_mem_size = total_size * sizeof(float);

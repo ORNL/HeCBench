@@ -6,7 +6,7 @@
 double lebesgue_function ( int n, double x[], int nfun, double xfun[] )
 {
   double lmax = 0.0;
-  double *linterp = (double*) malloc ( n * nfun * sizeof ( double ) );
+  double *linterp = (double*) malloc ( (size_t)n * nfun * sizeof ( double ) );
 
   #pragma omp target data map(tofrom: lmax) \
                           map(to: x[0:n], xfun[0:nfun]) \

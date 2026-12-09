@@ -66,7 +66,7 @@ inline void cpu_soa_asta(FP *src, FP *dst, int height, int width, int tile_size)
 }
 
 inline int verify(FP *input2, FP *input, int height, int width, int tile_size) {
-    FP *output = (FP *)malloc(width * height * sizeof(FP));
+    FP *output = (FP *)malloc((size_t)width * height * sizeof(FP));
     cpu_soa_asta(input, output, height, width, tile_size);
     int status = compare_output(input2, output, height * width);
     free(output);

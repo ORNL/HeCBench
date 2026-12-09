@@ -66,7 +66,7 @@ SAIFprinter::close() {
         saiffile << buffer[i];
     }
 
-    for(short i=0;i<modC+2;++i)
+    for(int i=0;i<modC+2;++i)
         saiffile << ")\n";
     saiffile.close();
 }

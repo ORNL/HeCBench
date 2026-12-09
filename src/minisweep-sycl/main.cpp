@@ -69,7 +69,7 @@ int main( int argc, char** argv )
   dims.na = dims_g.na;
 
   /*---Initialize quantities---*/
-  size_t n = dims.nm * dims.na * NOCTANT * sizeof(P);
+  size_t n = (size_t)dims.nm * dims.na * NOCTANT * sizeof(P);
   P* a_from_m = (P*) malloc (n);
   P* m_from_a = (P*) malloc (n);
 
@@ -218,7 +218,7 @@ int main( int argc, char** argv )
   P* faceyz = (P*) malloc ( n );
   P *d_faceyz = (P*) sycl::malloc_device(n, q);
 
-  n = dims.na * NU * dims.ne * NOCTANT * dims.ncell_x * dims.ncell_y * sizeof(P);
+  n = (size_t)dims.na * NU * dims.ne * NOCTANT * dims.ncell_x * dims.ncell_y * sizeof(P);
   P* vslocal = (P*) malloc ( n ); 
 
   P *d_vslocal = (P*) sycl::malloc_device(n, q);

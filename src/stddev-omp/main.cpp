@@ -106,7 +106,7 @@ int main(int argc, char* argv[]) {
   int repeat = atoi(argv[3]);
 
   bool sample = true;
-  long inputSize = D * N;
+  long inputSize = (long)D * N;
   long inputSizeByte = inputSize * sizeof(float);
   float *data = (float*) malloc (inputSizeByte);
 

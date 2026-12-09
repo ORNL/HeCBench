@@ -26,7 +26,7 @@ std::string Sarray::fill(std::istringstream& iss) {
 #ifdef VERBOSE
   std::cout << name << " " << m_npts << "\n";
 #endif
-  size = m_nc * m_ni * m_nj * m_nk * sizeof(float_sw4);
+  size = (size_t)m_nc * m_ni * m_nj * m_nk * sizeof(float_sw4);
 
   float_sw4* ptr = (float_sw4*) malloc (size);
   if (ptr == nullptr) {
