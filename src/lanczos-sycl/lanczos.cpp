@@ -2,7 +2,9 @@
 #include <iostream>
 #include <unistd.h>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
+#include <algorithm>
 
 #include "eigen.h"
 #include "matrix.h"
@@ -11,12 +13,6 @@
 
 #define THREADS_PER_BLOCK 256
 
-// Sub-group (warp/wavefront) size: 32 by default; build with -DWARP_SIZE=64 for
-// wave64 GPUs. It must be at least the largest group_size (32).
-#ifndef WARP_SIZE
-#define WARP_SIZE 32
-#endif
-
 // Forward declarations
 template <typename T>
 class k_multiply_inplace;
@@ -24,8 +20,10 @@ class k_multiply_inplace;
 template <typename T>
 class k_saxpy;
 
-template <typename T>
+template <typename T, int SubGroupSize>
 class k_multiply;
+
+class k_warp_size;
 
 template <typename T>
 class k_dot_product;
@@ -90,8 +88,8 @@ void saxpy_inplace_kernel(sycl::queue &q, const int n, T *y, T *x, const T a) {
  * @param   x           The input vector x to multiply.
  * @param   y           The output vector y.
  */
-template <typename T>
-void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
+template <typename T, int SubGroupSize>
+void launch_warp_multiply(sycl::queue &q, const int group_size, const int rows,
                           int *row_ptr, int *col_ind,
                           T *values, T *x, T *y) {
 
@@ -102,9 +100,9 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
 
   q.submit([&] (sycl::handler &cgh) {
     sycl::local_accessor<T, 1> result(sycl::range<1>(THREADS_PER_BLOCK), cgh);
-    cgh.parallel_for<class k_multiply<T>>(
+    cgh.parallel_for<class k_multiply<T, SubGroupSize>>(
       sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
-      [[sycl::reqd_sub_group_size(WARP_SIZE)]] {
+      [[sycl::reqd_sub_group_size(SubGroupSize)]] {
       int index = item.get_global_id(0);
       int lid = item.get_local_id(0);
       int r = index / group_size;
@@ -130,6 +128,45 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
       if (r < rows && lane == 0) y[r] = result[lid];
     });
   });
+}
+
+// Sub-group size of the device: the warp (32) or the wavefront (64)
+static int get_warp_size(sycl::queue &q) {
+  auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
+  int warp_size = *std::max_element(sg_sizes.begin(), sg_sizes.end());
+  if (warp_size != 32 && warp_size != 64) {
+    // The runtime does not report it: ask a kernel
+    int *d_size = sycl::malloc_device<int>(1, q);
+    q.submit([&] (sycl::handler &cgh) {
+      cgh.parallel_for<class k_warp_size>(
+        sycl::nd_range<1>(sycl::range<1>(THREADS_PER_BLOCK),
+                          sycl::range<1>(THREADS_PER_BLOCK)),
+        [=] (sycl::nd_item<1> item) {
+          if (item.get_local_id(0) == 0)
+            d_size[0] = item.get_sub_group().get_max_local_range()[0];
+      });
+    });
+    q.memcpy(&warp_size, d_size, sizeof(int)).wait();
+    sycl::free(d_size, q);
+  }
+  return warp_size;
+}
+
+template <typename T>
+void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
+                          int *row_ptr, int *col_ind,
+                          T *values, T *x, T *y) {
+
+  // A group (at most 32 work-items) must fit in one sub-group
+  static const int warp_size = get_warp_size(q);
+  if (warp_size == 32) {
+    launch_warp_multiply<T, 32>(q, group_size, rows, row_ptr, col_ind, values, x, y);
+  } else if (warp_size == 64) {
+    launch_warp_multiply<T, 64>(q, group_size, rows, row_ptr, col_ind, values, x, y);
+  } else {
+    std::cerr << "unsupported sub-group size " << warp_size << std::endl;
+    std::exit(EXIT_FAILURE);
+  }
 }
 
 template <typename T>
