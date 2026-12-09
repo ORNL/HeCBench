@@ -117,7 +117,7 @@ int main(int argc, char ** argv) {
   int local_work_size = grad_m - (2 * MaxR);
   int num_work_groups = grad_n - (2 * MaxR);
   size_t work_group_size = 256;
-  size_t global_work_size = num_work_groups * local_work_size;
+  size_t global_work_size = (size_t)num_work_groups * local_work_size;
   if(global_work_size % work_group_size > 0)
     global_work_size=(global_work_size / work_group_size+1)*work_group_size;
 

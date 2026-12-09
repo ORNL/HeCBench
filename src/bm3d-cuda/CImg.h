@@ -5343,7 +5343,7 @@ namespace cimg_library_suffixed {
     template<typename T>
     inline int fread(T *const ptr, const unsigned long nmemb, std::FILE *stream) {
       if (!ptr || nmemb<=0 || !stream)
-        throw CImgArgumentException("cimg::fread(): Invalid reading request of %u %s%s from file %p to buffer %p.",
+        throw CImgArgumentException("cimg::fread(): Invalid reading request of %lu %s%s from file %p to buffer %p.",
                                     nmemb,cimg::type<T>::string(),nmemb>1?"s":"",stream,ptr);
 
       const unsigned long wlimitT = 63*1024*1024, wlimit = wlimitT/sizeof(T);
@@ -5355,7 +5355,7 @@ namespace cimg_library_suffixed {
         to_read-=l_al_read;
       } while (l_to_read==l_al_read && to_read>0);
       if (to_read>0)
-        warn("cimg::fread(): Only %u/%u elements could be read from file.",
+        warn("cimg::fread(): Only %lu/%lu elements could be read from file.",
              al_read,nmemb);
       return al_read;
     }
@@ -5371,7 +5371,7 @@ namespace cimg_library_suffixed {
     template<typename T>
     inline int fwrite(const T *ptr, const unsigned long nmemb, std::FILE *stream) {
       if (!ptr || !stream)
-        throw CImgArgumentException("cimg::fwrite(): Invalid writing request of %u %s%s from buffer %p to file %p.",
+        throw CImgArgumentException("cimg::fwrite(): Invalid writing request of %lu %s%s from buffer %p to file %p.",
                                     nmemb,cimg::type<T>::string(),nmemb>1?"s":"",ptr,stream);
       if (nmemb<=0) return 0;
       const unsigned long wlimitT = 63*1024*1024, wlimit = wlimitT/sizeof(T);
@@ -5383,7 +5383,7 @@ namespace cimg_library_suffixed {
         to_write-=l_al_write;
       } while (l_to_write==l_al_write && to_write>0);
       if (to_write>0)
-        warn("cimg::fwrite(): Only %u/%u elements could be written in file.",
+        warn("cimg::fwrite(): Only %lu/%lu elements could be written in file.",
              al_write,nmemb);
       return al_write;
     }
@@ -39305,9 +39305,9 @@ namespace cimg_library_suffixed {
         assign();
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
-                              "load_pnm(): PNM type 'P%d' found, but type is not supported.",
+                              "load_pnm(): PNM type 'P%d' found in file '%s', but type is not supported.",
                               cimg_instance,
-                              filename?filename:"(FILE*)",ppm_type);
+                              ppm_type,filename?filename:"(FILE*)");
       }
       if (!file) cimg::fclose(nfile);
       return *this;

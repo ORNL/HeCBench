@@ -238,7 +238,7 @@ int main(int argc, char **argv) {
     for (int block_size : block_sizes) {
       printf("Checking block size %d\n", block_size);
       upsample_forward1(d_out, x, B, C, H, W, block_size);
-      validate_result(d_out, out, "out", B * C * (H/2) * (W/2));
+      validate_result(d_out, out, "out", (uint64_t)B * C * (H/2) * (W/2));
     }
     printf("Forward1 pass: all results match\n\n");
 
@@ -256,7 +256,7 @@ int main(int argc, char **argv) {
     for (int block_size : block2D_sizes) {
       printf("Checking block size %d\n", block_size);
       upsample_forward2(d_out, x, B, C, H, W, block_size, block_size);
-      validate_result(d_out, out, "out", B * C * (H/2) * (W/2));
+      validate_result(d_out, out, "out", (uint64_t)B * C * (H/2) * (W/2));
     }
     printf("Forward2 pass: all results match\n\n");
     printf("Forward2 pass benchmarks:\n");

@@ -6,11 +6,11 @@
 double lebesgue_function ( int n, double x[], int nfun, double xfun[] )
 {
   double lmax = 0.0;
-  double *linterp = (double*) malloc ( n * nfun * sizeof ( double ) );
+  double *linterp = (double*) malloc ( (size_t)n * nfun * sizeof ( double ) );
 
   #pragma omp target data map(tofrom: lmax) \
                           map(to: x[0:n], xfun[0:nfun]) \
-                          map(alloc: linterp[0:n * nfun])
+                          map(alloc: linterp[0:(size_t)n * nfun])
   {
     #pragma omp target teams distribute parallel for thread_limit(256) reduction(max:lmax)
     for (int j = 0; j < nfun; j++) {

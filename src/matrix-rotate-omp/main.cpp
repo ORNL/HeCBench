@@ -69,8 +69,8 @@ int main(int argc, char** argv) {
   const int n = atoi(argv[1]);
   const int repeat = atoi(argv[2]);
 
-  float *serial_res = (float*) aligned_alloc(1024, n*n*sizeof(float));
-  float *parallel_res = (float*) aligned_alloc(1024, n*n*sizeof(float));
+  float *serial_res = (float*) aligned_alloc(1024, (size_t)n*n*sizeof(float));
+  float *parallel_res = (float*) aligned_alloc(1024, (size_t)n*n*sizeof(float));
 
   for (int i = 0; i < n; i++)
     for (int j = 0; j < n; j++)

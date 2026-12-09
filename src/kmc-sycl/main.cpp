@@ -14,10 +14,10 @@ void cal_km(struct svm_problem *pecm)
   int len_tv = prob.x[0].dim;
   int ntv = prob.l;
 
-  float *tva = (float*) malloc ( len_tv * ntv* sizeof(float) );
+  float *tva = (float*) malloc ( (size_t)len_tv * ntv* sizeof(float) );
   float *vtm = (float*) malloc ( len_tv * sizeof(float) );
   float *dp  = (float*) malloc ( ntv * sizeof(float) );
-  float *tr_ar = (float*) malloc ( len_tv * ntv* sizeof(float) );
+  float *tr_ar = (float*) malloc ( (size_t)len_tv * ntv* sizeof(float) );
 
   double *tv_sq = (double*) malloc ( ntv * sizeof(double) );
   double *v_f_g = (double*) malloc ( ntv * sizeof(double) );
@@ -63,12 +63,12 @@ void cal_km(struct svm_problem *pecm)
   const float beta = 0;
 
   float *g_tva, *g_vtm, *g_dp;
-  g_tva = sycl::malloc_device<float>(len_tv * ntv, q);
+  g_tva = sycl::malloc_device<float>((size_t)len_tv * ntv, q);
   g_vtm = sycl::malloc_device<float>(len_tv, q);
   g_dp = sycl::malloc_device<float>(ntv, q);
 
   // Copy cpu vector to gpu vector
-  q.memcpy(g_tva, tr_ar, len_tv * ntv * sizeof(float)).wait();
+  q.memcpy(g_tva, tr_ar, (size_t)len_tv * ntv * sizeof(float)).wait();
 
   double time = 0.0;
   for ( trvei = 0; trvei < ntv; trvei++ )

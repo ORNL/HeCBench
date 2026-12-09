@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <chrono>
+#include <climits>
 
 #define SSS     // Runs the Stochastic Shotgun Search
 #define USE_GPU // If uncommented, runs kernels on GPU
@@ -153,9 +154,18 @@ int main(int argc, char *argv[]) {
   strcat(datafile, argv[1]);
   strcat(datafile, ".txt");
   ifstream data(datafile);
-  int n, p;
+  int n = 0, p = 0;
   data >> n;
   data >> p;
+  // myInt is a 16-bit short that stores n, p and the number of edges
+  // ee = p * (p - 1) / 2, so require all of them to fit (this also bounds
+  // every buffer size derived from n, p and ee below).
+  if (!data || n <= 0 || p <= 0 || n > SHRT_MAX ||
+      p > SHRT_MAX || (long long)p * (p - 1) / 2 > SHRT_MAX) {
+    printf("Invalid n=%d p=%d in %s: need 1 <= n <= %d and 1 <= p with "
+           "p*(p-1)/2 <= %d\n", n, p, datafile, SHRT_MAX, SHRT_MAX);
+    return 1;
+  }
   printf("n=%d p=%d\n", n, p);
   Real *X = new Real[n * p];
   for (i = 0; i < n; i++) {

@@ -1327,8 +1327,8 @@ static void redistribute_slab(const complex_t *a,
   MPI_Comm subgrid_cart;
   int subgrid_self;
   int subgrid_nproc;
-  ptrdiff_t d1_slice = d->process_topology_1.n[1] * d->process_topology_1.n[2] * sizeof(complex_t);
-  ptrdiff_t d3_slice = d->process_topology_3.n[1] * d->process_topology_3.n[2] * sizeof(complex_t);
+  ptrdiff_t d1_slice = (ptrdiff_t)d->process_topology_1.n[1] * d->process_topology_1.n[2] * sizeof(complex_t);
+  ptrdiff_t d3_slice = (ptrdiff_t)d->process_topology_3.n[1] * d->process_topology_3.n[2] * sizeof(complex_t);
   
   // exchange data with processes in a 2-d slab of 3-d subdomains
   

@@ -105,18 +105,18 @@ int main(int argc, char** argv){
 
   // Complex data input
   std::complex<double> *inputData =
-      (std::complex<double> *)malloc(N * N * sizeof(std::complex<double>));
+      (std::complex<double> *)malloc((size_t)N * N * sizeof(std::complex<double>));
 
   // FFT result
   std::complex<double> *fftData =
-      (std::complex<double> *)malloc(N * N * sizeof(std::complex<double>));
+      (std::complex<double> *)malloc((size_t)N * N * sizeof(std::complex<double>));
 
   // Real data
-  double * outputData = (double *)malloc(N * N * sizeof(double));
+  double * outputData = (double *)malloc((size_t)N * N * sizeof(double));
 
   // reference output
-  double * inputData_ref = (double *)malloc(N * N * sizeof(double));
-  double * outputData_ref = (double *)malloc(N * N * sizeof(double));
+  double * inputData_ref = (double *)malloc((size_t)N * N * sizeof(double));
+  double * outputData_ref = (double *)malloc((size_t)N * N * sizeof(double));
 
   const int slit_height = 4;
   const int slit_width  = 2;

@@ -36,9 +36,9 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
   float sum;
   unsigned int num_blocks = in / BLOCK_SIZE;
 
-  input_weights_one_dim = (float *) malloc((in + 1)* (hid + 1) * sizeof(float));
-  input_weights_one_dim_r = (float *) malloc((in + 1)* (hid + 1) * sizeof(float));
-  input_weights_prev_one_dim = (float *) malloc((in + 1)* (hid + 1) * sizeof(float));
+  input_weights_one_dim = (float *) malloc((size_t)(in + 1)* (hid + 1) * sizeof(float));
+  input_weights_one_dim_r = (float *) malloc((size_t)(in + 1)* (hid + 1) * sizeof(float));
+  input_weights_prev_one_dim = (float *) malloc((size_t)(in + 1)* (hid + 1) * sizeof(float));
   partial_sum = (float *) malloc(num_blocks * WIDTH * sizeof(float));
 
 

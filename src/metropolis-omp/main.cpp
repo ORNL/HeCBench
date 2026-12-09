@@ -131,7 +131,7 @@ int main(int argc, char **argv){
   /* malloc the data for 'r' replicas on each GPU */
   for (int k = 0; k < rpool; ++k) {
     // offset and sequence approach
-    kernel_gpupcg_setup(pcga + k * N/4, pcgb + k * N/4, N/4, seed + N/4 * k, k);
+    kernel_gpupcg_setup(pcga + k * N/4, pcgb + k * N/4, N/4, seed + (uint64_t)(N/4) * k, k);
   }
 
   /* host memory setup for each replica */

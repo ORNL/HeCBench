@@ -32,7 +32,7 @@ uchar4 *build_pixels(const unsigned char *imgv, int w, int h){
 }
 
 unsigned char *flatten_pixels(uchar4 *pixels, int w, int h, int new_w){
-  unsigned char *flattened = (unsigned char*)malloc(3*new_w*h*sizeof(unsigned char));
+  unsigned char *flattened = (unsigned char*)malloc((size_t)3*new_w*h*sizeof(unsigned char));
   for(int i = 0; i < h; i++){
     for(int j = 0; j < new_w; j++){
       uchar4 pix = pixels[i*w + j];

@@ -226,8 +226,8 @@ void BezierCPU(const XYZ *inp, XYZ *outp, const int NI, const int NJ, const int 
 
 void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, const Params &p) {
 
-  XYZ *cpu_out = (XYZ *)malloc(out_size_i * out_size_j * sizeof(XYZ));
-  XYZ *gpu_out = (XYZ *)malloc(out_size_i * out_size_j * sizeof(XYZ));
+  XYZ *cpu_out = (XYZ *)malloc((size_t)out_size_i * out_size_j * sizeof(XYZ));
+  XYZ *gpu_out = (XYZ *)malloc((size_t)out_size_i * out_size_j * sizeof(XYZ));
 
   // CPU run
   auto start = std::chrono::steady_clock::now();
@@ -237,7 +237,7 @@ void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, 
   std::cout << "host execution time: " << time << " ms" << std::endl;
 
   #pragma omp target data map(to: in[0:(in_size_i+1)*(in_size_j+1)]) \
-                          map(from: gpu_out [0:out_size_i*out_size_j])
+                          map(from: gpu_out [0:(size_t)out_size_i*out_size_j])
   {
     auto kstart = std::chrono::steady_clock::now();
 
@@ -278,7 +278,7 @@ void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, 
 int main(int argc, char **argv) {
 
   const Params p(argc, argv);
-  int in_size   = (p.in_size_i + 1) * (p.in_size_j + 1) * sizeof(XYZ);
+  size_t in_size = (size_t)(p.in_size_i + 1) * (p.in_size_j + 1) * sizeof(XYZ);
   //int out_size  = p.out_size_i * p.out_size_j * sizeof(XYZ);
 
   // load data into h_in

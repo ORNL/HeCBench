@@ -267,12 +267,12 @@ int main(int argc, char* argv[]) {
          seqLength, numLayers, hiddenSize, miniBatch);
 
   int numElements = hiddenSize * miniBatch;
-  float *testOutputi = (float*)malloc(numElements * seqLength  * sizeof(float));
-  float *testOutputh = (float*)malloc(numElements * numLayers  * sizeof(float));
-  float *testOutputc = (float*)malloc(numElements * numLayers  * sizeof(float));
-  float *testOutputi_ref = (float*)malloc(numElements * seqLength  * sizeof(float));
-  float *testOutputh_ref = (float*)malloc(numElements * numLayers  * sizeof(float));
-  float *testOutputc_ref = (float*)malloc(numElements * numLayers  * sizeof(float));
+  float *testOutputi = (float*)malloc((size_t)numElements * seqLength  * sizeof(float));
+  float *testOutputh = (float*)malloc((size_t)numElements * numLayers  * sizeof(float));
+  float *testOutputc = (float*)malloc((size_t)numElements * numLayers  * sizeof(float));
+  float *testOutputi_ref = (float*)malloc((size_t)numElements * seqLength  * sizeof(float));
+  float *testOutputh_ref = (float*)malloc((size_t)numElements * numLayers  * sizeof(float));
+  float *testOutputc_ref = (float*)malloc((size_t)numElements * numLayers  * sizeof(float));
 
   double time = 0.0;
 

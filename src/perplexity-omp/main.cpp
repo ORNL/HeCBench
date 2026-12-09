@@ -103,9 +103,9 @@ int main(int argc, char* argv[]) {
   const float tol = 1e-8f;     // tolerance
 
   srand(123); 
-  std::vector<float> data(n * n_nbrs);
-  std::vector<float> h_data(n * n_nbrs);
-  std::vector<float> distance(n * n_nbrs);
+  std::vector<float> data((size_t)n * n_nbrs);
+  std::vector<float> h_data((size_t)n * n_nbrs);
+  std::vector<float> distance((size_t)n * n_nbrs);
   for (int i = 0; i < n * n_nbrs; i++) {
     distance[i] = rand() / (float)RAND_MAX;
   }

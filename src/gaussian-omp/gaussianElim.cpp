@@ -70,7 +70,7 @@ int main(int argc, char *argv[]) {
     fp = fopen(filename, "r");
     fscanf(fp, "%d", &size);
 
-    a = (float *) malloc(size * size * sizeof(float));
+    a = (float *) malloc((size_t)size * size * sizeof(float));
     InitMat(fp,size, a, size, size);
 
     b = (float *) malloc(size * sizeof(float));
@@ -80,7 +80,7 @@ int main(int argc, char *argv[]) {
   }
   else
   {
-    a = (float *) malloc(size * size * sizeof(float));
+    a = (float *) malloc((size_t)size * size * sizeof(float));
     init_matrix(a, size);
 
     b = (float *) malloc(size * sizeof(float));
@@ -97,19 +97,19 @@ int main(int argc, char *argv[]) {
   }
 
   // create the solution matrix
-  m = (float *) malloc(size * size * sizeof(float));
+  m = (float *) malloc((size_t)size * size * sizeof(float));
   InitPerRun(size,m);
 
   // create a new vector to hold the final answer
   finalVec = (float *) malloc(size * sizeof(float));
 
   // verification
-  float* a_host = (float *) malloc(size * size * sizeof(float));
-  memcpy(a_host, a, size * size * sizeof(float));
+  float* a_host = (float *) malloc((size_t)size * size * sizeof(float));
+  memcpy(a_host, a, (size_t)size * size * sizeof(float));
   float* b_host = (float *) malloc(size * sizeof(float));
   memcpy(b_host, b, size*sizeof(float));
-  float* m_host = (float *) malloc(size * size * sizeof(float));
-  memcpy(m_host, m, size*size*sizeof(float));
+  float* m_host = (float *) malloc((size_t)size * size * sizeof(float));
+  memcpy(m_host, m, (size_t)size*size*sizeof(float));
   float* finalVec_host = (float *) malloc(size * sizeof(float));
 
   // Compute the reference on a host
@@ -172,7 +172,7 @@ int main(int argc, char *argv[]) {
  **------------------------------------------------------
  */
 void ForwardSub(float *a, float *b, float *m, int size, int timing) {
-  #pragma omp target data map(tofrom: a[0:size*size], b[0:size], m[0:size*size])
+  #pragma omp target data map(tofrom: a[0:(size_t)size*size], b[0:size], m[0:(size_t)size*size])
   {
     auto start = std::chrono::steady_clock::now();
 

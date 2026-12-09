@@ -107,7 +107,7 @@ int main(int argc, char* argv[])
   float* h_cum_log_probs    = (float*) malloc(batch_size        * sizeof(float));
   float* h_cum_log_probs_ref= (float*) malloc(batch_size        * sizeof(float));
   int*   h_lengths          = (int*)   malloc(batch_size        * sizeof(int));
-  int*   h_ids              = (int*)   malloc(batch_size * max_length * sizeof(int));
+  int*   h_ids              = (int*)   malloc((size_t)batch_size * max_length * sizeof(int));
 
   std::default_random_engine g(123);
   std::uniform_real_distribution<float> distr(-6.f, 6.f);
@@ -123,7 +123,7 @@ int main(int argc, char* argv[])
   const int block_size = vocab_size < 1024 ? (vocab_size + 31) / 32 * 32 : 1024;
 
   #pragma omp target data map(to:   h_logits[0:logits_size], \
-                                    h_ids[0:batch_size*max_length], \
+                                    h_ids[0:(size_t)batch_size*max_length], \
                                     h_lengths[0:batch_size]) \
                           map(alloc: h_log_probs[0:log_probs_size], \
                                      h_cum_log_probs[0:batch_size])

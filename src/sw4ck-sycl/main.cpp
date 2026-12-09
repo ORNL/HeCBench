@@ -105,7 +105,7 @@ int main(int argc, char *argv[]) {
   //
   // Allocate device memory explictly
   //
-  int size = (6 + 384 + 24 + 48 + 6 + 384 + 6 + 6);
+  size_t size = (6 + 384 + 24 + 48 + 6 + 384 + 6 + 6);
   float_sw4 *cof_ptr = (float_sw4*) malloc (sizeof(float_sw4) * size);
   for (int i = 0; i < size; i++) cof_ptr[i] = i / 1000.0;
 
@@ -130,7 +130,7 @@ int main(int argc, char *argv[]) {
   for (int i = 0; i < ndata; i++) {
     int* optr = onesided[i];
     float_sw4* alpha_ptr = arrays[i]["a_AlphaVE_0"]->m_data;
-    size = arrays[i]["a_AlphaVE_0"]->m_nc *
+    size = (size_t)arrays[i]["a_AlphaVE_0"]->m_nc *
            arrays[i]["a_AlphaVE_0"]->m_ni *
            arrays[i]["a_AlphaVE_0"]->m_nj *
            arrays[i]["a_AlphaVE_0"]->m_nk * sizeof(float_sw4);
@@ -139,7 +139,7 @@ int main(int argc, char *argv[]) {
     q.memcpy(d_alpha_ptr, alpha_ptr, size);
 
     float_sw4* mua_ptr = arrays[i]["mMuVE_0"]->m_data;
-    size = arrays[i]["mMuVE_0"]->m_nc *
+    size = (size_t)arrays[i]["mMuVE_0"]->m_nc *
            arrays[i]["mMuVE_0"]->m_ni *
            arrays[i]["mMuVE_0"]->m_nj *
            arrays[i]["mMuVE_0"]->m_nk * sizeof(float_sw4);
@@ -148,7 +148,7 @@ int main(int argc, char *argv[]) {
     q.memcpy(d_mua_ptr, mua_ptr, size);
 
     float_sw4* lambdaa_ptr = arrays[i]["mLambdaVE_0"]->m_data;
-    size = arrays[i]["mLambdaVE_0"]->m_nc *
+    size = (size_t)arrays[i]["mLambdaVE_0"]->m_nc *
            arrays[i]["mLambdaVE_0"]->m_ni *
            arrays[i]["mLambdaVE_0"]->m_nj *
            arrays[i]["mLambdaVE_0"]->m_nk * sizeof(float_sw4);
@@ -157,7 +157,7 @@ int main(int argc, char *argv[]) {
     q.memcpy(d_lambdaa_ptr, lambdaa_ptr, size);
 
     float_sw4* met_ptr = arrays[i]["mMetric"]->m_data;
-    size = arrays[i]["mMetric"]->m_nc *
+    size = (size_t)arrays[i]["mMetric"]->m_nc *
            arrays[i]["mMetric"]->m_ni *
            arrays[i]["mMetric"]->m_nj *
            arrays[i]["mMetric"]->m_nk * sizeof(float_sw4);
@@ -166,7 +166,7 @@ int main(int argc, char *argv[]) {
     q.memcpy(d_met_ptr, met_ptr, size);
 
     float_sw4* jac_ptr = arrays[i]["mJ"]->m_data;
-    size = arrays[i]["mJ"]->m_nc *
+    size = (size_t)arrays[i]["mJ"]->m_nc *
            arrays[i]["mJ"]->m_ni *
            arrays[i]["mJ"]->m_nj *
            arrays[i]["mJ"]->m_nk * sizeof(float_sw4);
@@ -176,7 +176,7 @@ int main(int argc, char *argv[]) {
 
     float_sw4* uacc_ptr = arrays[i]["a_Uacc"]->m_data;
     // will initialize uacc content for each kernel run
-    int uacc_size = arrays[i]["a_Uacc"]->m_nc *
+    size_t uacc_size = (size_t)arrays[i]["a_Uacc"]->m_nc *
                     arrays[i]["a_Uacc"]->m_ni *
                     arrays[i]["a_Uacc"]->m_nj *
                     arrays[i]["a_Uacc"]->m_nk * sizeof(float_sw4);
@@ -222,7 +222,7 @@ int main(int argc, char *argv[]) {
     std::cout << "\nAverage execution time of sw4ck kernels: "
               << (time * 1e-6f) / repeat << " milliseconds\n\n";
 
-    size = arrays[i]["a_Uacc"]->m_nc *
+    size = (size_t)arrays[i]["a_Uacc"]->m_nc *
            arrays[i]["a_Uacc"]->m_ni *
            arrays[i]["a_Uacc"]->m_nj *
            arrays[i]["a_Uacc"]->m_nk * sizeof(float_sw4);

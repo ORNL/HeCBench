@@ -104,10 +104,10 @@ int main(int argc, char **argv){
   const int max_cols = max_cols_t + 1;
   const int penalty = penalty_t;
 
-  int *reference = (int *)malloc( max_rows * max_cols * sizeof(int) );
+  int *reference = (int *)malloc( (size_t)max_rows * max_cols * sizeof(int) );
   // host and device results
-  int *h_input_itemsets = (int *)malloc( max_rows * max_cols * sizeof(int) );
-  int *input_itemsets = (int *)malloc( max_rows * max_cols * sizeof(int) );
+  int *h_input_itemsets = (int *)malloc( (size_t)max_rows * max_cols * sizeof(int) );
+  int *input_itemsets = (int *)malloc( (size_t)max_rows * max_cols * sizeof(int) );
 
   srand(7);
 
@@ -318,7 +318,7 @@ int main(int argc, char **argv){
 
   // verify
   nw_host(h_input_itemsets, reference, max_cols, penalty);
-  int err = memcmp(input_itemsets, h_input_itemsets, max_cols * max_rows * sizeof(int));
+  int err = memcmp(input_itemsets, h_input_itemsets, (size_t)max_cols * max_rows * sizeof(int));
   printf("%s\n", err ? "FAIL" : "PASS");
 
 #ifdef TRACEBACK

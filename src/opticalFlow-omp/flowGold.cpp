@@ -199,8 +199,8 @@ void ComputeFlowGold(const float *I0, const float *I1, int width, int height,
     int nw = pW[currentLevel] / 2;
     int nh = pH[currentLevel] / 2;
     int ns = iAlignUp(nw);
-    pI0[currentLevel - 1] = new float[ns * nh];
-    pI1[currentLevel - 1] = new float[ns * nh];
+    pI0[currentLevel - 1] = new float[(size_t)ns * nh];
+    pI1[currentLevel - 1] = new float[(size_t)ns * nh];
 
     Downscale(pI0[currentLevel], pW[currentLevel], pH[currentLevel],
               pS[currentLevel], nw, nh, ns, (float *)pI0[currentLevel - 1]);
@@ -212,8 +212,8 @@ void ComputeFlowGold(const float *I0, const float *I1, int width, int height,
     pS[currentLevel - 1] = ns;
   }
 
-  memset(u, 0, stride * height * sizeof(float));
-  memset(v, 0, stride * height * sizeof(float));
+  memset(u, 0, (size_t)stride * height * sizeof(float));
+  memset(v, 0, (size_t)stride * height * sizeof(float));
 
   for (; currentLevel < nLevels; ++currentLevel) {
     for (int warpIter = 0; warpIter < nWarpIters; ++warpIter) {

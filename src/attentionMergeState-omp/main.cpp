@@ -121,7 +121,7 @@ void merge_attn_states_kernel(
             const float s_scale = s_exp / out_se;
 
             // write output
-            const uint64_t base = t * num_heads * head_size + h * head_size;
+            const uint64_t base = t * num_heads * head_size + static_cast<uint64_t>(h) * head_size;
             #pragma omp parallel for
             for (int d = 0; d < head_size; ++d) {
                 float sum = to_float(prefix_output[base + d]) * p_scale +
@@ -171,7 +171,7 @@ void merge_attn_states_kernel2(
         const uint32_t pack_offset = pack_idx * pack_size;
 
         // [NUM_TOKENS, NUM_HEADS, HEAD_SIZE]
-        const uint64_t head_offset = token_idx * num_heads * head_size + head_idx * head_size;
+        const uint64_t head_offset = token_idx * num_heads * head_size + static_cast<uint64_t>(head_idx) * head_size;
         const scalar_t* prefix_head_ptr = prefix_output + head_offset;
         const scalar_t* suffix_head_ptr = suffix_output + head_offset;
               scalar_t* output_head_ptr = output + head_offset;

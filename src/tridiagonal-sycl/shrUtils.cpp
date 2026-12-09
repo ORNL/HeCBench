@@ -1115,7 +1115,7 @@ shrBOOL loadPPM(const char* file, unsigned char** data,
   }
 
   // read and close file
-  if (fread(*data, sizeof(unsigned char), width * height * *channels, fp) != width * height * *channels)
+  if (fread(*data, sizeof(unsigned char), (size_t)width * height * *channels, fp) != (size_t)width * height * *channels)
   {
     fclose(fp);
     std::cerr << "loadPPM() : Invalid image." << std::endl;

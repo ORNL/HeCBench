@@ -130,9 +130,9 @@ double tsne::RunTsne(tsne::Options& opt)
     // TODO: Pre-determine GPU/CPU memory requirements, since we will know them ahead of time, and can estimate
     // if you're going to run out of GPU memory
     // TODO: Investigate what it takes to use unified memory + Async fetch and execution
-    long*  knn_indices      = new long[ num_points * num_neighbors];
-    float* knn_distances    = new float[num_points * num_neighbors];
-    memset(knn_distances, 0.0f, num_points * num_neighbors * sizeof(float));
+    long*  knn_indices      = new long[ (size_t)num_points * num_neighbors];
+    float* knn_distances    = new float[(size_t)num_points * num_neighbors];
+    memset(knn_distances, 0.0f, (size_t)num_points * num_neighbors * sizeof(float));
 
     if (opt.verbosity > 0) {
         std::cout << "done.\nKNN Load...\n" << std::flush;
@@ -170,9 +170,9 @@ double tsne::RunTsne(tsne::Options& opt)
     START_IL_TIMER();
 #endif
 
-    auto knn_indices_device = sycl::malloc_device<long>(num_points * num_neighbors, q);
-    auto pij_indices_device = sycl::malloc_device<int >(num_points * num_neighbors, q);
-    q.memcpy(knn_indices_device, knn_indices, num_points * num_neighbors * sizeof(long));
+    auto knn_indices_device = sycl::malloc_device<long>((size_t)num_points * num_neighbors, q);
+    auto pij_indices_device = sycl::malloc_device<int >((size_t)num_points * num_neighbors, q);
+    q.memcpy(knn_indices_device, knn_indices, (size_t)num_points * num_neighbors * sizeof(long));
     q.wait_and_throw();
 
     tsne::utils::PostprocessNeighborIndices(    // pij_indices_device[i] = (int)knn_indices_device
@@ -183,8 +183,8 @@ double tsne::RunTsne(tsne::Options& opt)
         q);
 
     // Max-norm the distances to avoid exponentiating by large numbers
-    auto knn_distances_device = sycl::malloc_device<float>(num_points * num_neighbors, q);
-    q.memcpy(knn_distances_device, knn_distances, num_points * num_neighbors * sizeof(float));
+    auto knn_distances_device = sycl::malloc_device<float>((size_t)num_points * num_neighbors, q);
+    q.memcpy(knn_distances_device, knn_distances, (size_t)num_points * num_neighbors * sizeof(float));
     q.wait_and_throw();
     tsne::utils::MaxNormalizeDeviceVector(      // divide by max abs value
         knn_distances_device,           // input and output
@@ -204,7 +204,7 @@ double tsne::RunTsne(tsne::Options& opt)
 #endif
 
     // Search Perplexity
-    auto pij_nonsymmetric_device = sycl::malloc_device<float>(num_points * num_neighbors, q);
+    auto pij_nonsymmetric_device = sycl::malloc_device<float>((size_t)num_points * num_neighbors, q);
     tsne::SearchPerplexity(
         pij_nonsymmetric_device,    // output
         knn_distances_device,       // input
@@ -230,7 +230,7 @@ double tsne::RunTsne(tsne::Options& opt)
 #endif
 
     // Symmetrize the pij matrix
-    auto pij_symmetric_device = sycl::malloc_device<float>(num_points * num_neighbors, q);
+    auto pij_symmetric_device = sycl::malloc_device<float>((size_t)num_points * num_neighbors, q);
     tsne::utils::SymmetrizeMatrixV2(
         pij_symmetric_device,       // output
         pij_nonsymmetric_device,    // input
@@ -258,7 +258,7 @@ double tsne::RunTsne(tsne::Options& opt)
     auto old_forces_device          = sycl::malloc_device<float>(opt.num_points * 2,             q);
     auto ones_device                = sycl::malloc_device<float>(opt.num_points * 2,             q);
     auto normalization_vec_device   = sycl::malloc_device<float>(opt.num_points,                 q);
-    auto pij_workspace_device       = sycl::malloc_device<float>(num_points * num_neighbors * 2, q);
+    auto pij_workspace_device       = sycl::malloc_device<float>((size_t)num_points * num_neighbors * 2, q);
 
     q.fill(gains_device,             1.0f, opt.num_points * 2);
     q.fill(old_forces_device,        0.0f, opt.num_points * 2);

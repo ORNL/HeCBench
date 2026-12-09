@@ -94,7 +94,7 @@ int main(int argc, char* argv []) {
   //   RESIZE IMAGE (ASSUMING COLUMN MAJOR STORAGE OF image_orig)
   //================================================================================80
 
-  Ne = Nr*Nc;
+  Ne = (long)Nr*Nc;
 
   image = (FP*)malloc(sizeof(FP) * Ne);
 
@@ -111,7 +111,7 @@ int main(int argc, char* argv []) {
   c2     = Nc - 1; // right column index of ROI
 
   // ROI image size
-  NeROI = (r2-r1+1)*(c2-c1+1);                      // number of elements in ROI, ROI size
+  NeROI = (long)(r2-r1+1)*(c2-c1+1);                      // number of elements in ROI, ROI size
 
   // allocate variables for surrounding pixels
   mem_size_i = sizeof(int) * Nr;                      //

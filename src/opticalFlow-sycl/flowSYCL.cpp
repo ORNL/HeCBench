@@ -86,7 +86,7 @@ void ComputeFlowCUDA(const float *I0, const float *I1, int width, int height,
   float *d_nu;
   float *d_nv;
 
-  const int dataSize = stride * height * sizeof(float);
+  const size_t dataSize = (size_t)stride * height * sizeof(float);
 
   CHECK_ERROR(d_tmp = (float *)sycl::malloc_device(dataSize, q));
   CHECK_ERROR(d_du0 = (float *)sycl::malloc_device(dataSize, q));
@@ -123,9 +123,9 @@ void ComputeFlowCUDA(const float *I0, const float *I1, int width, int height,
     int ns = iAlignUp(nw);
 
     CHECK_ERROR(*(pI0 + currentLevel - 1) = (const float *)sycl::malloc_device(
-                                             ns * nh * sizeof(float), q));
+                                             (size_t)ns * nh * sizeof(float), q));
     CHECK_ERROR(*(pI1 + currentLevel - 1) = (const float *)sycl::malloc_device(
-                                             ns * nh * sizeof(float), q));
+                                             (size_t)ns * nh * sizeof(float), q));
 
     Downscale(pI0[currentLevel], pW[currentLevel], pH[currentLevel],
               pS[currentLevel], nw, nh, ns, (float *)pI0[currentLevel - 1], q);
@@ -138,8 +138,8 @@ void ComputeFlowCUDA(const float *I0, const float *I1, int width, int height,
     pS[currentLevel - 1] = ns;
   }
 
-  CHECK_ERROR(q.memset(d_u, 0, stride * height * sizeof(float)));
-  CHECK_ERROR(q.memset(d_v, 0, stride * height * sizeof(float)));
+  CHECK_ERROR(q.memset(d_u, 0, dataSize));
+  CHECK_ERROR(q.memset(d_v, 0, dataSize));
   CHECK_ERROR(q.wait());
 
   // compute flow

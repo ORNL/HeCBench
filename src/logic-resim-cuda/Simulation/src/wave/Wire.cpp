@@ -13,7 +13,7 @@ mWire::addSignal(char* c, tUnit time) {
     size_t s = 0;
     while (*(c+s) != ' ') ++s;
 
-    unsigned short ei = 0;
+    size_t ei = 0;
     for (;ei<Size-s;++ei)
         HisList[ei]->push_back(time, extend);
     for (;ei<Size;++c, ++ei)

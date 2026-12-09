@@ -50,9 +50,9 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   const int Hout = Hin-K+1;
   const int Wout = Win-K+1;
 
-  size_t X_size = N * C * Hin * Win;
-  size_t W_size = M * C * K * K;
-  size_t Y_size = N * M * Hout * Wout;
+  size_t X_size = (size_t)N * C * Hin * Win;
+  size_t W_size = (size_t)M * C * K * K;
+  size_t Y_size = (size_t)N * M * Hout * Wout;
   size_t X_bytes = X_size * sizeof(T);
   size_t W_bytes = W_size * sizeof(T);
   size_t Y_bytes = Y_size * sizeof(T);

@@ -21,17 +21,17 @@ SimulationData initialize_simulation( Input input )
 	// Prepare full resonance grid
 	printf("Generating resonance parameter grid...\n");
 	SD.poles = generate_poles( input, SD.n_poles, &seed, &SD.max_num_poles );
-	SD.length_poles = input.n_nuclides * SD.max_num_poles;
+	SD.length_poles = (unsigned long)input.n_nuclides * SD.max_num_poles;
 
 	// Prepare full Window grid
 	printf("Generating window parameter grid...\n");
 	SD.windows = generate_window_params( input, SD.n_windows, SD.n_poles, &seed, &SD.max_num_windows);
-	SD.length_windows = input.n_nuclides * SD.max_num_windows;
+	SD.length_windows = (unsigned long)input.n_nuclides * SD.max_num_windows;
 
 	// Prepare 0K Resonances
 	printf("Generating 0K l_value data...\n");
 	SD.pseudo_K0RS = generate_pseudo_K0RS( input, &seed );
-	SD.length_pseudo_K0RS = input.n_nuclides * input.numL;
+	SD.length_pseudo_K0RS = (unsigned long)input.n_nuclides * input.numL;
 
 	return SD;
 }
@@ -98,7 +98,7 @@ Pole * generate_poles( Input input, int * n_poles, uint64_t * seed, int * max_nu
 	*max_num_poles = max_poles;
 
 	// Allocating 2D matrix as a 1D contiguous vector
-	Pole * R = (Pole *) malloc( input.n_nuclides * max_poles * sizeof(Pole));
+	Pole * R = (Pole *) malloc( (size_t)input.n_nuclides * max_poles * sizeof(Pole));
 	
 	// fill with data
 	for( int i = 0; i < input.n_nuclides; i++ )
@@ -144,7 +144,7 @@ Window * generate_window_params( Input input, int * n_windows, int * n_poles, ui
 	*max_num_windows = max_windows;
 
 	// Allocating 2D contiguous matrix
-	Window * R = (Window *) malloc( input.n_nuclides * max_windows * sizeof(Window));
+	Window * R = (Window *) malloc( (size_t)input.n_nuclides * max_windows * sizeof(Window));
 	
 	// fill with data
 	for( int i = 0; i < input.n_nuclides; i++ )
@@ -175,7 +175,7 @@ Window * generate_window_params( Input input, int * n_windows, int * n_poles, ui
 
 double * generate_pseudo_K0RS( Input input, uint64_t * seed )
 {
-	double * R = (double *) malloc( input.n_nuclides * input.numL * sizeof(double));
+	double * R = (double *) malloc( (size_t)input.n_nuclides * input.numL * sizeof(double));
 
 	for( int i = 0; i < input.n_nuclides; i++)
 		for( int j = 0; j < input.numL; j++ )

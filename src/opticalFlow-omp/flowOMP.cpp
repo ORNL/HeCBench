@@ -21,7 +21,7 @@ void ComputeFlowOMP(const float *I0, const float *I1, int width, int height,
   int *pH = new int[nLevels];
   int *pS = new int[nLevels];
 
-  const int pixelCount = stride * height;
+  const size_t pixelCount = (size_t)stride * height;
 
   float *d_tmp = new float[pixelCount];
   float *d_du0 = new float[pixelCount];
@@ -69,10 +69,10 @@ void ComputeFlowOMP(const float *I0, const float *I1, int width, int height,
     int nh = pH[currentLevel] / 2;
     int ns = iAlignUp(nw);
 
-    pI0[currentLevel-1] = new float [ns * nh];
-    pI1[currentLevel-1] = new float [ns * nh];
-    #pragma omp target enter data map(alloc : pI0[currentLevel-1][0:ns*nh])
-    #pragma omp target enter data map(alloc : pI1[currentLevel-1][0:ns*nh])
+    pI0[currentLevel-1] = new float [(size_t)ns * nh];
+    pI1[currentLevel-1] = new float [(size_t)ns * nh];
+    #pragma omp target enter data map(alloc : pI0[currentLevel-1][0:(size_t)ns*nh])
+    #pragma omp target enter data map(alloc : pI1[currentLevel-1][0:(size_t)ns*nh])
 
     Downscale(pI0[currentLevel], pW[currentLevel], pH[currentLevel],
               pS[currentLevel], nw, nh, ns, pI0[currentLevel-1]);
@@ -84,7 +84,7 @@ void ComputeFlowOMP(const float *I0, const float *I1, int width, int height,
   }
 
   #pragma omp target teams distribute parallel for
-  for (int i = 0; i < pixelCount; i++) {
+  for (size_t i = 0; i < pixelCount; i++) {
     d_u[i] = 0;
     d_v[i] = 0;
   }
@@ -92,7 +92,7 @@ void ComputeFlowOMP(const float *I0, const float *I1, int width, int height,
   for (; currentLevel < nLevels; ++currentLevel) {
     for (int warpIter = 0; warpIter < nWarpIters; ++warpIter) {
       #pragma omp target teams distribute parallel for
-      for (int i = 0; i < pixelCount; i++) {
+      for (size_t i = 0; i < pixelCount; i++) {
         d_du0[i] = 0;
         d_dv0[i] = 0;
         d_du1[i] = 0;

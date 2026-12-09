@@ -95,7 +95,7 @@ int main(int argc, char** argv)
   //Reserved sizes
   const int width = image.width();
   const int height = image.height();
-  size_t image_size = width * height;
+  size_t image_size = (size_t)width * height;
 
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());

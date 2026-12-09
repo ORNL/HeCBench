@@ -106,8 +106,8 @@ int main(int argc, char* argv[]) {
   const int height = atoi(argv[2]); 
   const int repeat = atoi(argv[3]); 
 
-  const int input_bytes = width * height * sizeof(char);
-  const int output_bytes = width * height * sizeof(float);
+  const size_t input_bytes = (size_t)width * height * sizeof(char);
+  const size_t output_bytes = (size_t)width * height * sizeof(float);
   char* input = (char*) malloc (input_bytes);
   float* output = (float*) malloc (output_bytes);
   float* output_ref = (float*) malloc (output_bytes);

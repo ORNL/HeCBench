@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
         std::vector<tile> tiles = splitToTiles(d->cardinality, partition);
         std::vector<tile_pair> runs = findTilePairs(d->cardinality, partition);
 
-        size_t combinations = partition * partition;
+        size_t combinations = (size_t)partition * partition;
 
         unsigned long long outputMemory = runs.size() * combinations * sizeof(float);
 
@@ -107,11 +107,11 @@ int main(int argc, char** argv) {
 
 
         std::vector<float> counts(runs.size() * combinations);
-        float* hostInput = new float[d->universe * partition];
-        float* hostInvInput = new float[d->universe * partition];
+        float* hostInput = new float[(size_t)d->universe * partition];
+        float* hostInvInput = new float[(size_t)d->universe * partition];
 
-        memset(hostInput, 0, d->universe * partition * sizeof(float));
-        memset(hostInvInput, 0, d->universe * partition * sizeof(float));
+        memset(hostInput, 0, (size_t)d->universe * partition * sizeof(float));
+        memset(hostInvInput, 0, (size_t)d->universe * partition * sizeof(float));
 
         HostTimer hostTimer;
         Interval* device_offload = hostTimer.add("Device offload");
@@ -120,8 +120,8 @@ int main(int argc, char** argv) {
         float* devInvInput;
         float* devOutput;
 
-        errorCheck(hipMalloc((void**) &devInput, d->universe * partition * sizeof(float)))
-        errorCheck(hipMalloc((void**) &devInvInput, d->universe * partition * sizeof(float)))
+        errorCheck(hipMalloc((void**) &devInput, (size_t)d->universe * partition * sizeof(float)))
+        errorCheck(hipMalloc((void**) &devInvInput, (size_t)d->universe * partition * sizeof(float)))
         errorCheck(hipMalloc((void**) &devOutput, combinations * sizeof(float)))
 
         hipblasHandle_t handle;
@@ -136,13 +136,13 @@ int main(int argc, char** argv) {
 
             populateBinaryMatrix(hostInput, d, A.start, A.end);
 
-            errorCheck(hipMemcpy(devInput, hostInput, d->universe * partition * sizeof(float), hipMemcpyHostToDevice))
+            errorCheck(hipMemcpy(devInput, hostInput, (size_t)d->universe * partition * sizeof(float), hipMemcpyHostToDevice))
 
             for (unsigned int j = i; j < tiles.size(); ++j) {
                 tile& B = tiles[j];
                 populateBinaryTransposeMatrix(hostInvInput, d, partition, B.start, B.end);
 
-                errorCheck(hipMemcpy(devInvInput, hostInvInput, d->universe * partition * sizeof(float), hipMemcpyHostToDevice))
+                errorCheck(hipMemcpy(devInvInput, hostInvInput, (size_t)d->universe * partition * sizeof(float), hipMemcpyHostToDevice))
 
                 auto status = hipblasSgemm(handle, HIPBLAS_OP_N, HIPBLAS_OP_N,
                                            B.length, A.length, d->universe,
@@ -155,12 +155,12 @@ int main(int argc, char** argv) {
                                       hipMemcpyDeviceToHost))
 
                 // clear binary matrix to ensure correctness
-                memset(hostInvInput, 0, d->universe * partition * sizeof(float));
+                memset(hostInvInput, 0, (size_t)d->universe * partition * sizeof(float));
 
                 iter++;
             }
             // clear binary matrix to ensure correctness
-            memset(hostInput, 0, d->universe * partition * sizeof(float));
+            memset(hostInput, 0, (size_t)d->universe * partition * sizeof(float));
         }
 
         errorCheck(hipFree(devInput))

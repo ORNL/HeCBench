@@ -45,7 +45,7 @@ int main(int argc, char **argv)
   int block_snp = 64;
 
   srand(100);
-  unsigned char *SNP_Data = mem_alloc<unsigned char>(64, num_pac * num_snp);
+  unsigned char *SNP_Data = mem_alloc<unsigned char>(64, (size_t)num_pac * num_snp);
   unsigned char *Ph_Data = mem_alloc<unsigned char>(64, num_pac);
 
   // generate SNPs between 0 and 2
@@ -57,7 +57,7 @@ int main(int argc, char **argv)
   for(int i = 0; i < num_pac; i++) Ph_Data[i] = rand() % 2;
 
   // transpose the SNP data
-  unsigned char *SNP_Data_trans = mem_alloc<unsigned char>(64, num_pac * num_snp);
+  unsigned char *SNP_Data_trans = mem_alloc<unsigned char>(64, (size_t)num_pac * num_snp);
 
   for (i = 0; i < num_pac; i++) 
     for(j = 0; j < num_snp; j++) 
@@ -73,10 +73,10 @@ int main(int argc, char **argv)
   int PP_zeros = ceil((1.0*(num_pac - phen_ones))/32.0);
   int PP_ones = ceil((1.0*phen_ones)/32.0);
 
-  unsigned int *bin_data_zeros = mem_alloc<unsigned int>(64, num_snp * PP_zeros * 2);
-  unsigned int *bin_data_ones = mem_alloc<unsigned int>(64, num_snp * PP_ones * 2);
-  memset(bin_data_zeros, 0, num_snp*PP_zeros*2*sizeof(unsigned int));
-  memset(bin_data_ones, 0, num_snp*PP_ones*2*sizeof(unsigned int));
+  unsigned int *bin_data_zeros = mem_alloc<unsigned int>(64, (size_t)num_snp * PP_zeros * 2);
+  unsigned int *bin_data_ones = mem_alloc<unsigned int>(64, (size_t)num_snp * PP_ones * 2);
+  memset(bin_data_zeros, 0, (size_t)num_snp*PP_zeros*2*sizeof(unsigned int));
+  memset(bin_data_ones, 0, (size_t)num_snp*PP_ones*2*sizeof(unsigned int));
 
   for(i = 0; i < num_snp; i++)
   {
@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     mask_ones = mask_ones >> 1;
 
   // transpose the binary data structures
-  unsigned int* bin_data_ones_trans = mem_alloc<unsigned int>(64, num_snp * PP_ones * 2);
+  unsigned int* bin_data_ones_trans = mem_alloc<unsigned int>(64, (size_t)num_snp * PP_ones * 2);
 
   for(i = 0; i < num_snp; i++)
     for(j = 0; j < PP_ones; j++)
@@ -134,7 +134,7 @@ int main(int argc, char **argv)
       bin_data_ones_trans[(j * num_snp + i) * 2 + 1] = bin_data_ones[(i * PP_ones + j) * 2 + 1];
     }
 
-  unsigned int* bin_data_zeros_trans = mem_alloc<unsigned int>(64, num_snp * PP_zeros * 2);
+  unsigned int* bin_data_zeros_trans = mem_alloc<unsigned int>(64, (size_t)num_snp * PP_zeros * 2);
 
   for(i = 0; i < num_snp; i++)
     for(j = 0; j < PP_zeros; j++)
@@ -143,8 +143,8 @@ int main(int argc, char **argv)
       bin_data_zeros_trans[(j * num_snp + i) * 2 + 1] = bin_data_zeros[(i * PP_zeros + j) * 2 + 1];
     }
 
-  float *scores = mem_alloc<float>(64, num_snp * num_snp);
-  float *scores_ref = mem_alloc<float>(64, num_snp * num_snp);
+  float *scores = mem_alloc<float>(64, (size_t)num_snp * num_snp);
+  float *scores_ref = mem_alloc<float>(64, (size_t)num_snp * num_snp);
   for(x = 0; x < num_snp * num_snp; x++) {
     scores[x] = scores_ref[x] = FLT_MAX;
   }

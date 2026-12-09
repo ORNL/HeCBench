@@ -68,7 +68,7 @@ int main(int argc, char* argv[])
   size_t input_size = (size_t)N * C * W * H;
   size_t input_size_bytes = input_size * sizeof(float);
 
-  size_t output_size = N * G;
+  size_t output_size = (size_t)N * G;
   size_t output_size_bytes = output_size * sizeof(float);
 
   float* h_X = (float*) malloc (input_size_bytes);

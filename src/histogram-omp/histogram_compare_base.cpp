@@ -229,7 +229,7 @@ void ReadTga(uchar4* &pixels, int &width, int &height, const char *filename)
     int pixel_bytes = header.bitsperpixel / 8;
 
     // Allocate and initialize pixel data
-    size_t image_bytes = width * height * sizeof(uchar4);
+    size_t image_bytes = (size_t)width * height * sizeof(uchar4);
     if ((pixels == NULL) && ((pixels = (uchar4*) malloc(image_bytes)) == NULL))
     {
         fprintf(stderr, "malloc of image failed\n");
@@ -456,7 +456,7 @@ void TestMethods(
     int         timing_iterations,
     double      bandwidth_GBs)
 {
-    size_t pixel_bytes = width * height * sizeof(PixelType);
+    size_t pixel_bytes = (size_t)width * height * sizeof(PixelType);
     if (g_report) printf("%.3f, ", double(pixel_bytes) / bandwidth_GBs / 1000);
 
     // Allocate results arrays on cpu/gpu
@@ -484,7 +484,7 @@ void TestMethods(
         printf("Timings (us):\n");
         for (size_t i = 0; i < timings.size(); i++)
         {
-            double bandwidth = height * width * sizeof(PixelType) / timings[i].second / 1000;
+            double bandwidth = (size_t)height * width * sizeof(PixelType) / timings[i].second / 1000;
             printf("\t %.3f %s (%.3f GB/s, %.3f%% peak)\n", timings[i].second, timings[i].first.c_str(), bandwidth, bandwidth / bandwidth_GBs * 100);
         }
         printf("\n");

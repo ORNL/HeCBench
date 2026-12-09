@@ -68,9 +68,9 @@ int main(int argc, char **argv)
 
   printf("Allocating and initializing host memory...\n");
   float *h_Input, *h_OutputCPU, *h_OutputGPU;
-  h_Input     = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputCPU = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputGPU = (float *)malloc(imageH * stride * sizeof(float));
+  h_Input     = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputCPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputGPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
   srand(2009);
   for(unsigned int i = 0; i < imageH; i++)
     for(unsigned int j = 0; j < imageW; j++)
@@ -82,10 +82,10 @@ int main(int argc, char **argv)
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  float *d_Input = sycl::malloc_device<float>(imageH * stride, q);
+  float *d_Input = sycl::malloc_device<float>((size_t)imageH * stride, q);
   q.memcpy(d_Input, h_Input, sizeof(float) * imageH * stride);
 
-  float *d_Output = sycl::malloc_device<float>(imageH * stride, q);
+  float *d_Output = sycl::malloc_device<float>((size_t)imageH * stride, q);
 
   printf("Performing Forward DCT8x8 of %u x %u image on the device\n\n", imageH, imageW);
 

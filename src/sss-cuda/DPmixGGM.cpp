@@ -1,4 +1,7 @@
+#include <climits>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #define DPMIXGGM_CPP
 #ifndef GRAPH_CPP
 #include "graph.cpp"
@@ -181,6 +184,13 @@ void DPmixGGM::ReadState(ifstream &initfile) {
   int supern, superp;
   initfile >> supern;
   initfile >> superp;
+  // supern and superp bound the loops below, whose counters are myInt (short)
+  if (!initfile || supern < 0 || superp < 0 || supern > SHRT_MAX ||
+      superp > SHRT_MAX) {
+    fprintf(stderr, "Invalid supern=%d superp=%d in initialization file\n",
+            supern, superp);
+    exit(EXIT_FAILURE);
+  }
   initfile >> L; // cout << "supern = " << supern << " superp = " << superp << "
                  // L = " << L << endl; fflush(stdout);
   for (i = 0; i < n; i++) {

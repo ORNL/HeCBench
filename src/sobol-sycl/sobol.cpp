@@ -78,8 +78,8 @@ int main(int argc, char *argv[])
     try
     {
         h_directions = new unsigned int [n_dimensions * n_directions];
-        h_outputCPU  = new float [n_vectors * n_dimensions];
-        h_outputGPU  = new float [n_vectors * n_dimensions];
+        h_outputCPU  = new float [(size_t)n_vectors * n_dimensions];
+        h_outputGPU  = new float [(size_t)n_vectors * n_dimensions];
     }
     catch (const std::exception &e)
     {
@@ -102,10 +102,10 @@ int main(int argc, char *argv[])
 
     std::cout << "Allocating GPU memory..." << std::endl;
     size_t direction_size = n_dimensions * n_directions * sizeof(unsigned int);
-    size_t output_size = n_vectors * n_dimensions * sizeof(float);
+    size_t output_size = (size_t)n_vectors * n_dimensions * sizeof(float);
 
     unsigned int *d_directions = sycl::malloc_device<unsigned int>(n_dimensions * n_directions, q);
-    float *d_output = sycl::malloc_device<float>(n_dimensions * n_vectors, q);
+    float *d_output = sycl::malloc_device<float>((size_t)n_dimensions * n_vectors, q);
 
     q.memcpy(d_directions, h_directions, direction_size).wait();
 

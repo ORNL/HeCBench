@@ -70,9 +70,9 @@ float pgain( long x, Points *points, float z, long int *numcenters,
 #ifdef PROFILE_TMP
       auto t3 = std::chrono::steady_clock::now();
 #endif
-      coord_h = (float*) malloc( num * dim * sizeof(float));                // coordinates (host)
+      coord_h = (float*) malloc( (size_t)num * dim * sizeof(float));                // coordinates (host)
       gl_lower = (float*) malloc( kmax * sizeof(float) );
-      work_mem_h = (float*) malloc (kmax*num*sizeof(float));
+      work_mem_h = (float*) malloc ((size_t)kmax*num*sizeof(float));
       p_h = (Point_Struct*)malloc(num*sizeof(Point_Struct));  //by cambine: not compatibal with original Point
 
       // prepare mapping for point coordinates

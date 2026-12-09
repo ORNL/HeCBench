@@ -67,17 +67,17 @@ int main(int argc, char **argv)
 
   printf("Allocating and initializing host memory...\n");
   float *h_Input, *h_OutputCPU, *h_OutputGPU;
-  h_Input     = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputCPU = (float *)malloc(imageH * stride * sizeof(float));
-  h_OutputGPU = (float *)malloc(imageH * stride * sizeof(float));
+  h_Input     = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputCPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
+  h_OutputGPU = (float *)malloc((size_t)imageH * stride * sizeof(float));
 
   srand(2009);
   for(unsigned int i = 0; i < imageH; i++)
     for(unsigned int j = 0; j < imageW; j++)
       h_Input[i * stride + j] = (float)rand() / (float)RAND_MAX;
 
-#pragma omp target data map(to: h_Input[0:imageH * stride]) \
-                        map(alloc: h_OutputGPU[0:imageH * stride]) 
+#pragma omp target data map(to: h_Input[0:(size_t)imageH * stride]) \
+                        map(alloc: h_OutputGPU[0:(size_t)imageH * stride]) 
 {
   printf("Performing Forward DCT8x8 of %u x %u image on the device\n\n", imageH, imageW);
 
@@ -98,7 +98,7 @@ int main(int argc, char **argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average DCT8x8 kernel execution time %f (s)\n", (time * 1e-9f) / numIterations);
 
-  #pragma omp target update from(h_OutputGPU[0:imageH * stride])
+  #pragma omp target update from(h_OutputGPU[0:(size_t)imageH * stride])
 
   Verify(h_OutputGPU, h_OutputCPU, h_Input, stride, imageH, imageW, dir);
 
@@ -121,7 +121,7 @@ int main(int argc, char **argv)
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average IDCT8x8 kernel execution time %f (s)\n", (time * 1e-9f) / numIterations);
 
-  #pragma omp target update from(h_OutputGPU[0:imageH * stride])
+  #pragma omp target update from(h_OutputGPU[0:(size_t)imageH * stride])
 
   Verify(h_OutputGPU, h_OutputCPU, h_Input, stride, imageH, imageW, dir);
 

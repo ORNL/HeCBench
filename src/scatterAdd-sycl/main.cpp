@@ -39,8 +39,8 @@ void index_accumulate(int batch_size, int output_size, int vector_dim, int repea
   float *d_source;
   float *d_output;
 
-  size_t source_size_bytes = batch_size * vector_dim * sizeof(float);
-  size_t output_size_bytes = output_size * vector_dim * sizeof(float);
+  size_t source_size_bytes = (size_t)batch_size * vector_dim * sizeof(float);
+  size_t output_size_bytes = (size_t)output_size * vector_dim * sizeof(float);
   size_t index_size_bytes = batch_size * sizeof(int);
 
   int* index = (int*) malloc (index_size_bytes);

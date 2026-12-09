@@ -125,7 +125,7 @@ void col2vol_kernel(
             h_k /= dilation_h;
             w_k /= dilation_w;
             const int64_t idx_k =
-                ((c_im * kernel_t + t_k) * kernel_h + h_k) * kernel_w + w_k;
+                (((int64_t)c_im * kernel_t + t_k) * kernel_h + h_k) * kernel_w + w_k;
             const int64_t data_col_index =
                 ((idx_k * depth_col + t_col) *
                     height_col + h_col) *
@@ -135,8 +135,8 @@ void col2vol_kernel(
         }
       }
     }
-    data_vol[(int64_t)c_im * width * height * depth + t_out * width * height +
-             h_out * width + w_out] = static_cast<T>(val);
+    data_vol[(int64_t)c_im * width * height * depth + (int64_t)t_out * width * height +
+             (int64_t)h_out * width + w_out] = static_cast<T>(val);
   } } } }
 }
 

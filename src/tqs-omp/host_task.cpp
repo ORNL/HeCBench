@@ -58,7 +58,7 @@ void host_insert_tasks(task_t *queue,
     memcpy(&queue[0], &task_pool[offset], gpuQueueSize * sizeof(task_t));
 
     // Insert data in data_queue
-    memcpy(&data_queue[0], &data[offset * n_work_items], gpuQueueSize * n_work_items * sizeof(int));
+    memcpy(&data_queue[0], &data[offset * n_work_items], (size_t)gpuQueueSize * n_work_items * sizeof(int));
 
     *num_written_tasks += gpuQueueSize;
 }

@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
   const int n = atoi(argv[1]);
   const int repeat = atoi(argv[2]);
 
-  float *serial_res = (float*) aligned_alloc(1024, n*n*sizeof(float));
-  float *matrix = (float*) aligned_alloc(1024, n*n*sizeof(float));
+  float *serial_res = (float*) aligned_alloc(1024, (size_t)n*n*sizeof(float));
+  float *matrix = (float*) aligned_alloc(1024, (size_t)n*n*sizeof(float));
 
   for (int i = 0; i < n; i++)
     for (int j = 0; j < n; j++)
@@ -51,8 +51,8 @@ int main(int argc, char** argv) {
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  float *d_matrix = sycl::malloc_device<float>(n*n, q);
-  q.memcpy(d_matrix, matrix, n*n*sizeof(float));
+  float *d_matrix = sycl::malloc_device<float>((size_t)n*n, q);
+  q.memcpy(d_matrix, matrix, (size_t)n*n*sizeof(float));
 
   q.wait();
   auto start = std::chrono::steady_clock::now();
@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time: %f (s)\n", (time * 1e-9f) / repeat);
 
-  q.memcpy(matrix, d_matrix, n*n*sizeof(float)).wait();
+  q.memcpy(matrix, d_matrix, (size_t)n*n*sizeof(float)).wait();
 
   bool ok = true;
   for (int i = 0; i < n; i++) {

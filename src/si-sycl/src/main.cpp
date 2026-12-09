@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
     std::vector<tile> tiles = splitToTiles(d->cardinality, partition);
     std::vector<tile_pair> runs = findTilePairs(d->cardinality, partition);
 
-    size_t combinations = partition * partition;
+    size_t combinations = (size_t)partition * partition;
 
     unsigned long long outputMemory = runs.size() * combinations * sizeof(float);
 
@@ -117,17 +117,17 @@ int main(int argc, char **argv) {
     }
 
     std::vector<float> counts(runs.size() * combinations);
-    float* hostInput = new float[d->universe * partition];
-    float* hostInvInput = new float[d->universe * partition];
+    float* hostInput = new float[(size_t)d->universe * partition];
+    float* hostInvInput = new float[(size_t)d->universe * partition];
 
-    memset(hostInput, 0, d->universe * partition * sizeof(float));
-    memset(hostInvInput, 0, d->universe * partition * sizeof(float));
+    memset(hostInput, 0, (size_t)d->universe * partition * sizeof(float));
+    memset(hostInvInput, 0, (size_t)d->universe * partition * sizeof(float));
 
     HostTimer hostTimer;
     Interval* device_offload = hostTimer.add("Device offload");
 
-    float* devInput = sycl::malloc_device<float>(d->universe * partition, q);
-    float* devInvInput = sycl::malloc_device<float>(d->universe * partition, q);
+    float* devInput = sycl::malloc_device<float>((size_t)d->universe * partition, q);
+    float* devInvInput = sycl::malloc_device<float>((size_t)d->universe * partition, q);
     float* devOutput = sycl::malloc_device<float>(combinations, q);
 
     oneapi::mkl::transpose transA = oneapi::mkl::transpose::nontrans;
@@ -141,13 +141,13 @@ int main(int argc, char **argv) {
 
       populateBinaryMatrix(hostInput, d, A.start, A.end);
 
-      auto copyA = q.memcpy(devInput, hostInput, d->universe * partition * sizeof(float));
+      auto copyA = q.memcpy(devInput, hostInput, (size_t)d->universe * partition * sizeof(float));
 
       for (unsigned int j = i; j < tiles.size(); ++j) {
         tile& B = tiles[j];
         populateBinaryTransposeMatrix(hostInvInput, d, partition, B.start, B.end);
 
-        auto copyB = q.memcpy(devInvInput, hostInvInput, d->universe * partition * sizeof(float));
+        auto copyB = q.memcpy(devInvInput, hostInvInput, (size_t)d->universe * partition * sizeof(float));
           
         sycl::event gemm_done;
         try {
@@ -167,12 +167,12 @@ int main(int argc, char **argv) {
         q.memcpy(&counts[0] + (iter * combinations), devOutput, sizeof(float) * combinations, gemm_done).wait();
 
         // clear binary matrix to ensure correctness
-        memset(hostInvInput, 0, d->universe * partition * sizeof(float));
+        memset(hostInvInput, 0, (size_t)d->universe * partition * sizeof(float));
 
         iter++;
       }
       // clear binary matrix to ensure correctness
-      memset(hostInput, 0, d->universe * partition * sizeof(float));
+      memset(hostInput, 0, (size_t)d->universe * partition * sizeof(float));
     }
 
     sycl::free(devInput, q);

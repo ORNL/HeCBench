@@ -25,8 +25,8 @@ void gemmBatched(
   int verbose) try
 {
   if(verbose) cout << "initializing inputs" << endl;
-  size_t matrices_size = upper * upper * num * sizeof(T);
-  size_t vectors_size = upper * num * sizeof(T);
+  size_t matrices_size = (size_t)upper * upper * num * sizeof(T);
+  size_t vectors_size = (size_t)upper * num * sizeof(T);
 
   T *matrices = (T*)malloc(matrices_size);
   assert(matrices);

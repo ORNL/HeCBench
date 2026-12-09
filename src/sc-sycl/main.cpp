@@ -178,8 +178,8 @@ int main(int argc, char **argv) {
     std::atomic_int *d_flags  = h_flags;
     std::atomic_int * worklist = sycl::malloc_shared<std::atomic_int>(1, q);
 #else
-    DATA_TYPE *    h_in_out = (DATA_TYPE *)malloc(n_tasks * p.n_gpu_threads * REGS * sizeof(DATA_TYPE));
-    DATA_TYPE *    d_in_out = sycl::malloc_device<DATA_TYPE>(n_tasks_gpu * p.n_gpu_threads * REGS, q);
+    DATA_TYPE *    h_in_out = (DATA_TYPE *)malloc((size_t)n_tasks * p.n_gpu_threads * REGS * sizeof(DATA_TYPE));
+    DATA_TYPE *    d_in_out = sycl::malloc_device<DATA_TYPE>((size_t)n_tasks_gpu * p.n_gpu_threads * REGS, q);
     std::atomic_int *h_flags = (std::atomic_int *)malloc(n_flags * sizeof(std::atomic_int));
     int* d_flags = sycl::malloc_device<int>(n_flags, q);
     ALLOC_ERR(h_in_out, h_flags);
@@ -201,8 +201,8 @@ int main(int argc, char **argv) {
 
 #ifndef DYNAMIC_PARTITION
     // Copy to device
-    q.memcpy(d_in_out, h_in_out + n_tasks_cpu * p.n_gpu_threads * REGS,
-             n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE));
+    q.memcpy(d_in_out, h_in_out + (size_t)n_tasks_cpu * p.n_gpu_threads * REGS,
+             (size_t)n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE));
     q.memcpy(d_flags, h_flags, n_flags * sizeof(int));
     q.wait();
 #endif
@@ -223,8 +223,8 @@ int main(int argc, char **argv) {
 #else
         h_flags[0]           = 1;
         h_flags[n_tasks_cpu] = 1;
-        q.memcpy(d_in_out, h_in_out + n_tasks_cpu * p.n_gpu_threads * REGS,
-                 n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE)).wait();
+        q.memcpy(d_in_out, h_in_out + (size_t)n_tasks_cpu * p.n_gpu_threads * REGS,
+                 (size_t)n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE)).wait();
         q.memcpy(d_flags, h_flags, n_flags * sizeof(int)).wait();
 #endif
 
@@ -263,7 +263,7 @@ int main(int argc, char **argv) {
     if(p.alpha < 1.0) {
         int offset = n_tasks_cpu == 0 ? 1 : 2;
         q.memcpy(h_in_out + h_flags[n_tasks_cpu] - offset, d_in_out,
-                 n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE)).wait();
+                 (size_t)n_tasks_gpu * p.n_gpu_threads * REGS * sizeof(DATA_TYPE)).wait();
     }
 #endif
 

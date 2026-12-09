@@ -116,10 +116,10 @@ int main(int argc, char **argv) {
     exit(EXIT_FAILURE);
   }
 
-  float *h_uGold = new float[stride * height];
-  float *h_vGold = new float[stride * height];
-  float *h_u = new float[stride * height];
-  float *h_v = new float[stride * height];
+  float *h_uGold = new float[(size_t)stride * height];
+  float *h_vGold = new float[(size_t)stride * height];
+  float *h_u = new float[(size_t)stride * height];
+  float *h_v = new float[(size_t)stride * height];
 
   const float alpha = 0.2f;
   const int nLevels = 5;

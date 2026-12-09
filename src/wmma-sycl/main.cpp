@@ -228,11 +228,11 @@ void gemm_wmma(int impl, uint32_t m, uint32_t n, uint32_t k, fp32 alpha,
   std::cout << "Initializing host data..." << std::endl;
 
   // Initialize input matrices
-  std::vector<fp16> matrixA(m * k);
-  std::vector<fp16> matrixB(k * n);
-  std::vector<fp32> matrixC(m * n);
+  std::vector<fp16> matrixA((size_t)m * k);
+  std::vector<fp16> matrixB((size_t)k * n);
+  std::vector<fp32> matrixC((size_t)m * n);
   // Fill outputs with NaN to catch contamination
-  std::vector<fp32> matrixD(m * n, std::numeric_limits<fp32>::signaling_NaN());
+  std::vector<fp32> matrixD((size_t)m * n, std::numeric_limits<fp32>::signaling_NaN());
 
   fill(matrixA.data(), m, k);
   fill(matrixB.data(), k, n);
@@ -308,7 +308,7 @@ void gemm_wmma(int impl, uint32_t m, uint32_t n, uint32_t k, fp32 alpha,
     q.memcpy(matrixD.data(), d_d, bytesD).wait();
 
     // Setup and run reference computation
-    std::vector<fp32> matrixD_ref(m * n, std::numeric_limits<fp32>::signaling_NaN());
+    std::vector<fp32> matrixD_ref((size_t)m * n, std::numeric_limits<fp32>::signaling_NaN());
     gemm_cpu_h(m,
                n,
                k,

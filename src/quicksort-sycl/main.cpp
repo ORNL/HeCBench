@@ -334,7 +334,7 @@ template <class T> void GPUQSort(sycl::queue &q, size_t size, T *d, T *dn) {
     for(auto it = news.begin(); it != news.end(); ++it) {
       if (it->direction != EMPTY_RECORD) {
         if (it->end - it->start <= QUICKSORT_BLOCK_SIZE /*size/MAXSEQ*/) {
-          if (it->end - it->start > 0)
+          if (it->end > it->start)
             done.push_back(*it);
         } else {
           work.push_back(*it);
@@ -344,7 +344,7 @@ template <class T> void GPUQSort(sycl::queue &q, size_t size, T *d, T *dn) {
     news.clear();
   }
   for(auto it = work.begin(); it != work.end(); ++it) {
-    if (it->end - it->start > 0)
+    if (it->end > it->start)
       done.push_back(*it);
   }
 

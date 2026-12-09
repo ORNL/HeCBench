@@ -25,10 +25,10 @@ int main(int argc, char **argv)
   const int numIterations = atoi(argv[3]);
 
   float* h_Kernel    = (float*)malloc(KERNEL_LENGTH * sizeof(float));
-  float* h_Input     = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_Buffer    = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_OutputCPU = (float*)malloc(imageW * imageH * sizeof(float));
-  float* h_OutputGPU = (float*)malloc(imageW * imageH * sizeof(float));
+  float* h_Input     = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_Buffer    = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_OutputCPU = (float*)malloc((size_t)imageW * imageH * sizeof(float));
+  float* h_OutputGPU = (float*)malloc((size_t)imageW * imageH * sizeof(float));
 
   srand(2009);
   for(unsigned int i = 0; i < KERNEL_LENGTH; i++)
@@ -37,9 +37,9 @@ int main(int argc, char **argv)
   for(unsigned int i = 0; i < imageW * imageH; i++)
     h_Input[i] = (float)(rand() % 16);
 
-#pragma omp target data map(to:h_Kernel[0:KERNEL_LENGTH], h_Input[0:imageW*imageH]) \
-                        map(alloc: h_Buffer[0:imageW*imageH]) \
-                        map(from: h_OutputGPU[0:imageW*imageH]) 
+#pragma omp target data map(to:h_Kernel[0:KERNEL_LENGTH], h_Input[0:(size_t)imageW*imageH]) \
+                        map(alloc: h_Buffer[0:(size_t)imageW*imageH]) \
+                        map(from: h_OutputGPU[0:(size_t)imageW*imageH]) 
   {
     //Just a single run or a warmup iteration
     convolutionRows(

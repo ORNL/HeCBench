@@ -92,8 +92,8 @@ int main(int argc, char *argv[])
   inputFile >> width;
   inputFile >> height;
 
-  float *input = (float*) aligned_alloc(1024, height * width * sizeof(float) * numChannels);
-  float *output = (float*) aligned_alloc(1024, height * width * sizeof(float) * numChannels);
+  float *input = (float*) aligned_alloc(1024, (size_t)height * width * sizeof(float) * numChannels);
+  float *output = (float*) aligned_alloc(1024, (size_t)height * width * sizeof(float) * numChannels);
   for (unsigned int y = 0; y < height; y++)
   {
     for (unsigned int x = 0; x < width; x++)
@@ -132,8 +132,8 @@ int main(int argc, char *argv[])
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  float *inputImageBuffer = sycl::malloc_device<float>(width * height * numChannels, q);
-  float *outputImageBuffer = sycl::malloc_device<float>(width * height * numChannels, q);
+  float *inputImageBuffer = sycl::malloc_device<float>((size_t)width * height * numChannels, q);
+  float *outputImageBuffer = sycl::malloc_device<float>((size_t)width * height * numChannels, q);
 
   // Warm up
   for(int i = 0; i < 2 && iterations != 1; i++)

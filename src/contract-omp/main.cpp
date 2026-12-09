@@ -352,7 +352,7 @@ void contract (const int max_N, const int max_C, const int repeat) {
     tensor_value[i] = 1;
 
   // adjacency matrix
-  const size_t adj_size = max_N * max_N;
+  const size_t adj_size = (size_t)max_N * max_N;
   const size_t adj_size_byte = adj_size * sizeof(T);
   
   // longest kernel time occurs when all values in adj_value are positive
@@ -360,8 +360,8 @@ void contract (const int max_N, const int max_C, const int repeat) {
   for (size_t i = 0; i < adj_size; i++) adj_value[i] = 1;
 
   // output value 
-  const size_t output_size = max_N * max_N * max_C * nContractions;
-  const size_t output_size_byte = max_N * max_N * max_C * nContractions * sizeof(T);
+  const size_t output_size = (size_t)max_N * max_N * max_C * nContractions;
+  const size_t output_size_byte = (size_t)max_N * max_N * max_C * nContractions * sizeof(T);
 
   T* value = (T*) malloc (output_size_byte);
 
