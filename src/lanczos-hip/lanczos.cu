@@ -2,6 +2,7 @@
 #include <cassert>
 #include <iostream>
 #include <hip/hip_runtime.h>
+#include <hip/hip_version.h>
 #include <unistd.h>
 #include <cmath>
 #include <utility>
@@ -12,6 +13,15 @@
 #include "cycle_timer.h"
 
 #define THREADS_PER_BLOCK 256
+
+// __syncwarp() is available in ROCm 7.0 and newer and on the NVIDIA backend.
+// Older ROCm releases use __syncthreads(), which all threads of the block reach.
+#if defined(__HIP_PLATFORM_NVIDIA__) || defined(__HIP_PLATFORM_NVCC__) || \
+    (HIP_VERSION_MAJOR >= 7)
+#define WARP_SYNC() __syncwarp()
+#else
+#define WARP_SYNC() __syncthreads()
+#endif
 
 using std::cout;
 using std::endl;
@@ -127,7 +137,7 @@ __global__ void warp_multiply_kernel(const int group_size, const int rows,
     // spans a warp.
     int half = group_size / 2;
     while (half > 0) {
-        __syncwarp();
+        WARP_SYNC();
         if (lane < half) {
             result[threadIdx.x] += result[threadIdx.x + half];
         }
