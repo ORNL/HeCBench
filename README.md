@@ -60,6 +60,27 @@ $PY -c "from dulwich import porcelain; porcelain.ls_remote('https://github.com/c
 
 Common causes are a proxy (dulwich reads `https_proxy` and git's `http.proxy`), a site TLS certificate that DVC's Python does not trust, and a `url.git@github.com:.insteadOf https://github.com/` rule in your git config, which makes DVC clone over SSH.
 
+## Pushing data
+
+Adding or changing a dataset needs write access to the S3 bucket: AWS credentials allowed to `s3:PutObject` on `hecbench-geekdude`, in `~/.aws/credentials` or the usual `AWS_*` environment variables.
+
+The shared `.dvc/config` sets `allow_anonymous_login = true`, so that anyone can pull without credentials. DVC turns this into s3fs's anonymous mode, which sends every request unsigned and ignores your credentials, so a push fails with `failed to transfer '<md5>' - Access Denied: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied`. Before your first push, turn the setting off in your own `.dvc/config.local`, which git ignores:
+
+```bash
+dvc remote modify --local geekdude-aws allow_anonymous_login false
+dvc remote modify --local geekdude-aws profile <name>   # only if the keys are not in the [default] profile
+```
+
+Then update and push the data before you push the commit that refers to it. Otherwise `dvc pull` on that commit fails, because the data is not in the bucket yet:
+
+```bash
+dvc add src/<benchmark>/<archive>        # updates <archive>.dvc
+dvc push src/<benchmark>/<archive>.dvc
+git add src/<benchmark>/<archive>.dvc
+git commit
+git push
+```
+
 ## Data licensing
 
 The BSD-3-Clause [LICENSE](LICENSE) covers HeCBench's own code. Datasets tracked by DVC keep the license of the project they come from, which may be GPL, LGPL, MPL or another license. Where a benchmark directory has a `DATA-NOTICE` file, it records the data's source, copyright holder and license. That license's text is in the same directory.
