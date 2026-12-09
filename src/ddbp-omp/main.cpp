@@ -437,9 +437,9 @@ void backprojectionDDb(double* const h_pVolume,
   double* d_pRdetZ = (double*) malloc (nDetYMap * sizeof(double));
 
   // Generate detector and object boudaries
-  #pragma omp target data map (to: d_pProj[0:nDetXMap*nDetYMap*nProj]) \
+  #pragma omp target data map (to: d_pProj[0:(size_t)nDetXMap*nDetYMap*nProj]) \
                           map (from: d_pVolume[0:nPixX*nPixY*nSlices]) \
-                          map (alloc: d_sliceI[0:nPixXMap*nPixYMap],\
+                          map (alloc: d_sliceI[0:(size_t)nPixXMap*nPixYMap],\
                                       d_pDetX[0:nDetXMap],\
                                       d_pDetY[0:nDetYMap],\
                                       d_pDetZ[0:nDetYMap],\

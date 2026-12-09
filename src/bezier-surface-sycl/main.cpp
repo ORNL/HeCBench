@@ -234,8 +234,8 @@ void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, 
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  int in_size   = (in_size_i + 1) * (in_size_j + 1);
-  int out_size  = out_size_i * out_size_j;
+  size_t in_size   = (size_t)(in_size_i + 1) * (in_size_j + 1);
+  size_t out_size  = (size_t)out_size_i * out_size_j;
 
   XYZ *d_in = sycl::malloc_device<XYZ>(in_size, q);
   q.memcpy(d_in, in, sizeof(XYZ) * in_size);

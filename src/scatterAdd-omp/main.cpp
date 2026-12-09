@@ -56,14 +56,14 @@ void index_accumulate (int batch_size, int output_size, int vector_dim, int repe
   memset(output_ref, 0, output_size_bytes);
   scatter_add_reference (batch_size, vector_dim, output_ref, index, source);
 
-  #pragma omp target data map(to: source[0:batch_size * vector_dim],\
+  #pragma omp target data map(to: source[0:(size_t)batch_size * vector_dim],\
                                   index[0:batch_size]) \
-                          map(alloc: output[0:output_size * vector_dim])
+                          map(alloc: output[0:(size_t)output_size * vector_dim])
   {
     // verify and warmup
     for (int i = 0; i < 10; i++) {
       memset(output, 0, output_size_bytes);
-      #pragma omp target update to (output[0:output_size * vector_dim])
+      #pragma omp target update to (output[0:(size_t)output_size * vector_dim])
       scatterAdd2_kernel(
         index,
         source,
@@ -74,7 +74,7 @@ void index_accumulate (int batch_size, int output_size, int vector_dim, int repe
       );
     }
 
-    #pragma omp target update from (output[0:output_size * vector_dim])
+    #pragma omp target update from (output[0:(size_t)output_size * vector_dim])
     bool ok = true;
     for (int i = 0; i < output_size * vector_dim; i++) {
       if (fabsf(output[i] - output_ref[i]) > 1e-3f) {

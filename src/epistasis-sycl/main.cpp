@@ -149,15 +149,15 @@ int main(int argc, char **argv)
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  unsigned int* d_data_zeros = sycl::malloc_device<unsigned int>(num_snp*PP_zeros*2, q);
+  unsigned int* d_data_zeros = sycl::malloc_device<unsigned int>((size_t)num_snp*PP_zeros*2, q);
   q.memcpy(d_data_zeros, bin_data_zeros_trans,
-           num_snp*PP_zeros*2*sizeof(unsigned int));
+           (size_t)num_snp*PP_zeros*2*sizeof(unsigned int));
 
-  unsigned int* d_data_ones = sycl::malloc_device<unsigned int>(num_snp*PP_ones*2, q);
+  unsigned int* d_data_ones = sycl::malloc_device<unsigned int>((size_t)num_snp*PP_ones*2, q);
   q.memcpy(d_data_ones, bin_data_ones_trans,
-           num_snp*PP_ones*2*sizeof(unsigned int));
+           (size_t)num_snp*PP_ones*2*sizeof(unsigned int));
 
-  float *d_scores= sycl::malloc_device<float>(num_snp * num_snp, q);
+  float *d_scores= sycl::malloc_device<float>((size_t)num_snp * num_snp, q);
   q.memcpy(d_scores, scores, sizeof(float) * num_snp * num_snp);
 
   // setup kernel ND-range

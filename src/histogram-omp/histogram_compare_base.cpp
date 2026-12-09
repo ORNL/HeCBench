@@ -229,7 +229,7 @@ void ReadTga(uchar4* &pixels, int &width, int &height, const char *filename)
     int pixel_bytes = header.bitsperpixel / 8;
 
     // Allocate and initialize pixel data
-    size_t image_bytes = width * height * sizeof(uchar4);
+    size_t image_bytes = (size_t)width * height * sizeof(uchar4);
     if ((pixels == NULL) && ((pixels = (uchar4*) malloc(image_bytes)) == NULL))
     {
         fprintf(stderr, "malloc of image failed\n");

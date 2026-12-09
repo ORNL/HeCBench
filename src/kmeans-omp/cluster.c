@@ -38,8 +38,8 @@ int cluster(int npoints,         /* number of data points */
 
   float* feature = features[0];
 
-#pragma omp target data map(to: feature[0:npoints * nfeatures]) \
-                        map(alloc: feature_swap[0:npoints * nfeatures], \
+#pragma omp target data map(to: feature[0:(size_t)npoints * nfeatures]) \
+                        map(alloc: feature_swap[0:(size_t)npoints * nfeatures], \
                                    membership_OCL[0:npoints])
 {
   /* sweep k from min to max_nclusters to find the best number of clusters */
@@ -99,7 +99,7 @@ int cluster(int npoints,         /* number of data points */
       /* allocate space for and initialize new_centers_len and new_centers */
       int* new_centers_len = (int*) calloc(nclusters, sizeof(int));
       float** new_centers    = (float**) malloc(nclusters *            sizeof(float*));
-      new_centers[0] = (float*)  calloc(nclusters * nfeatures, sizeof(float));
+      new_centers[0] = (float*)  calloc((size_t)nclusters * nfeatures, sizeof(float));
       for (int i=1; i<nclusters; i++) new_centers[i] = new_centers[i-1] + nfeatures;
 
 

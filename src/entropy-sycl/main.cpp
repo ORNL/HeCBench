@@ -31,10 +31,10 @@ int main(int argc, char* argv[]) {
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  char* d_input = sycl::malloc_device<char>(width * height, q);
+  char* d_input = sycl::malloc_device<char>((size_t)width * height, q);
   q.memcpy(d_input, input, input_bytes);
 
-  float* d_output = sycl::malloc_device<float>(width * height, q);
+  float* d_output = sycl::malloc_device<float>((size_t)width * height, q);
 
   sycl::range<2> gws ((height+15)/16*16, (width+15)/16*16);
   sycl::range<2> lws (16, 16);

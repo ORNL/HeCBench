@@ -82,10 +82,10 @@ int main(int argc, char **argv)
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  float *d_Input = sycl::malloc_device<float>(imageH * stride, q);
+  float *d_Input = sycl::malloc_device<float>((size_t)imageH * stride, q);
   q.memcpy(d_Input, h_Input, sizeof(float) * imageH * stride);
 
-  float *d_Output = sycl::malloc_device<float>(imageH * stride, q);
+  float *d_Output = sycl::malloc_device<float>((size_t)imageH * stride, q);
 
   printf("Performing Forward DCT8x8 of %u x %u image on the device\n\n", imageH, imageW);
 

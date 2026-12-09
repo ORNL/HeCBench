@@ -63,12 +63,12 @@ void cal_km(struct svm_problem *pecm)
   const float beta = 0;
 
   float *g_tva, *g_vtm, *g_dp;
-  g_tva = sycl::malloc_device<float>(len_tv * ntv, q);
+  g_tva = sycl::malloc_device<float>((size_t)len_tv * ntv, q);
   g_vtm = sycl::malloc_device<float>(len_tv, q);
   g_dp = sycl::malloc_device<float>(ntv, q);
 
   // Copy cpu vector to gpu vector
-  q.memcpy(g_tva, tr_ar, len_tv * ntv * sizeof(float)).wait();
+  q.memcpy(g_tva, tr_ar, (size_t)len_tv * ntv * sizeof(float)).wait();
 
   double time = 0.0;
   for ( trvei = 0; trvei < ntv; trvei++ )

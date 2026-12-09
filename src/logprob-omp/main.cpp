@@ -123,7 +123,7 @@ int main(int argc, char* argv[])
   const int block_size = vocab_size < 1024 ? (vocab_size + 31) / 32 * 32 : 1024;
 
   #pragma omp target data map(to:   h_logits[0:logits_size], \
-                                    h_ids[0:batch_size*max_length], \
+                                    h_ids[0:(size_t)batch_size*max_length], \
                                     h_lengths[0:batch_size]) \
                           map(alloc: h_log_probs[0:log_probs_size], \
                                      h_cum_log_probs[0:batch_size])

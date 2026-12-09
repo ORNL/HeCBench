@@ -2,6 +2,8 @@
 #include "getChar.h"
 
 #include<algorithm>
+#include<cstdio>
+#include<cstdlib>
 using std::sort;
 
 char*
@@ -70,6 +72,11 @@ interParser::parseInit(char*& c, size_t& serial) {
 void
 interParser::parseEval(char*& c, size_t& serial) {
     size_t is = getSizeT(c, 0);
+    if (is > MAX_INPUT_PORT) {
+        fprintf(stderr, "Invalid truth table input port count %zu (max %d)\n",
+                is, MAX_INPUT_PORT);
+        exit(EXIT_FAILURE);
+    }
     (*_eMgr)[serial] = new tTable(is, c);
 
     truth_iPortSize.push_back((char)is);
@@ -202,13 +209,14 @@ void
 interParser::parseGate(char*& c, size_t& serial, bool useGPU) {
     size_t funcSer = getSizeT(c, 0);
     if (useGPU) {
+        h_gate[serial].funcSer = funcSer;
+        if (funcSer >= EvalC || funcSer >= truth_iPortSize.size()) {
+            oWireSer[serial] = 0; ++serial; return ;
+        }
         size_t iPortSize    = truth_iPortSize[funcSer];
         size_t inputSizeArr[MAX_INPUT_PORT] = {0};
 
-        h_gate[serial].funcSer = funcSer;
-        if (funcSer >= EvalC) { oWireSer[serial] = 0; ++serial; return ; }
-
-        for(unsigned short i=0;i < iPortSize; ++i) {
+        for(size_t i=0;i < iPortSize; ++i) {
             wireSer = getSizeT(c, 0);
             h_gate[serial].iPort[i] = _simulator->getTrans(wireSer);
             inputSizeArr[i] = (*_wMgr)[wireSer]->size();
@@ -222,7 +230,7 @@ interParser::parseGate(char*& c, size_t& serial, bool useGPU) {
         oWireSer[serial] = getSizeT(c, 0);
         h_oWireArr[serial] = (*_wMgr)[oWireSer[serial]];
 
-        for(unsigned short i=0;i < iPortSize * MAX_DTUPLE; ++i) 
+        for(size_t i=0;i < iPortSize * MAX_DTUPLE; ++i) 
             h_gate[serial].dTable[i] = getSizeT(c, 0);
         ++simulateSize;
     } else {
@@ -232,10 +240,10 @@ interParser::parseGate(char*& c, size_t& serial, bool useGPU) {
         size_t  inputSize = table->input_size();
         Gate* gate = new Gate(table, funcSer, inputSize);
 
-        for(unsigned short i=0;i < inputSize+1; ++i)
+        for(size_t i=0;i < inputSize+1; ++i)
             gate->insert_wire((*_wMgr)[getSizeT(c, 0)], i);
 
-        for(unsigned short i=0;i < inputSize; ++i) {
+        for(size_t i=0;i < inputSize; ++i) {
             for(unsigned short d=0; d < MAX_DTUPLE; ++d) {
                 gate->insert_delay(getSizeT(c), i, d);
             }

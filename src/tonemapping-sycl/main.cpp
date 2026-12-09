@@ -132,8 +132,8 @@ int main(int argc, char *argv[])
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  float *inputImageBuffer = sycl::malloc_device<float>(width * height * numChannels, q);
-  float *outputImageBuffer = sycl::malloc_device<float>(width * height * numChannels, q);
+  float *inputImageBuffer = sycl::malloc_device<float>((size_t)width * height * numChannels, q);
+  float *outputImageBuffer = sycl::malloc_device<float>((size_t)width * height * numChannels, q);
 
   // Warm up
   for(int i = 0; i < 2 && iterations != 1; i++)

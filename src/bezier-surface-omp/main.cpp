@@ -237,7 +237,7 @@ void run(XYZ *in, int in_size_i, int in_size_j, int out_size_i, int out_size_j, 
   std::cout << "host execution time: " << time << " ms" << std::endl;
 
   #pragma omp target data map(to: in[0:(in_size_i+1)*(in_size_j+1)]) \
-                          map(from: gpu_out [0:out_size_i*out_size_j])
+                          map(from: gpu_out [0:(size_t)out_size_i*out_size_j])
   {
     auto kstart = std::chrono::steady_clock::now();
 

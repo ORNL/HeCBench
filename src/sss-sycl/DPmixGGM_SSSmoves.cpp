@@ -579,7 +579,8 @@ long int splitMerge(State a, List list, List bestlist, myInt lookForwardLength,
   Real plp = a->plp;
   Real *pll = a->pll;
   Real alpha = a->alpha;
-  myInt i, j, k, l, m, r, t;
+  int i; // int: loop bounds below exceed the range of myInt (short)
+  myInt j, k, l, m, r, t;
   myInt flag;
   myInt ee = L * nSplit + L * (L - 1) + 1;
   long int num_cases = 0;
@@ -1072,7 +1073,8 @@ int Merge(State a, List bestlist, myInt lookForwardLength, bool force) {
   Real plp = a->plp;
   Real *pll = a->pll;
   Real alpha = a->alpha;
-  myInt i, j, k, l, m, r, t;
+  int i; // int: loop bounds below exceed the range of myInt (short)
+  myInt j, k, l, m, r, t;
   myInt flag;
   long int num_cases = 0;
 
@@ -1330,7 +1332,8 @@ int updateManyXiInOneScan(myInt NN_xi, myInt *which_xi, State a,
   Real alpha = a->alpha;
 
   // other declarations and initialisations
-  myInt i, j, k, l;
+  int i, j, k; // int: bounds such as num_cases * L and 2 * NN_xi can exceed myInt
+  myInt l;
   myInt temp;
   myInt *allClus = new myInt[2 * NN_xi];
 
@@ -1521,12 +1524,13 @@ int updateManyXiInOneScan(myInt NN_xi, myInt *which_xi, State a,
 
 int updateAllXis(myInt chunkSize, State a, List bestlist) // random_order ??
 {
-  myInt i, j;
+  myInt j;
   myInt current_xi = 0;
   long int num_cases = 0;
   myInt *which_xi = new myInt[chunkSize];
 
-  for (i = 0; i < ceil(Real(a->n) / Real(chunkSize)); i++) {
+  const int nChunks = (a->n + chunkSize - 1) / chunkSize; // ceil(n / chunkSize)
+  for (int i = 0; i < nChunks; i++) {
     for (j = 0; j < chunkSize; j++) {
       which_xi[j] = current_xi % a->n;
       current_xi++;

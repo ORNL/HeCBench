@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
 
     #pragma omp target data map(alloc: h_consumed[0:1], \
                                        h_task_queues[0:p.queue_size], \
-                                       d_data_queues[0:p.queue_size * p.n_gpu_threads])
+                                       d_data_queues[0:(size_t)p.queue_size * p.n_gpu_threads])
     {
 
     auto start = std::chrono::steady_clock::now();
@@ -208,13 +208,13 @@ int main(int argc, char **argv) {
             #pragma omp target update to (h_consumed[0:1])
 
             memcpy(d_data_queues, h_data_queues, (size_t)p.queue_size * p.n_gpu_threads * sizeof(int));
-            #pragma omp target update to (d_data_queues[0:p.queue_size * p.n_gpu_threads])
+            #pragma omp target update to (d_data_queues[0:(size_t)p.queue_size * p.n_gpu_threads])
 
             // Kernel launch
             call_TaskQueue_gpu(p.n_gpu_blocks, p.n_gpu_threads, h_task_queues, d_data_queues, h_consumed, 
                 p.iterations, n_consumed_tasks, p.queue_size);
 
-            #pragma omp target update from (d_data_queues[0:p.queue_size * p.n_gpu_threads])
+            #pragma omp target update from (d_data_queues[0:(size_t)p.queue_size * p.n_gpu_threads])
 
             memcpy(&h_data_pool[n_consumed_tasks * p.n_gpu_threads], d_data_queues,
                        (size_t)p.queue_size * p.n_gpu_threads * sizeof(int));

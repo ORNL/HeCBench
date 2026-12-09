@@ -157,8 +157,13 @@ int main(int argc, char *argv[]) {
   int n = 0, p = 0;
   data >> n;
   data >> p;
-  if (!data || n <= 0 || p <= 0 || n > SHRT_MAX || p > SHRT_MAX) {
-    printf("Invalid n=%d p=%d in %s: both must be in [1, %d]\n", n, p, datafile, SHRT_MAX);
+  // myInt is a 16-bit short that stores n, p and the number of edges
+  // ee = p * (p - 1) / 2, so require all of them to fit (this also bounds
+  // every buffer size derived from n, p and ee below).
+  if (!data || n <= 0 || p <= 0 || n > SHRT_MAX ||
+      p > SHRT_MAX || (long long)p * (p - 1) / 2 > SHRT_MAX) {
+    printf("Invalid n=%d p=%d in %s: need 1 <= n <= %d and 1 <= p with "
+           "p*(p-1)/2 <= %d\n", n, p, datafile, SHRT_MAX, SHRT_MAX);
     return 1;
   }
   printf("n=%d p=%d\n", n, p);

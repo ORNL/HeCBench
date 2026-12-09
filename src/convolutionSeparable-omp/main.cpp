@@ -37,9 +37,9 @@ int main(int argc, char **argv)
   for(unsigned int i = 0; i < imageW * imageH; i++)
     h_Input[i] = (float)(rand() % 16);
 
-#pragma omp target data map(to:h_Kernel[0:KERNEL_LENGTH], h_Input[0:imageW*imageH]) \
-                        map(alloc: h_Buffer[0:imageW*imageH]) \
-                        map(from: h_OutputGPU[0:imageW*imageH]) 
+#pragma omp target data map(to:h_Kernel[0:KERNEL_LENGTH], h_Input[0:(size_t)imageW*imageH]) \
+                        map(alloc: h_Buffer[0:(size_t)imageW*imageH]) \
+                        map(from: h_OutputGPU[0:(size_t)imageW*imageH]) 
   {
     //Just a single run or a warmup iteration
     convolutionRows(

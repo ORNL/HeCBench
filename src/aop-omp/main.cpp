@@ -818,7 +818,7 @@ void do_run(double *h_samples,
             double *d_temp_storage,
             double &h_price)
 {
-  #pragma omp target update to (h_samples[0:num_timesteps*num_paths])
+  #pragma omp target update to (h_samples[0:(size_t)num_timesteps*num_paths])
 
   // Generate asset prices.
   const int NUM_THREADS_PER_BLOCK0 = 256;
@@ -1054,8 +1054,8 @@ int main(int argc, char **argv)
   // The discounted payoffs are the last column.
   //double *h_cashflows = h_paths + (num_timesteps-1)*num_paths;
 
-#pragma omp target data map(alloc: h_samples[0:num_timesteps*num_paths], \
-                                   h_paths[0:num_timesteps*num_paths], \
+#pragma omp target data map(alloc: h_samples[0:(size_t)num_timesteps*num_paths], \
+                                   h_paths[0:(size_t)num_timesteps*num_paths], \
                                    h_svds[0:num_timesteps*16], \
                                    h_all_out_of_the_money[0:num_timesteps],\
                                    h_temp_storage[0:max_temp_storage])

@@ -430,8 +430,8 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
 
     }
     tim_temp.timer_start();
-    CUDA_CHECK(hipMemcpy(longest_walks_r_h.get() + slice * max_walk_len * slice_size, longest_walks_d, sizeof(char) * vec_size * max_walk_len, hipMemcpyDeviceToHost));
-    CUDA_CHECK(hipMemcpy(final_walk_lens_r_h.get() + slice * slice_size, final_walk_lens_d, sizeof(int32_t) * vec_size, hipMemcpyDeviceToHost)); 
+    CUDA_CHECK(hipMemcpy(longest_walks_r_h.get() + (size_t)slice * max_walk_len * slice_size, longest_walks_d, sizeof(char) * vec_size * max_walk_len, hipMemcpyDeviceToHost));
+    CUDA_CHECK(hipMemcpy(final_walk_lens_r_h.get() + (size_t)slice * slice_size, final_walk_lens_d, sizeof(int32_t) * vec_size, hipMemcpyDeviceToHost)); 
 
     //cpying rev comped ctgs to device on same memory as previous ctgs
     CUDA_CHECK(hipMemcpy(ctg_seqs_d, ctgs_seqs_rc_h.get(), sizeof(char) * ctgs_offset_sum, hipMemcpyHostToDevice));
@@ -450,8 +450,8 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
     print_vals("Device to Host Transfer...", "Copying back left walks");
 
     tim_temp.timer_start();
-    CUDA_CHECK(hipMemcpy(longest_walks_l_h.get() + slice * max_walk_len * slice_size , longest_walks_d, sizeof(char) * vec_size * max_walk_len, hipMemcpyDeviceToHost)); // copy back left walks
-    CUDA_CHECK(hipMemcpy(final_walk_lens_l_h.get() + slice * slice_size , final_walk_lens_d, sizeof(int32_t) * vec_size, hipMemcpyDeviceToHost)); 
+    CUDA_CHECK(hipMemcpy(longest_walks_l_h.get() + (size_t)slice * max_walk_len * slice_size , longest_walks_d, sizeof(char) * vec_size * max_walk_len, hipMemcpyDeviceToHost)); // copy back left walks
+    CUDA_CHECK(hipMemcpy(final_walk_lens_l_h.get() + (size_t)slice * slice_size , final_walk_lens_d, sizeof(int32_t) * vec_size, hipMemcpyDeviceToHost)); 
     tim_temp.timer_end();
     data_mv_tim += tim_temp.get_total_time();
   }// the big for loop over all slices ends here
@@ -470,24 +470,24 @@ void call_kernel(std::vector<CtgWithReads>& data_in, uint32_t max_ctg_size, uint
 
     for(int i = 0; i< loc_size; i++){
       //printf("Inner loop: %d of %d\n", i, loc_size);
-      if(final_walk_lens_l_h[j*slice_size + i] != 0){
+      if(final_walk_lens_l_h[(size_t)j*slice_size + i] != 0){
         //print_prog(__LINE__, __FILENAME__, "");
-        std::string left(longest_walks_l_h.get() + j*slice_size*max_walk_len + max_walk_len*i,final_walk_lens_l_h[j*slice_size + i]);
+        std::string left(longest_walks_l_h.get() + (size_t)j*slice_size*max_walk_len + (size_t)max_walk_len*i,final_walk_lens_l_h[(size_t)j*slice_size + i]);
         //print_prog(__LINE__, __FILENAME__, "");
         std::string left_rc = revcomp(left);
-        //print_vals("cid:",data_in[j*slice_size + i].cid, "walk:",left, "length:",final_walk_lens_l_h[j*slice_size + i]);
+        //print_vals("cid:",data_in[(size_t)j*slice_size + i].cid, "walk:",left, "length:",final_walk_lens_l_h[(size_t)j*slice_size + i]);
         //print_prog(__LINE__, __FILENAME__, "");
-        data_in[j*slice_size + i].seq.insert(0,left_rc);  
+        data_in[(size_t)j*slice_size + i].seq.insert(0,left_rc);  
       }
       //print_prog(__LINE__, __FILENAME__, "");
-      if(final_walk_lens_r_h[j*slice_size + i] != 0){
+      if(final_walk_lens_r_h[(size_t)j*slice_size + i] != 0){
         //print_prog(__LINE__, __FILENAME__, "");
-        std::string right(longest_walks_r_h.get() + j*slice_size*max_walk_len + max_walk_len*i,final_walk_lens_r_h[j*slice_size + i]);
+        std::string right(longest_walks_r_h.get() + (size_t)j*slice_size*max_walk_len + (size_t)max_walk_len*i,final_walk_lens_r_h[(size_t)j*slice_size + i]);
         //print_prog(__LINE__, __FILENAME__, "");
-        data_in[j*slice_size + i].seq += right;
+        data_in[(size_t)j*slice_size + i].seq += right;
       }
       //print_prog(__LINE__, __FILENAME__, "");
-      out_file_g << data_in[j*slice_size + i].cid<<" "<<data_in[j*slice_size + i].seq<<std::endl;
+      out_file_g << data_in[(size_t)j*slice_size + i].cid<<" "<<data_in[(size_t)j*slice_size + i].seq<<std::endl;
     }
   }
 

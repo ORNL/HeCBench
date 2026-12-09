@@ -41,11 +41,11 @@ int cluster(int npoints,         /* number of data points */
   int *membership_OCL = (int*) malloc(npoints * sizeof(int));
 
   // associated with feature[0]
-  float *d_feature = sycl::malloc_device<float>(npoints * nfeatures, q);
+  float *d_feature = sycl::malloc_device<float>((size_t)npoints * nfeatures, q);
   q.memcpy(d_feature, features[0], (size_t)npoints * nfeatures * sizeof(float));
 
   // d_feature_swap is written by the first kernel, and read by the second kernel
-  float *d_feature_swap = sycl::malloc_device<float>(npoints * nfeatures, q);
+  float *d_feature_swap = sycl::malloc_device<float>((size_t)npoints * nfeatures, q);
 
   int *d_membership = sycl::malloc_device<int>(npoints, q);
 
@@ -72,7 +72,7 @@ int cluster(int npoints,         /* number of data points */
         unsigned int tid = item.get_global_id(0);
         if (tid < npoints) {
           for(int i = 0; i <  nfeatures; i++)
-            d_feature_swap[i * npoints + tid] = d_feature[tid * nfeatures + i];
+            d_feature_swap[(size_t)i * npoints + tid] = d_feature[(size_t)tid * nfeatures + i];
         }
       });
     });
@@ -89,7 +89,7 @@ int cluster(int npoints,         /* number of data points */
     int initial_points = npoints;
 
     /* allocate the buffer before entering the nloops */
-    float *d_clusters = sycl::malloc_device<float>(nclusters * nfeatures, q);
+    float *d_clusters = sycl::malloc_device<float>((size_t)nclusters * nfeatures, q);
 
     /* iterate nloops times for each number of clusters */
     for(int lp = 0; lp < nloops; lp++)
@@ -121,7 +121,7 @@ int cluster(int npoints,         /* number of data points */
       /* allocate space for and initialize new_centers_len and new_centers */
       int* new_centers_len = (int*) calloc(nclusters, sizeof(int));
       float** new_centers    = (float**) malloc(nclusters *            sizeof(float*));
-      new_centers[0] = (float*)  calloc(nclusters * nfeatures, sizeof(float));
+      new_centers[0] = (float*)  calloc((size_t)nclusters * nfeatures, sizeof(float));
       for (int i=1; i<nclusters; i++) new_centers[i] = new_centers[i-1] + nfeatures;
 
       /* iterate until convergence */
@@ -143,8 +143,8 @@ int cluster(int npoints,         /* number of data points */
                 float dist = 0;
                 float ans  = 0;
                 for (int l=0; l< nfeatures; l++) {
-                  ans += (d_feature_swap[l*npoints+point_id] - d_clusters[i*nfeatures+l])*
-                         (d_feature_swap[l*npoints+point_id] - d_clusters[i*nfeatures+l]);
+                  ans += (d_feature_swap[(size_t)l*npoints+point_id] - d_clusters[i*nfeatures+l])*
+                         (d_feature_swap[(size_t)l*npoints+point_id] - d_clusters[i*nfeatures+l]);
                 }
                 dist = ans;
                 if (dist < min_dist) {

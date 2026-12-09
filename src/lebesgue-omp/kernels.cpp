@@ -10,7 +10,7 @@ double lebesgue_function ( int n, double x[], int nfun, double xfun[] )
 
   #pragma omp target data map(tofrom: lmax) \
                           map(to: x[0:n], xfun[0:nfun]) \
-                          map(alloc: linterp[0:n * nfun])
+                          map(alloc: linterp[0:(size_t)n * nfun])
   {
     #pragma omp target teams distribute parallel for thread_limit(256) reduction(max:lmax)
     for (int j = 0; j < nfun; j++) {

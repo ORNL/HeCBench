@@ -172,7 +172,7 @@ int main(int argc, char *argv[]) {
  **------------------------------------------------------
  */
 void ForwardSub(float *a, float *b, float *m, int size, int timing) {
-  #pragma omp target data map(tofrom: a[0:size*size], b[0:size], m[0:size*size])
+  #pragma omp target data map(tofrom: a[0:(size_t)size*size], b[0:size], m[0:(size_t)size*size])
   {
     auto start = std::chrono::steady_clock::now();
 

@@ -193,7 +193,7 @@ int main(int argc, char **argv) {
 
     task_t * d_task_queues = sycl::malloc_device<task_t>(p.queue_size, q);
 
-    int * d_data_queues = sycl::malloc_device<int>(p.queue_size * p.n_gpu_threads, q);
+    int * d_data_queues = sycl::malloc_device<int>((size_t)p.queue_size * p.n_gpu_threads, q);
 
     int * d_consumed = sycl::malloc_device<int>(1, q);
 
@@ -211,7 +211,7 @@ int main(int argc, char **argv) {
                               n_consumed_tasks, p.n_gpu_threads);
 
             q.memcpy(d_task_queues, h_task_queues, p.queue_size * sizeof(task_t));
-            q.memcpy(d_data_queues, h_data_queues, p.queue_size * p.n_gpu_threads * sizeof(int));
+            q.memcpy(d_data_queues, h_data_queues, (size_t)p.queue_size * p.n_gpu_threads * sizeof(int));
             q.memcpy(d_consumed, h_consumed, sizeof(int));
 
             // Kernel launch
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
 
             q.memcpy(&h_data_pool[n_consumed_tasks * p.n_gpu_threads],
                      d_data_queues,
-                     p.queue_size * p.n_gpu_threads * sizeof(int)).wait();
+                     (size_t)p.queue_size * p.n_gpu_threads * sizeof(int)).wait();
         }
     }
 
