@@ -398,6 +398,9 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
           int y;
           int indX, indY;
           float u, v;
+          // -FLT_MAX is the identity of the max reduction for threads past the last
+          // particle. It is never passed to expf: those threads contribute 0 to the sum
+          // and block_max is finite because every block has at least one particle.
           float l = -FLT_MAX;
 
           if(i < Nparticles){
@@ -482,7 +485,9 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
       }
 
       // On return, partial_max[0] is the maximum likelihood and
-      // partial_sums[0] is the sum of exp(likelihood - partial_max[0])
+      // partial_sums[0] is the sum of exp(likelihood - partial_max[0]).
+      // A single thread is enough: there is one entry per block, so the two
+      // passes below (maximum, then rescaled sum) are short.
       #pragma omp target
       {
         int num_blocks = (Nparticles + BLOCK_SIZE - 1) / BLOCK_SIZE;

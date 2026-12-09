@@ -5,6 +5,9 @@ int i = item.get_global_id(0);
 int y;
 int indX, indY;
 float u, v;
+// -FLT_MAX is the identity of the max reduction for threads past the last
+// particle. It is never passed to expf: those threads contribute 0 to the sum
+// and block_max is finite because every block has at least one particle.
 float l = -FLT_MAX;
 
 if(i < Nparticles){

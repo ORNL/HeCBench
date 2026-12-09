@@ -2,6 +2,8 @@
     // work-group b. On return, partial_max_d[0] is the maximum likelihood and
     // partial_sums_d[0] is the sum of exp(likelihood - partial_max_d[0]) over
     // all particles.
+    // A single thread is enough: there is one entry per block (Nparticles /
+    // BLOCK_SIZE), so the two passes below (maximum, then rescaled sum) are short.
     int x;
     int num_blocks = (Nparticles + threads_per_block - 1) / threads_per_block;
     float max_l = partial_max_d[0];
