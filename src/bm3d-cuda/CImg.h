@@ -39305,7 +39305,7 @@ namespace cimg_library_suffixed {
         assign();
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
-                              "load_pnm(): PNM type 'P%d' found in file '%s', but type is not supported.",
+                              "load_pnm(): PNM type 'P%u' found in file '%s', but type is not supported.",
                               cimg_instance,
                               ppm_type,filename?filename:"(FILE*)");
       }
