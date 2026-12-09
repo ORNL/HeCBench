@@ -23,8 +23,6 @@ class k_saxpy;
 template <typename T, int SubGroupSize>
 class k_multiply;
 
-class k_warp_size;
-
 template <typename T>
 class k_dot_product;
 
@@ -133,23 +131,7 @@ void launch_warp_multiply(sycl::queue &q, const int group_size, const int rows,
 // Sub-group size of the device: the warp (32) or the wavefront (64)
 static int get_warp_size(sycl::queue &q) {
   auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
-  int warp_size = *std::max_element(sg_sizes.begin(), sg_sizes.end());
-  if (warp_size != 32 && warp_size != 64) {
-    // The runtime does not report it: ask a kernel
-    int *d_size = sycl::malloc_device<int>(1, q);
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class k_warp_size>(
-        sycl::nd_range<1>(sycl::range<1>(THREADS_PER_BLOCK),
-                          sycl::range<1>(THREADS_PER_BLOCK)),
-        [=] (sycl::nd_item<1> item) {
-          if (item.get_local_id(0) == 0)
-            d_size[0] = item.get_sub_group().get_max_local_range()[0];
-      });
-    });
-    q.memcpy(&warp_size, d_size, sizeof(int)).wait();
-    sycl::free(d_size, q);
-  }
-  return warp_size;
+  return *std::max_element(sg_sizes.begin(), sg_sizes.end());
 }
 
 template <typename T>
