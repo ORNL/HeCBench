@@ -412,7 +412,7 @@ int test(uint arraySize, unsigned int  NUM_ITERATIONS,
   if (NUM_ITERATIONS > 1) {
     stdDev = sqrt(stdDev/(NUM_ITERATIONS - 1));
     std::cout << "Standard Deviation: " << stdDev * 1000 << std::endl;
-    std::cout << "%error (3*stdDev)/Average: " << 3*stdDev / AverageTime * 100 << "%" << std::endl;
+    std::cout << "Timing variation (3*stdDev/Average): " << 3*stdDev / AverageTime * 100 << "%" << std::endl;
     std::cout << "min time: " << minTime * 1000 << " ms" << std::endl;
     std::cout << "max time: " << maxTime * 1000 << " ms" << std::endl;
   }
