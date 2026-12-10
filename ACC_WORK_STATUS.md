@@ -5,6 +5,8 @@
 - 最終更新: 2026-11-27（eigenvalue を直した時点）
 - 対象ブランチ: `acc`（`origin` = `github.com:RIKEN-RCCS/HeCBench`）
 
+> **置き場所（2026-12-10）**: この作業メモは、PR に入らないように acc ブランチから削除し、RIKEN-RCCS のフォークの **`acc-notes` ブランチ**で管理する（ユーザーの決定）。以後の更新（報告の進み具合など）は `acc-notes` にコミットする。acc ブランチの作業の記録は、このブランチを作った時点（acc の `509e07486` の次のコミット）までのもの。
+
 ## 0. 作業中（セッションは2時間で強制終了されるので、ここを随時更新してコミットする）
 
 - **現在の作業（2026-12-10）**: PR の前に、ユーザーが upstream の最新（`ba08a3ae6`、46コミット）を acc にマージした（`13d72d41a`、未 push）。acc 版に関係した変更を移植した: geodesic `110273507`（同じ点で0を返す、NaN を数える）、meanshift `983c644b9`（余ったスレッドの範囲外の読み込み）、multimaterial `5fe1bdb01`（近傍の和で中心のセルを除く）。simpleSpmv と lsqt の upstream の修正（#513 への対応）は cuda/hip/sycl だけで、acc 版は影響なし（確認済み）。CMake の本体の変更（テストのスキップ、新しいベンチマーク）は acc と関係しない。ユーザーの `git clean -f` で展開済みのデータが消えていたので、CMake の構成（UNZIPFILE）で展開し直し、gd のデータ（LIBSVM の `gisette_scale.bz2`）を取得、multimaterial の `volfrac.dat` を展開した。**最終テスト（26.11、GB200 2台）が終わり、問題なし**（2026-12-10）: (A) Makefile.nvc で245件ともビルドと run が正常（columnarSolver と deredundancy は、`git clean -f` で消えたデータを展開し直して実行し直した。UNZIPFILE のないデータ: columnarSolver-cuda, deredundancy-sycl, henry-cuda, snake-cuda のアーカイブ、multimaterial の volfrac.dat、gd の gisette_scale）。(B) CMake（Release）で245件ともビルドでき、全件が最後まで動いた（run の前提、medianfilter の大きな画像と mt のデータも用意した）。FAIL は両方とも、omp 版も FAIL する upstream の5件だけ（8.10: atomicIntrinsics, background-subtract, crc64, matern, s8n）。今回移植した geodesic, meanshift, multimaterial も正常（multimaterial は6回とも All tests passed）。
