@@ -11,21 +11,17 @@
 #include <chrono>
 #include <hip/hip_runtime.h>
 
-__device__ __inline__ int warp_scan(int val, volatile int *s_data)
+__device__ __inline__ int warp_scan(int val)
 {
-  // initialize shared memory accessed by each warp with zeros
-  int idx = 2 * threadIdx.x - (threadIdx.x & (warpSize-1));
-  s_data[idx] = 0;
-  idx += warpSize;
-  int t = s_data[idx] = val;
-  s_data[idx] = t += s_data[idx - 1];
-  s_data[idx] = t += s_data[idx - 2];
-  s_data[idx] = t += s_data[idx - 4];
-  s_data[idx] = t += s_data[idx - 8];
-  s_data[idx] = t += s_data[idx -16];
-  if (warpSize > 32)
-    s_data[idx] = t += s_data[idx -32];
-  return s_data[idx-1];
+  // Shuffle register values across the whole wave on both wave32 and wave64.
+  const int lane = threadIdx.x & (warpSize - 1);
+  int sum = val;
+  for (int offset = 1; offset < warpSize; offset *= 2) {
+    const int previous = __shfl_up(sum, offset);
+    if (lane >= offset)
+      sum += previous;
+  }
+  return sum - val;
 }
 
 __device__ __inline__ unsigned long long lanemask_lt()
@@ -50,7 +46,7 @@ bool valid(int x) {
 
 __device__ __inline__ int block_binary_prefix_sums(int x)
 {
-  __shared__ int sdata[128];
+  __shared__ int sdata[64];
 
   bool predicate = valid(x);
 
@@ -75,7 +71,7 @@ __device__ __inline__ int block_binary_prefix_sums(int x)
 
   // C. One warp scans the warp partial sums
   if (idx < warpSize) {
-    sdata[idx] = warp_scan(sdata[idx], sdata);
+    sdata[idx] = warp_scan(idx < blockDim.x / warpSize ? sdata[idx] : 0);
 #ifdef DEBUG
     printf("C: %d %d\n", idx, sdata[idx]);
 #endif
@@ -92,7 +88,8 @@ __global__ void binary_scan(
   const int *__restrict__ g_idata)
 {
   int i = threadIdx.x;
-  g_odata[i] = block_binary_prefix_sums(g_idata[i]);
+  // Blocks share the input, but each block owns its output.
+  g_odata[blockIdx.x * blockDim.x + i] = block_binary_prefix_sums(g_idata[i]);
 }
 
 template <int N>
@@ -106,16 +103,16 @@ void bscan (const int repeat, int warp_size)
   int h_in[N];
   int h_out[N];
   int ref_out[N];
+  const size_t grid_size = 12*7*8*9*10;
 
   int *d_in, *d_out;
   hipMalloc((void**)&d_in, N*sizeof(int));
-  hipMalloc((void**)&d_out, N*sizeof(int));
+  hipMalloc((void**)&d_out, grid_size*N*sizeof(int));
 
   bool ok = true;
   double time = 0.0;
   srand(123);
 
-  size_t grid_size = 12*7*8*9*10;
   dim3 grids (grid_size);
   dim3 blocks (N);
 
@@ -137,8 +134,8 @@ void bscan (const int repeat, int warp_size)
     auto end = std::chrono::steady_clock::now();
     time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 
-    // verify exclusive sum
-    hipMemcpy(h_out, d_out, N*sizeof(int), hipMemcpyDeviceToHost);
+    // Sample a different block per repetition.
+    hipMemcpy(h_out, d_out + (i % grid_size)*N, N*sizeof(int), hipMemcpyDeviceToHost);
 
     ref_out[0] = 0;
     ok &= (h_out[0] == ref_out[0]);

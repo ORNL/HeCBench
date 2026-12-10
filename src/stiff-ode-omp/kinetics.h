@@ -14,11 +14,11 @@
 // OpenMP target offload counterpart of stiff-ode-hip/kinetics.cuh. Function
 // and variable names match that file. A team is a block, omp_get_thread_num()
 // is threadIdx.x, `#pragma omp barrier` is __syncthreads(), and team-shared
-// memory (omp_pteam_mem_alloc) stands in for LDS. OpenMP has no wavefront
-// shuffle or broadcast, so the pivot search exchanges lane values through
-// memory (keeping the HIP reduction order), substitution is team-wide, and
-// split assembly strides its rows instead of taking them from a shared
-// counter.
+// memory (variables declared in the teams region) stands in for LDS. OpenMP
+// has no wavefront shuffle or broadcast, so the pivot search exchanges lane
+// values through memory (picking the same row as the HIP butterfly), thread 0
+// substitutes each diagonal block of the solve, and split assembly gives each
+// row to a fixed group of kRowGroup threads, the groups striding the rows.
 
 #pragma once
 
@@ -35,9 +35,6 @@ constexpr double kPstd = 1.01325e6;           // dyne/cm^2 (1 atm, CHEMKIN stand
 constexpr double kLn10 = 2.3025850929940457;
 constexpr int kNewtonMax = 12;
 constexpr double kNewtonTol = 1e-8;
-// Widest wavefront the lane emulation handles (CDNA). 32-wide devices skip the
-// first butterfly step, as in HIP.
-constexpr int kMaxWave = 64;
 
 struct Tables {
   const int* rtype;
@@ -68,12 +65,26 @@ struct Tables {
 // of Width columns in a team-shared tile of NS rows at stride kTileLd<Width>
 // (odd, so one thread per row hits distinct banks), and split assembly keeps
 // kRxTerms doubles per reaction in global scratch. The pivot lane partials
-// (kMaxWave doubles and ints) sit beside the tile.
+// (kScanLanes doubles and ints) sit beside the tile.
 template <int Width>
 constexpr int kTileLd = Width | 1;
 template <int Width>
 constexpr int kTileBytes = kTileLd<Width> * NS * (int)sizeof(double);
 constexpr int kRxTerms = 10;
+
+// Kernel shape, the same on every device. kBlock bounds the registers per
+// thread, the trailing update holds kPanel U entries in registers, and the
+// tile holds kSub columns (40320 B). Split assembly gives each row to
+// kRowGroup threads.
+constexpr int kBlock = 512;
+constexpr int kPanel = 40;
+constexpr int kSub = 8;
+constexpr int kRowGroup = 32;
+
+// Threads that scan a pivot column, each over every kScanLanes-th row. Few
+// lanes keep the fold that every thread repeats short. 32 lanes is
+// slower and is miscompiled by ROCm 7.1.1 clang at -O2 and -O3 (wrong results).
+constexpr int kScanLanes = 16;
 
 // Arrhenius rate A T^b exp(-Ea/(R T)). Zero when A is not positive.
 inline double arrhenius(double A, double b, double Ea, double T) {
@@ -409,32 +420,39 @@ inline double apply_newton(double* C, const double* C0, const double* w, double*
   return rel;
 }
 
-// Every thread folds the lane partials after the barrier, keeping the largest
-// |a| and, on a tie, the lowest row: the row the serial scan picks and the
-// result of the HIP butterfly. Thread 0 records the interchange in perm.
+// Every thread folds the kScanLanes partials after the barrier as a tree in
+// registers, keeping the largest |a| and, on a tie, the lowest row: the row
+// the serial scan picks and the result of the HIP butterfly. Thread 0 records
+// the interchange in perm.
 // Returns the pivot row, or -1 on failure.
-inline int pivot_pick(int col, int n, int ws, const double* piv_v, const int* piv_i, int* perm,
-                      int tid) {
-  double best = -1.0;
-  int bi = n;
+inline int pivot_pick(int col, int n, const double* piv_v, const int* piv_i, int* perm, int tid) {
+  constexpr int L = kScanLanes;
+  double best[L];
+  int bi[L];
   bool bad = false;
-  for (int l = 0; l < ws; ++l) {
-    double ov = piv_v[l];
-    int oi = piv_i[l];
-    if (oi < 0) {
-      bad = true;
-    } else if (ov > best || (ov == best && oi < bi)) {
-      best = ov;
-      bi = oi;
+#pragma unroll
+  for (int a = 0; a < L; ++a) {
+    best[a] = piv_v[a];
+    bi[a] = piv_i[a];
+    bad |= bi[a] < 0;
+  }
+#pragma unroll
+  for (int h = L / 2; h > 0; h /= 2) {
+#pragma unroll
+    for (int a = 0; a < h; ++a) {
+      const bool take = (best[a + h] > best[a]) | ((best[a + h] == best[a]) & (bi[a + h] < bi[a]));
+      best[a] = take ? best[a + h] : best[a];
+      bi[a] = take ? bi[a + h] : bi[a];
     }
   }
-  if (bad || !(best > 1e-20)) return -1;
-  if (tid == 0 && bi != col) {
+  if (bad || !(best[0] > 1e-20)) return -1;
+  const int b = bi[0];
+  if (tid == 0 && b != col) {
     int t = perm[col];
-    perm[col] = perm[bi];
-    perm[bi] = t;
+    perm[col] = perm[b];
+    perm[b] = t;
   }
-  return bi;
+  return b;
 }
 
 // Maximum of v[0..n), starting from 0 like the serial loop. A NaN wins, so a
@@ -446,6 +464,84 @@ inline double max_wave(const double* v) {
   for (int i = 0; i < SpeciesCount; ++i)
     if (v[i] > m || v[i] != v[i]) m = v[i];
   return m;
+}
+
+// lu_solve across the team, blocked by kSolveRows rows. x lives in sx (the
+// team-shared tile, idle once J is factored) and each diagonal block is
+// staged in sd. Thread 0 substitutes the diagonal block (OpenMP has no lane
+// broadcast); then every thread takes one row outside it and applies the
+// block's columns in order. Every entry sees the same updates in the same
+// order as lu_solve.
+constexpr int kSolveRows = 16;
+
+template <int SpeciesCount>
+inline void lu_solve_block(const double* A, const double* b, double* out, double* sx, double* sd,
+                           int tid, int stride) {
+  constexpr int n = SpeciesCount;
+  constexpr int nb = kSolveRows;
+  static_assert(n % nb == 0, "the diagonal blocks are full");
+  for (int i = tid; i < n; i += stride) sx[i] = b[i];
+  for (int c0 = 0; c0 < n; c0 += nb) {
+    const int bw = n - c0 < nb ? n - c0 : nb;
+    const int c1 = c0 + bw;
+    for (int e = tid; e < bw * bw; e += stride) {
+      const int q = e / bw;
+      const int j = e - q * bw;
+      sd[e] = A[(c0 + q) * n + c0 + j];
+    }
+#pragma omp barrier
+    if (tid == 0) {
+      double xv[nb];
+#pragma unroll
+      for (int l = 0; l < nb; ++l) xv[l] = sx[c0 + l];
+#pragma unroll
+      for (int j = 0; j + 1 < nb; ++j) {
+#pragma unroll
+        for (int l = j + 1; l < nb; ++l) xv[l] -= sd[l * nb + j] * xv[j];
+      }
+#pragma unroll
+      for (int l = 0; l < nb; ++l) sx[c0 + l] = xv[l];
+    }
+#pragma omp barrier
+    for (int r = c1 + tid; r < n; r += stride) {
+      const double* Ar = A + r * n;
+      double xr = sx[r];
+      for (int col = c0; col < c1; ++col) xr -= Ar[col] * sx[col];
+      sx[r] = xr;
+    }
+  }
+  for (int c1 = n; c1 > 0; c1 -= nb) {
+    const int bw = c1 < nb ? c1 : nb;
+    const int c0 = c1 - bw;
+    for (int e = tid; e < bw * bw; e += stride) {
+      const int q = e / bw;
+      const int j = e - q * bw;
+      sd[e] = A[(c0 + q) * n + c0 + j];
+    }
+#pragma omp barrier
+    if (tid == 0) {
+      double xv[nb];
+#pragma unroll
+      for (int l = 0; l < nb; ++l) xv[l] = sx[c0 + l];
+#pragma unroll
+      for (int j = nb - 1; j >= 0; --j) {
+        xv[j] = xv[j] / sd[j * nb + j];
+#pragma unroll
+        for (int l = 0; l < j; ++l) xv[l] -= sd[l * nb + j] * xv[j];
+      }
+#pragma unroll
+      for (int l = 0; l < nb; ++l) sx[c0 + l] = xv[l];
+    }
+#pragma omp barrier
+    for (int r = tid; r < c0; r += stride) {
+      const double* Ar = A + r * n;
+      double xr = sx[r];
+      for (int col = c1 - 1; col >= c0; --col) xr -= Ar[col] * sx[col];
+      sx[r] = xr;
+    }
+  }
+#pragma omp barrier
+  for (int i = tid; i < n; i += stride) out[i] = sx[i];
 }
 
 // Rows rb..re-1, columns c0..c0+w-1 of A into the tile at stride ld.
@@ -579,7 +675,7 @@ inline void update_cols(double* A, double* tile, int ld, int cap, int p0, int pw
 // are bit-identical.
 template <int SpeciesCount, int Panel, int Sub>
 inline bool lu_factor_tiled(double* A, int* perm, double* tile, double* piv_v, int* piv_i, int tid,
-                            int stride, int ws) {
+                            int stride) {
   constexpr int n = SpeciesCount;
   constexpr int ld = kTileLd<Sub>;
   for (int c0 = 0; c0 < n; c0 += Panel) {
@@ -596,16 +692,35 @@ inline bool lu_factor_tiled(double* A, int* perm, double* tile, double* piv_v, i
 #pragma omp barrier
       for (int col = s0; col < s1; ++col) {
         const int lc = col - s0;
-        if (tid < ws) {
+        // Two independent maxima per lane overlap the tile loads; each keeps
+        // its first (lowest) row, and the merge prefers the lower row on a tie.
+        if (tid < kScanLanes) {
           const int lane = tid;
           double best = -1.0;
           int bi = n;
-          for (int r = col + lane; r < n; r += ws) {
-            double v = fabs(tile[(r - s0) * ld + lc]);
-            if (v > best) {
-              best = v;
-              bi = r;
-            }
+          double best2 = -1.0;
+          int bi2 = n;
+          int r = col + lane;
+          for (; r + kScanLanes < n; r += 2 * kScanLanes) {
+            const double v = fabs(tile[(r - s0) * ld + lc]);
+            const double v2 = fabs(tile[(r + kScanLanes - s0) * ld + lc]);
+            const bool take = v > best;
+            best = take ? v : best;
+            bi = take ? r : bi;
+            const bool take2 = v2 > best2;
+            best2 = take2 ? v2 : best2;
+            bi2 = take2 ? r + kScanLanes : bi2;
+          }
+          if (r < n) {
+            const double v = fabs(tile[(r - s0) * ld + lc]);
+            const bool take = v > best;
+            best = take ? v : best;
+            bi = take ? r : bi;
+          }
+          {
+            const bool take = (best2 > best) | ((best2 == best) & (bi2 < bi));
+            best = take ? best2 : best;
+            bi = take ? bi2 : bi;
           }
           if (lane == 0) {
             double d = fabs(tile[lc * ld + lc]);
@@ -615,7 +730,7 @@ inline bool lu_factor_tiled(double* A, int* perm, double* tile, double* piv_v, i
           piv_i[lane] = bi;
         }
 #pragma omp barrier
-        const int piv = pivot_pick(col, n, ws, piv_v, piv_i, perm, tid);
+        const int piv = pivot_pick(col, n, piv_v, piv_i, perm, tid);
         if (piv < 0) return false;
         if (piv != col) {
           for (int k = tid; k < n; k += stride) {
@@ -675,17 +790,17 @@ inline bool lu_factor_tiled(double* A, int* perm, double* tile, double* piv_v, i
 
 // apply_newton across the team. w holds ω on entry and the update on exit.
 // J holds I - dt J from split_assemble and is factored in panels by
-// lu_factor_tiled. Substitution runs one column per barrier; each entry of rhs
-// sees the same operations in the same order as lu_solve.
+// lu_factor_tiled. Substitution is blocked by lu_solve_block; each entry of
+// rhs sees the same operations in the same order as lu_solve.
 template <int SpeciesCount, int Panel, int Sub>
 inline void newton_block(double* C, const double* C0, double* w, double* J, double* rhs,
                          int* perm, double dt, bool factor, double* tile, double* srel, int* sfail,
-                         double* piv_v, int* piv_i, int tid, int stride, int ws) {
+                         double* piv_v, int* piv_i, int tid, int stride) {
   constexpr int n = SpeciesCount;
   if (factor) {
     for (int i = tid; i < n; i += stride) perm[i] = i;
 #pragma omp barrier
-    bool ok = lu_factor_tiled<n, Panel, Sub>(J, perm, tile, piv_v, piv_i, tid, stride, ws);
+    bool ok = lu_factor_tiled<n, Panel, Sub>(J, perm, tile, piv_v, piv_i, tid, stride);
     if (!ok) {
       if (tid == 0) {
         *sfail = 1;
@@ -700,17 +815,8 @@ inline void newton_block(double* C, const double* C0, double* w, double* J, doub
     rhs[i] = C0[p] - C[p] + dt * w[p];
   }
 #pragma omp barrier
-  for (int col = 0; col + 1 < n; ++col) {
-    const double bc = rhs[col];
-    for (int r = col + 1 + tid; r < n; r += stride) rhs[r] -= J[r * n + col] * bc;
+  lu_solve_block<n>(J, rhs, w, tile, tile + n, tid, stride);
 #pragma omp barrier
-  }
-  for (int row = n - 1; row >= 0; --row) {
-    const double x = rhs[row] / J[row * n + row];
-    if (tid == 0) w[row] = x;
-    for (int i = tid; i < row; i += stride) rhs[i] -= J[i * n + row] * x;
-#pragma omp barrier
-  }
   for (int i = tid; i < n; i += stride) {
     double old = C[i];
     double nxt = old + w[i];
@@ -725,14 +831,15 @@ inline void newton_block(double* C, const double* C0, double* w, double* J, doub
 
 // Split assembly. Phase 1 gives each reaction to one thread and stores its
 // terms in rx (structure of arrays: k_f, k_r, F, G, dpf[3], dpr[3]). Phase 2
-// gives each species row to one wave and each column (and ω, column n) to one
-// lane. A lane walks the row's reactions in CSR order and adds exactly the
-// terms reaction_row_update adds to its entry, so J and ω are bit-identical to
-// assemble_row, and then stores the row of I - dt J. Waves take rows in a
-// fixed stride, since OpenMP has no wavefront broadcast for a shared row
-// counter. factor=false stores only F and sums ω one thread per row. Ws is the
-// wave width as a constant.
-template <int SpeciesCount, int ReactionCount, int Ws>
+// gives each species row to a group of kRowGroup threads and each column (and
+// ω, column n) to one lane of the group. A lane walks the row's reactions in
+// CSR order and adds exactly the terms reaction_row_update adds to its entry,
+// so J and ω are bit-identical to assemble_row, and then stores the row of
+// I - dt J. The groups take rows in a fixed stride; HIP takes them from a
+// shared counter with a wave broadcast, which OpenMP lacks. The row order and
+// the group width do not change any entry. factor=false stores only F and
+// sums ω one thread per row.
+template <int SpeciesCount, int ReactionCount>
 inline void split_assemble(const Tables& tab, const double* C, const double* kf,
                            const double* k0, const double* logKc, double T, const int* row_off,
                            const int* row_reac, double* rx, double* J, double* w, bool factor,
@@ -773,12 +880,13 @@ inline void split_assemble(const Tables& tab, const double* C, const double* kf,
     }
     return;
   }
-  constexpr int ws = Ws;
+  constexpr int ws = kRowGroup;
   const int lane = tid & (ws - 1);
-  const int nwave = bdim / ws;
+  const int ngroup = bdim / ws;
   // Lane l accumulates the columns k with k % ws == l of the row in place
-  // in J, and the lane of column n accumulates ω.
-  for (int i = tid / ws; i < n; i += nwave) {
+  // in J, and the lane of column n accumulates ω. The team size need not be
+  // a multiple of ws; a trailing partial group takes no rows.
+  for (int i = tid < ngroup * ws ? tid / ws : n; i < n; i += ngroup) {
     const int pb = row_off[i];
     const int pe = row_off[i + 1];
     double* Jrow = J + i * n;
@@ -823,45 +931,27 @@ inline void split_assemble(const Tables& tab, const double* C, const double* kf,
   }
 }
 
-// Kernel shape per wavefront width. Block bounds the registers per thread,
-// the trailing update holds Panel U entries in registers, and the tile holds
-// Sub columns. 32-wide wavefronts run 512 threads with 40-column panels in
-// 8-column tiles; 64-wide ones run 1024 with 24-column panels in 12-column
-// tiles.
-template <int Ws>
-struct SolverShapeFor {
-  static constexpr int block = 512;
-  static constexpr int panel = 40;
-  static constexpr int sub = 8;
-};
-template <>
-struct SolverShapeFor<64> {
-  static constexpr int block = 1024;
-  static constexpr int panel = 24;
-  static constexpr int sub = 12;
-};
-
 // Per-team state the HIP kernel keeps in __shared__ scalars and registers.
 struct TeamCtx {
   int zone;
   int tid;
   int bdim;
-  double* tile;    // team-shared LU tile, kTileBytes<SolverShapeFor<Ws>::sub>
+  double* tile;    // team-shared LU tile, kTileBytes<kSub>
   double* srel;    // team-shared
   int* sfail;      // team-shared
-  double* piv_v;   // pivot lane partials, kMaxWave entries
+  double* piv_v;   // pivot lane partials, kScanLanes entries
   int* piv_i;
+  int* perm;       // team-shared row interchanges, NS entries
 };
 
 // One zone per team: split assembly with its terms in gPart, the panel LU
 // through the team-shared tile, and the blocked substitution. Everything else
 // is in global memory. The first Newton iteration of a step assembles J and
 // factors it; the rest reassemble ω and reuse the factors. Called by every
-// thread of the team's parallel region. Ws is the device wavefront width.
-template <int Ws>
+// thread of the team's parallel region.
 inline void solver_kernel(Tables tab, const int* row_off, const int* row_reac, const double* Tzone,
                           double* gC, double* gC0, double* gW, double* gRhs, double* gJ,
-                          int* gPerm, double* gKf, double* gK0, double* gLogKc, int steps,
+                          double* gKf, double* gK0, double* gLogKc, int steps,
                           double dt, int* status, int* niters, double* gPart, const TeamCtx& ctx) {
   const int zone = ctx.zone;
   const int tid = ctx.tid;
@@ -873,7 +963,7 @@ inline void solver_kernel(Tables tab, const int* row_off, const int* row_reac, c
   double* w = gW + zone * NS;
   double* rhs = gRhs + zone * NS;
   double* J = gJ + (size_t)zone * NS * NS;
-  int* perm = gPerm + zone * NS;
+  int* perm = ctx.perm;
   double* kf = gKf + zone * NR;
   double* k0 = gK0 + zone * NR;
   double* logKc = gLogKc + zone * NR;
@@ -898,12 +988,12 @@ inline void solver_kernel(Tables tab, const int* row_off, const int* row_reac, c
 #pragma omp barrier
     for (int it = 0; it < kNewtonMax; ++it) {
       const bool factor = it == 0;
-      split_assemble<NS, NR, Ws>(tab, C, kf, k0, logKc, T, row_off, row_reac, rx, J, w, factor, dt,
-                                 tid, bdim);
+      split_assemble<NS, NR>(tab, C, kf, k0, logKc, T, row_off, row_reac, rx, J, w, factor, dt,
+                             tid, bdim);
 #pragma omp barrier
-      newton_block<NS, SolverShapeFor<Ws>::panel, SolverShapeFor<Ws>::sub>(
+      newton_block<NS, kPanel, kSub>(
           C, C0, w, J, rhs, perm, dt, factor, ctx.tile, &srel, &sfail, ctx.piv_v, ctx.piv_i, tid,
-          bdim, Ws);
+          bdim);
 #pragma omp barrier
       if (tid == 0) {
         int done = it + 1;
@@ -924,23 +1014,3 @@ inline void solver_kernel(Tables tab, const int* row_off, const int* row_reac, c
 }
 
 #pragma omp end declare target
-
-// Host view of SolverShapeFor<ws>.
-struct SolverShape {
-  int block;
-  int panel;
-  int sub;
-  int tile_bytes;
-};
-
-// Shape for a compile-time wavefront width.
-template <int Ws>
-SolverShape solver_shape_ws() {
-  using S = SolverShapeFor<Ws>;
-  return {S::block, S::panel, S::sub, kTileBytes<S::sub>};
-}
-
-// Shape for the device wavefront width.
-inline SolverShape solver_shape(int ws) {
-  return ws == 64 ? solver_shape_ws<64>() : solver_shape_ws<32>();
-}

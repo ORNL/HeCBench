@@ -18,12 +18,21 @@ __device__ __inline__ int warp_scan(int val, volatile int *s_data)
   s_data[idx] = 0;
   idx += warpSize;
   int t = s_data[idx] = val;
-  s_data[idx] = t += s_data[idx - 1];
-  s_data[idx] = t += s_data[idx - 2];
-  s_data[idx] = t += s_data[idx - 4];
-  s_data[idx] = t += s_data[idx - 8];
-  s_data[idx] = t += s_data[idx -16];
-  return s_data[idx-1];
+  __syncwarp();
+  t += s_data[idx - 1];  __syncwarp();
+  s_data[idx] = t;       __syncwarp();
+  t += s_data[idx - 2];  __syncwarp();
+  s_data[idx] = t;       __syncwarp();
+  t += s_data[idx - 4];  __syncwarp();
+  s_data[idx] = t;       __syncwarp();
+  t += s_data[idx - 8];  __syncwarp();
+  s_data[idx] = t;       __syncwarp();
+  t += s_data[idx - 16]; __syncwarp();
+  s_data[idx] = t;       __syncwarp();
+  t = s_data[idx - 1];
+  // the caller overwrites s_data[0..warpSize-1] with the result
+  __syncwarp();
+  return t;
 }
 
 __device__ __inline__ unsigned int lanemask_lt()
@@ -34,7 +43,7 @@ __device__ __inline__ unsigned int lanemask_lt()
   return mask;
 #else
   const unsigned int lane = threadIdx.x & (warpSize-1);
-  return (1 << (lane)) - 1;
+  return (1u << lane) - 1u;
 #endif
 }
 
@@ -46,8 +55,8 @@ __device__ __inline__ unsigned int binary_warp_scan(bool p)
   unsigned int b = __ballot(p);
   return __popc(b & mask);
 #else
-  unsigned int b = __ballot_sync(mask, p);
-  return __popc(b);
+  unsigned int b = __ballot_sync(0xFFFFFFFF, p);
+  return __popc(b & mask);
 #endif
 }
 
@@ -85,7 +94,7 @@ __device__ __inline__ int block_binary_prefix_sums(int x)
 
   // C. One warp scans the warp partial sums
   if (idx < warpSize) {
-    sdata[idx] = warp_scan(sdata[idx], sdata);
+    sdata[idx] = warp_scan(idx < blockDim.x / warpSize ? sdata[idx] : 0, sdata);
 #ifdef DEBUG
     printf("C: %d %d\n", idx, sdata[idx]);
 #endif
@@ -102,7 +111,8 @@ __global__ void binary_scan(
   const int *__restrict__ g_idata)
 {
   int i = threadIdx.x;
-  g_odata[i] = block_binary_prefix_sums(g_idata[i]);
+  // Blocks share the input, but each block owns its output.
+  g_odata[blockIdx.x * blockDim.x + i] = block_binary_prefix_sums(g_idata[i]);
 }
 
 template <int N>
@@ -111,16 +121,16 @@ void bscan (const int repeat)
   int h_in[N];
   int h_out[N];
   int ref_out[N];
+  const size_t grid_size = 12*7*8*9*10;
 
   int *d_in, *d_out;
   cudaMalloc((void**)&d_in, N*sizeof(int));
-  cudaMalloc((void**)&d_out, N*sizeof(int));
+  cudaMalloc((void**)&d_out, grid_size*N*sizeof(int));
 
   bool ok = true;
   double time = 0.0;
   srand(123);
 
-  size_t grid_size = 12*7*8*9*10;
   dim3 grids (grid_size);
   dim3 blocks (N);
 
@@ -142,8 +152,8 @@ void bscan (const int repeat)
     auto end = std::chrono::steady_clock::now();
     time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 
-    // verify exclusive sum
-    cudaMemcpy(h_out, d_out, N*sizeof(int), cudaMemcpyDeviceToHost);
+    // Sample a different block per repetition.
+    cudaMemcpy(h_out, d_out + (i % grid_size)*N, N*sizeof(int), cudaMemcpyDeviceToHost);
 
     ref_out[0] = 0;
     ok &= (h_out[0] == ref_out[0]);

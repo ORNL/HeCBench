@@ -2,6 +2,17 @@
 #define MAX (64*1024*1024)
 #define WARPSIZE 32
 
+// Orders the shared memory accesses of the lanes of a warp
+#if defined(__HIP_PLATFORM_AMD__) && \
+    !(defined(HIP_VERSION) && HIP_VERSION >= 70000000 && \
+      !defined(HIP_DISABLE_WARP_SYNC_BUILTINS))
+// ROCm before 7.0 has no __syncwarp(); wavefronts execute in lockstep
+#define WARP_SYNC() __threadfence_block()
+#else
+// CUDA, HIP on NVIDIA, and ROCm 7.0 or later
+#define WARP_SYNC() __syncwarp()
+#endif
+
 
 /************************************************************************************/
 
@@ -66,18 +77,15 @@ __global__ void CompressionKernel(
     if (bcount == 2) bcount = 3; // encode 6 lead-zero bytes as 5
 
     // prefix sum to determine start positions of non-zero delta bytes
+    WARP_SYNC(); // previous iteration is done with ibufs
     ibufs[iindex] = bcount;
-    __threadfence_block();
-    ibufs[iindex] += ibufs[iindex-1];
-    __threadfence_block();
-    ibufs[iindex] += ibufs[iindex-2];
-    __threadfence_block();
-    ibufs[iindex] += ibufs[iindex-4];
-    __threadfence_block();
-    ibufs[iindex] += ibufs[iindex-8];
-    __threadfence_block();
-    ibufs[iindex] += ibufs[iindex-16];
-    __threadfence_block();
+    WARP_SYNC();
+    for (int s = 1; s < WARPSIZE; s *= 2) {
+      const int v = ibufs[iindex-s];
+      WARP_SYNC();
+      ibufs[iindex] += v;
+      WARP_SYNC();
+    }
 
     // write out non-zero bytes of delta to compressed buffer
     beg = off + (WARPSIZE/2) + ibufs[iindex-1];
@@ -90,8 +98,9 @@ __global__ void CompressionKernel(
     if (bcount >= 3) bcount--; // adjust byte count for the dropped encoding
     tmp = ibufs[lastidx];
     code |= bcount;
+    WARP_SYNC(); // all lanes have read ibufs[lastidx]
     ibufs[iindex] = code;
-    __threadfence_block();
+    WARP_SYNC();
 
     // write out half-bytes of sign and leading-zero-byte count (every other thread
     // writes its half-byte and neighbor's half-byte)

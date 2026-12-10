@@ -246,14 +246,20 @@ void Vector::swap(Vector& other)
 }
 
 #ifndef CPU_ONLY
-__device__ void warp_reduce(volatile real* s, int t)
+// Keep the block-wide barriers for portability. Starting at the barrier
+// after the offset-32 step, the first wave covers the remaining dependencies.
+// A wave-wide __syncwarp() could replace those barriers only if every live
+// lane of that wave calls it, including lanes 32-63 on wave64. Do not put
+// the call inside the per-step lane predicate.
+__device__ void warp_reduce(real* s_real, real* s_imag, int t)
 {
-  s[t] += s[t + 32];
-  s[t] += s[t + 16];
-  s[t] += s[t + 8];
-  s[t] += s[t + 4];
-  s[t] += s[t + 2];
-  s[t] += s[t + 1];
+  for (int m = 32; m > 0; m >>= 1) {
+    if (t < m) {
+      s_real[t] += s_real[t + m];
+      s_imag[t] += s_imag[t + m];
+    }
+    __syncthreads();
+  }
 }
 #endif
 
@@ -308,10 +314,7 @@ __global__ void gpu_find_inner_product_1(
     s_data_imag[tid] += s_data_imag[m];
   }
   __syncthreads();
-  if (tid < 32) {
-    warp_reduce(s_data_real, tid);
-    warp_reduce(s_data_imag, tid);
-  }
+  warp_reduce(s_data_real, s_data_imag, tid);
   if (tid == 0) {
     g_inner_product_real[blockIdx.x + g_offset] = s_data_real[0];
     g_inner_product_imag[blockIdx.x + g_offset] = s_data_imag[0];
@@ -414,10 +417,7 @@ __global__ void gpu_find_inner_product_2(
     s_data_imag[tid] += s_data_imag[m];
   }
   __syncthreads();
-  if (tid < 32) {
-    warp_reduce(s_data_real, tid);
-    warp_reduce(s_data_imag, tid);
-  }
+  warp_reduce(s_data_real, s_data_imag, tid);
   if (tid == 0) {
     g_inner_product_2_real[blockIdx.x] = s_data_real[0];
     g_inner_product_2_imag[blockIdx.x] = s_data_imag[0];

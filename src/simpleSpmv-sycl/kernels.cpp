@@ -46,21 +46,22 @@ void vector_mv_csr(sycl::nd_item<2> &item,
                    REAL *y)
 {
   size_t m = item.get_group(1) * item.get_local_range(0) + item.get_local_id(0);
+  REAL temp = 0;
   if (m < num_rows) {
     size_t row_start = row_indices[m];
     size_t row_end = row_indices[m+1];
 
-    REAL temp = 0;
     for (size_t n = row_start + item.get_local_id(1); n < row_end;
          n += BS) {
       temp += values[n] * x[col_indices[n]];
     }
-    #pragma unroll
-    for (int i = BS >> 1; i > 0; i >>= 1)
-      temp += shift_sub_group_left(item.get_sub_group(), temp, i, BS);
-
-    y[m] = temp;
   }
+  // all work-items of the sub-group must take part in the shift
+  #pragma unroll
+  for (int i = BS >> 1; i > 0; i >>= 1)
+    temp += shift_sub_group_left(item.get_sub_group(), temp, i, BS);
+
+  if (m < num_rows && item.get_local_id(1) == 0) y[m] = temp;
 }
 
 

@@ -99,6 +99,7 @@ set(HECBENCH_POC_BENCHMARKS
     black-scholes
     # Batch 6: B-D benchmarks (16 benchmarks)
     blas-gemm
+    blas-zgemm
     burger
     bwt
     channelSum
@@ -110,6 +111,7 @@ set(HECBENCH_POC_BENCHMARKS
     convolutionSeparable
     crc64
     crs
+    curlcurl
     damage
     degrid
     diamond
@@ -197,6 +199,7 @@ set(HECBENCH_POC_BENCHMARKS
     hellinger
     henry
     hexciton
+    hisparse
     histogram
     hogbom
     hotspot3D
@@ -213,6 +216,7 @@ set(HECBENCH_POC_BENCHMARKS
     jaccard
     jenkins-hash
     kalman
+    kclique
     kda
     keccaktreehash
     keogh
@@ -430,6 +434,7 @@ set(HECBENCH_POC_BENCHMARKS
     stddev
     stencil1d
     stencil3d
+    stencil-tc
     streamCreateCopyDestroy
     streamOrderedAllocation
     streamPriority

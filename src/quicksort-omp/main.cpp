@@ -258,11 +258,12 @@ void GPUQSort(size_t size, T* d, T* dn)  {
       blocks.clear();
       for(auto it = news.begin(); it != news.end(); ++it) {
         if (it->direction != EMPTY_RECORD) {
-          if (it->end - it->start <= QUICKSORT_BLOCK_SIZE /*size/MAXSEQ*/) {
-            if (it->end - it->start > 0)
+          // skip empty (and malformed, end < start) records before the unsigned subtraction
+          if (it->end > it->start) {
+            if (it->end - it->start <= QUICKSORT_BLOCK_SIZE /*size/MAXSEQ*/)
               done.push_back(*it);
-          } else {
-            work.push_back(*it);
+            else
+              work.push_back(*it);
           }
         }
       }
@@ -270,7 +271,7 @@ void GPUQSort(size_t size, T* d, T* dn)  {
     } // while loop
 
     for(auto it = work.begin(); it != work.end(); ++it) {
-      if (it->end - it->start > 0)
+      if (it->end > it->start)
         done.push_back(*it);
     }
 
@@ -412,7 +413,7 @@ int test(uint arraySize, unsigned int  NUM_ITERATIONS,
   if (NUM_ITERATIONS > 1) {
     stdDev = sqrt(stdDev/(NUM_ITERATIONS - 1));
     std::cout << "Standard Deviation: " << stdDev * 1000 << std::endl;
-    std::cout << "%error (3*stdDev)/Average: " << 3*stdDev / AverageTime * 100 << "%" << std::endl;
+    std::cout << "Timing variation (3*stdDev/Average): " << 3*stdDev / AverageTime * 100 << "%" << std::endl;
     std::cout << "min time: " << minTime * 1000 << " ms" << std::endl;
     std::cout << "max time: " << maxTime * 1000 << " ms" << std::endl;
   }

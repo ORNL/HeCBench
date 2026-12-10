@@ -24,36 +24,59 @@
 
 #pragma once
 
+#include <cuda_runtime.h>
+
+// cuda::atomic_ref first shipped in CUDA 11.6. Guard the header itself:
+// libcu++ requires sm_60, or sm_70 with MSVC. Select per device pass so a
+// mixed-architecture build can retain the fast path on supported targets.
+#if CUDART_VERSION >= 11060 && defined(__CUDA_ARCH__) && \
+    (__CUDA_ARCH__ >= 700 || (!defined(_MSC_VER) && __CUDA_ARCH__ >= 600)) && \
+    __has_include(<cuda/atomic>)
+#include <cuda/atomic>
+#define BTREE_HAS_CUDA_ATOMIC_REF 1
+#endif
+
 namespace GpuBTree {
 namespace warps {
 #define KEY_PIVOT_MASK 0xAAAAAAA8
 #define PIVOT_KEY_MASK 0x55555554
 
-__forceinline__ __device__ uint32_t volatileRead(uint32_t* address) {
-  uint32_t data;
-  data = *address;
-
-  return data;
+// Node words are read without the node lock while other warps update them
+// under the lock, and the lock bit shares a word with node data, so every
+// access during insertion and deletion must be atomic.
+__forceinline__ __device__ uint32_t memRead(uint32_t* address) {
+#ifdef BTREE_HAS_CUDA_ATOMIC_REF
+  return cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).load(
+      cuda::memory_order_relaxed);
+#else
+  // Return the previous word without changing its value.
+  return atomicCAS(address, 0u, 0u);
+#endif
 }
 
-__forceinline__ __device__ void volatileWrite(uint32_t* address, uint32_t data) {
-  *address = data;
+__forceinline__ __device__ void memWrite(uint32_t* address, uint32_t data) {
+#ifdef BTREE_HAS_CUDA_ATOMIC_REF
+  cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(*address).store(
+      data, cuda::memory_order_relaxed);
+#else
+  atomicExch(address, data);
+#endif
 }
 
-__forceinline__ __device__ uint32_t volatileNodeReadR(uint32_t* nodeAddress) {
-  return volatileRead(nodeAddress + LANEID_REVERSED(lane_id()));
+__forceinline__ __device__ uint32_t nodeReadRev(uint32_t* nodeAddress) {
+  return memRead(nodeAddress + LANEID_REVERSED(lane_id()));
 }
 
-__forceinline__ __device__ uint32_t volatileNodeRead(uint32_t* nodeAddress) {
-  return volatileRead(nodeAddress + lane_id());
+__forceinline__ __device__ uint32_t nodeRead(uint32_t* nodeAddress) {
+  return memRead(nodeAddress + lane_id());
 }
 
-__forceinline__ __device__ void volatileNodeWriteR(uint32_t* nodeAddress, uint32_t data) {
-  volatileWrite(nodeAddress + LANEID_REVERSED(lane_id()), data);
+__forceinline__ __device__ void nodeWriteRev(uint32_t* nodeAddress, uint32_t data) {
+  memWrite(nodeAddress + LANEID_REVERSED(lane_id()), data);
 }
 
-__forceinline__ __device__ void volatileNodeWrite(uint32_t* nodeAddress, uint32_t data) {
-  volatileWrite(nodeAddress + lane_id(), data);
+__forceinline__ __device__ void nodeWrite(uint32_t* nodeAddress, uint32_t data) {
+  memWrite(nodeAddress + lane_id(), data);
 }
 
 __device__ bool try_acquire_lock(uint32_t* nodeAddress) {
@@ -97,7 +120,7 @@ __forceinline__ __device__ void insert_into_node(bool isIntermediate,
                                                  uint32_t src_unit_data = 0) {
   // do we split?
   if (isIntermediate)
-    src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+    src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
 
   src_unit_data &= 0x7FFFFFFF;
   src_key = src_key & 0x7FFFFFFF;
@@ -138,7 +161,7 @@ __forceinline__ __device__ void insert_into_node(bool isIntermediate,
     my_new_data = (my_new_data | 0x80000000);
   }
 
-  volatileWrite(memAlloc->getAddressPtr(next) + LANEID_REVERSED(lane_id()), my_new_data);
+  memWrite(memAlloc->getAddressPtr(next) + LANEID_REVERSED(lane_id()), my_new_data);
   src_unit_data = my_new_data & 0x7FFFFFFF;
 }
 
@@ -159,7 +182,7 @@ __forceinline__ __device__ bool split_node1(uint32_t myParent,
 
   acquire_lock(memAlloc->getAddressPtr(myParent));
 
-  uint32_t parent_data = volatileNodeReadR(memAlloc->getAddressPtr(myParent));
+  uint32_t parent_data = nodeReadRev(memAlloc->getAddressPtr(myParent));
   uint32_t parent_last_key = __shfl_sync(WARP_MASK, parent_data, 3, 32);  // get last key
 
   if (parent_last_key)  // parent is full
@@ -195,7 +218,7 @@ __forceinline__ __device__ bool split_node1(uint32_t myParent,
 
   if (lane_id() == 30)
     rightData |= 0x80000000;
-  volatileWrite(memAlloc->getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id()),
+  memWrite(memAlloc->getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id()),
                 rightData);
 
   // destroy upper 16 keys
@@ -211,7 +234,7 @@ __forceinline__ __device__ bool split_node1(uint32_t myParent,
   if (lane_id() == 30)
     mydata |= 0x80000000;
 
-  volatileWrite(memAlloc->getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id()), mydata);
+  memWrite(memAlloc->getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id()), mydata);
 
   if (src_key >= rightDataMin)  // go right
   {
@@ -259,7 +282,7 @@ __forceinline__ __device__ void split_root_node(uint32_t src_key,
   else
     rootData = 0;
 
-  volatileWrite(memAlloc->getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id()), rootData);
+  memWrite(memAlloc->getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id()), rootData);
   release_lock(memAlloc->getAddressPtr(nodeIdx));
 
   uint32_t rightDataMin = __shfl_sync(WARP_MASK, rootData, 29) & 0x7fffffff;
@@ -275,13 +298,13 @@ __forceinline__ __device__ void split_root_node(uint32_t src_key,
   if (lane_id() < 16) {
     if (lane_id() == 14)
       mydata |= 0x80000000;
-    volatileWrite(memAlloc->getAddressPtr(rightIdx) + +15 - lane_id(), mydata);
+    memWrite(memAlloc->getAddressPtr(rightIdx) + +15 - lane_id(), mydata);
   }
 
   if (lane_id() == 30)
     leftData |= 0x80000000;
 
-  volatileWrite(memAlloc->getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id()), leftData);
+  memWrite(memAlloc->getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id()), leftData);
 
   if (LANEID_REVERSED(lane_id()) == 0)
     rootData = (rootData & 0x7fffffff);
@@ -330,7 +353,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
       parent = rootAddress;
     }
 
-    uint32_t src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+    uint32_t src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
 
     uint32_t link_min =
         __shfl_sync(WARP_MASK, src_unit_data, 1, 32) & 0x7FFFFFFF;  // get link min
@@ -338,7 +361,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
     while (link_min && src_key >= link_min)  // traverse to right
     {
       next = __shfl_sync(WARP_MASK, src_unit_data, 0, 32) & 0x7FFFFFFF;  // get link min
-      src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+      src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
       link_min = __shfl_sync(WARP_MASK, src_unit_data, 1, 32) & 0x7FFFFFFF;  // get link min
       FullLeafLinkRoot |= 0x2;
     }
@@ -353,7 +376,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
         next = parent;
         continue;
       }
-      src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+      src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
 
       first_key = __shfl_sync(WARP_MASK, src_unit_data, 31, 32);  // still a leaf?
       FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -380,7 +403,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
         if (FullLeafLinkRoot & 0x4)
           acquire_lock(memAlloc->getAddressPtr(next));
 
-        src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+        src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
 
         first_key = __shfl_sync(WARP_MASK, src_unit_data, 31, 32);  // still a leaf?
         FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -418,7 +441,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
         next = parent;
         continue;
       } else {
-        src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+        src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
 
         FullLeafLinkRoot = __shfl_sync(WARP_MASK, src_unit_data, 3, 32)
                                ? FullLeafLinkRoot | 0x8
@@ -444,7 +467,7 @@ __device__ void insertion_unit(bool& to_be_inserted,
           {
             next = __shfl_sync(WARP_MASK, src_unit_data, 0, 32) &
                    0x7FFFFFFF;  // get link min
-            src_unit_data = volatileNodeReadR(memAlloc->getAddressPtr(next));
+            src_unit_data = nodeReadRev(memAlloc->getAddressPtr(next));
             link_min = __shfl_sync(WARP_MASK, src_unit_data, 1, 32) &
                        0x7FFFFFFF;  // get link min
             FullLeafLinkRoot |= 0x2;
@@ -591,12 +614,12 @@ __device__ void delete_unit_bulk(uint32_t& laneId,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = *(memAlloc->getAddressPtr(next) + laneId);
+      KeyT src_unit_data = nodeRead(memAlloc->getAddressPtr(next));
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = __shfl_sync(WARP_MASK, isIntermediate, 0, 32);
       if (!isIntermediate) {
         acquire_lock(memAlloc->getAddressPtr(next));
-        src_unit_data = volatileNodeRead(memAlloc->getAddressPtr(next));
+        src_unit_data = nodeRead(memAlloc->getAddressPtr(next));
       }
       KeyT src_unit_key = src_unit_data & 0x7FFFFFFF;
       bool hit = (src_key >= src_unit_key) && src_unit_key;
@@ -617,7 +640,7 @@ __device__ void delete_unit_bulk(uint32_t& laneId,
           KeyT finalData = (to_move * newNodeData + (!to_move) * src_unit_key);
           finalData = (laneId >= 28 && laneId < 30) ? 0 : finalData;
           finalData = (laneId == 1) ? finalData | 0x80000000 : finalData;
-          volatileNodeWrite(memAlloc->getAddressPtr(next), finalData);
+          nodeWrite(memAlloc->getAddressPtr(next), finalData);
         }
         release_lock(memAlloc->getAddressPtr(next));
       }

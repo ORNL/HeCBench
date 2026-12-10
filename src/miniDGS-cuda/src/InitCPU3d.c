@@ -111,6 +111,8 @@ double InitCPU3d(Mesh *mesh, int Nfields){
       }
     }
   }
+
+  return dt;
 }
 
 void cpu_set_data3d(Mesh *mesh, double *Hx, double *Hy, double *Hz, 

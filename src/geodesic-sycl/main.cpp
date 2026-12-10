@@ -24,6 +24,8 @@ float  distance_host ( int i, float latitude_1, float longitude_1,
   float  BAZ , C , C2A , CU1 , CU2 , CX , CY , CZ ,
          D , E , FAZ , SA , SU1 , SX  , SY , TU1 , TU2 , X , Y ; 
 
+  if ( latitude_1 == latitude_2 && longitude_1 == longitude_2 ) return 0.0f ;
+
   rad_longitude_1 = longitude_1 * GDC_DEG_TO_RAD ;
   rad_latitude_1 = latitude_1 * GDC_DEG_TO_RAD ;
   rad_longitude_2 = longitude_2 * GDC_DEG_TO_RAD ;
@@ -50,7 +52,7 @@ float  distance_host ( int i, float latitude_1, float longitude_1,
     SY = sqrtf ( TU1 * TU1 + TU2 * TU2 ) ;
     CY = dist * CX + FAZ ;
     Y = atan2f ( SY, CY ) ;
-    SA = dist * SX / SY ;
+    SA = ( SY > 0.0f ) ? dist * SX / SY : 0.0f ;
     C2A = - SA * SA + 1.0f;
     CZ = FAZ + FAZ ;
     if ( C2A > 0.0f ) CZ = -CZ / C2A + CY ;
@@ -102,6 +104,11 @@ void distance_device(const sycl::float4* VA, float* VC, const size_t N, const in
         float  dist, BAZ , C , C2A , CU1 , CU2 , CX , CY , CZ ,
         D , E , FAZ , SA , SU1 , SX  , SY , TU1 , TU2 , X , Y ; 
 
+        if (d_A[i].x() == d_A[i].z() && d_A[i].y() == d_A[i].w()) {
+          d_C[i] = 0.0f;
+          return;
+        }
+
         const float rad_latitude_1  = d_A[i].x() * GDC_DEG_TO_RAD;
         const float rad_longitude_1 = d_A[i].y() * GDC_DEG_TO_RAD;
         const float rad_latitude_2  = d_A[i].z() * GDC_DEG_TO_RAD;
@@ -128,7 +135,7 @@ void distance_device(const sycl::float4* VA, float* VC, const size_t N, const in
           SY = sycl::sqrt ( TU1 * TU1 + TU2 * TU2 ) ;
           CY = dist * CX + FAZ ;
           Y = sycl::atan2 ( SY, CY ) ;
-          SA = dist * SX / SY ;
+          SA = ( SY > 0.0f ) ? dist * SX / SY : 0.0f ;
           C2A = - SA * SA + 1.0f;
           CZ = FAZ + FAZ ;
           if ( C2A > 0.0f ) CZ = -CZ / C2A + CY ;
@@ -166,12 +173,19 @@ void distance_device(const sycl::float4* VA, float* VC, const size_t N, const in
 
 void verify( int size, const float *output, const float *expected_output) {
   float error_rate = 0;
+  int nan_count = 0;
   for ( int i = 0; i < size; i++) {
+    if (std::isnan(output[i]) || std::isnan(expected_output[i])) {
+      nan_count++;
+      continue;
+    }
     if (fabs(output[i] - expected_output[i]) > error_rate) {
       error_rate = fabs(output[i] - expected_output[i]);
     }
   }
   printf("The maximum error in distance for single precision is %f\n", error_rate); 
+  if (nan_count > 0)
+    printf("Found %d NaN distances\n", nan_count);
 }
 
 int main(int argc, char** argv) {

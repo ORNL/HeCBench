@@ -2,7 +2,9 @@
 #include <iostream>
 #include <unistd.h>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
+#include <algorithm>
 
 #include "eigen.h"
 #include "matrix.h"
@@ -18,7 +20,7 @@ class k_multiply_inplace;
 template <typename T>
 class k_saxpy;
 
-template <typename T>
+template <typename T, int SubGroupSize>
 class k_multiply;
 
 template <typename T>
@@ -84,8 +86,8 @@ void saxpy_inplace_kernel(sycl::queue &q, const int n, T *y, T *x, const T a) {
  * @param   x           The input vector x to multiply.
  * @param   y           The output vector y.
  */
-template <typename T>
-void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
+template <typename T, int SubGroupSize>
+void launch_warp_multiply(sycl::queue &q, const int group_size, const int rows,
                           int *row_ptr, int *col_ind,
                           T *values, T *x, T *y) {
 
@@ -96,12 +98,14 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
 
   q.submit([&] (sycl::handler &cgh) {
     sycl::local_accessor<T, 1> result(sycl::range<1>(THREADS_PER_BLOCK), cgh);
-    cgh.parallel_for<class k_multiply<T>>(
-      sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+    cgh.parallel_for<class k_multiply<T, SubGroupSize>>(
+      sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item)
+      [[sycl::reqd_sub_group_size(SubGroupSize)]] {
       int index = item.get_global_id(0);
       int lid = item.get_local_id(0);
       int r = index / group_size;
       int lane = index % group_size;
+      sycl::sub_group sg = item.get_sub_group();
 
       result[lid] = 0;
       if (r < rows) {
@@ -109,15 +113,17 @@ void warp_multiply_kernel(sycl::queue &q, const int group_size, const int rows,
         int end = row_ptr[r + 1];
         for (int i = start + lane; i < end; i+= group_size)
           result[lid] += values[i] * x[col_ind[i]];
-
-        // Threads in a warp are synchronized, so we can do this
-        int half = group_size / 2;
-        while (half > 0) {
-          if (lane < half) result[lid] += result[lid + half];
-          half /= 2;
-        }
-        if (lane == 0) y[r] = result[lid];
       }
+      // All work-items of the sub-group must reach the barriers below, so the
+      // reduction is outside of the (r < rows) branch. A group of at most 32
+      // work-items never spans a sub-group.
+      int half = group_size / 2;
+      while (half > 0) {
+        sycl::group_barrier(sg);
+        if (lane < half) result[lid] += result[lid + half];
+        half /= 2;
+      }
+      if (r < rows && lane == 0) y[r] = result[lid];
     });
   });
 }
@@ -193,6 +199,17 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   assert(rows == cols);
   assert(cols == v.size());
 
+  // Select the row reduction once for this queue's device, before timing.
+  const auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
+  const auto warp_size = sg_sizes.empty() ? 0 :
+      *std::max_element(sg_sizes.begin(), sg_sizes.end());
+  if (warp_size != 32 && warp_size != 64) {
+    std::cerr << "unsupported sub-group size " << warp_size << std::endl;
+    std::exit(EXIT_FAILURE);
+  }
+  const auto warp_multiply = warp_size == 32 ?
+      &launch_warp_multiply<T, 32> : &launch_warp_multiply<T, 64>;
+
   // Malloc device space
 
   T *x_prev = sycl::malloc_device<T>(cols, q);
@@ -213,6 +230,8 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   T *x = sycl::malloc_device<T>(cols, q);
   q.memcpy(x, v.data(), sizeof(T) * cols);
 
+  q.wait();
+
   const int row_nonzeros = nonzeros / rows;
   int group_size = row_nonzeros > 16 ? 32 : 16;
   group_size = row_nonzeros > 8 ? group_size : 8;
@@ -223,8 +242,7 @@ symm_tridiag_matrix<T> gpu_lanczos(sycl::queue &q, const csr_matrix<T> &m,
   double start_time = cycle_timer::current_seconds();
   for (int i = 0; i < steps; i++) {
     // y_i = M*x_i
-    warp_multiply_kernel<T>(q, group_size,
-        rows, row_ptr, col_ind, values, x, y);
+    warp_multiply(q, group_size, rows, row_ptr, col_ind, values, x, y);
 
     // alpha_i <- y_i*x_i
     T product = device_dot_product(q, rows, x, y, scratch);

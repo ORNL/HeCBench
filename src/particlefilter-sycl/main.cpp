@@ -397,6 +397,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   q.memcpy(seed_d, seed, Nparticles*sizeof(int));
 
   float *partial_sums_d = sycl::malloc_device<float>(Nparticles+1, q);
+  float *partial_max_d = sycl::malloc_device<float>(num_blocks, q);
 
   int *objxy_d = sycl::malloc_device<int>(2*countOnes, q);
   q.memcpy(objxy_d, objxy, 2*countOnes*sizeof(int));
@@ -436,11 +437,22 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
 #endif
 
     q.submit([&](sycl::handler& cgh) {
-      sycl::local_accessor<float, 0> u1(cgh);
-      sycl::local_accessor<float, 0> sumWeights(cgh);
       cgh.parallel_for<class normalize_weights>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
         #include "kernel_normalize_weights.sycl"
+      });
+    });
+
+    q.submit([&](sycl::handler& cgh) {
+      cgh.single_task<class cdf_u0>([=]() {
+        #include "kernel_cdf_u0.sycl"
+      });
+    });
+
+    q.submit([&](sycl::handler& cgh) {
+      cgh.parallel_for<class fill_u>(
+        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+        #include "kernel_fill_u.sycl"
       });
     });
 
@@ -470,6 +482,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   sycl::free(yj_d, q);
   sycl::free(CDF_d, q);
   sycl::free(partial_sums_d, q);
+  sycl::free(partial_max_d, q);
   sycl::free(objxy_d, q);
   sycl::free(u_d, q);
   sycl::free(ind_d, q);

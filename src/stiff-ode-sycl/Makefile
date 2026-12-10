@@ -8,7 +8,9 @@ OPTIMIZE  = yes
 DEBUG     = no
 LAUNCHER  ?=
 
-# One zone per resident full block. Each launch runs STEPS backward-Euler
+# Zones per launch: 2048 by default (kDefaultZones in
+# ../stiff-ode-cuda/workload.h, the same in every port); --zones N overrides it.
+# Each launch runs STEPS backward-Euler
 # steps. WARMUP is the untimed full launch count, ITERS the timed one.
 STEPS  ?= 100
 WARMUP ?= 5
@@ -49,9 +51,8 @@ ifeq ($(VENDOR), AdaptiveCpp)
     CFLAGS = $(filter-out -fsycl, $(CFLAGS_TMP))
 endif
 
-# Linker Flags
-LDFLAGS = -lomp
-
+# The link recipe also uses CFLAGS, so the OpenMP flag stays host-only.
+LDFLAGS =
 
 ifeq ($(CUDA), yes)
   CFLAGS += -fsycl-targets=nvptx64-nvidia-cuda \
