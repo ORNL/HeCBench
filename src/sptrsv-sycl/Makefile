@@ -82,7 +82,8 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj)
 
-include ../sptrsv-sycl/data.mk
+lp1.mtx: lp1.mtx.tgz
+	tar -xzmf $< -C .
 
-run: $(program) $(SPTRSV_INPUT)
-	$(LAUNCHER) ./$(program) "$(SPTRSV_INPUT)" 2000
+run: $(program) lp1.mtx
+	$(LAUNCHER) ./$(program) lp1.mtx 2000
