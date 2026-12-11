@@ -16,7 +16,7 @@ sha256=8f2125f58cccbd63706e3ceba7c09a0c6b6d52c8725cc4a15eba0c342120e3ae
 # mistaken for the real files.
 tmp=cudaMap-reffiles-only.zip.part
 trap 'rm -rf "$tmp" cudaMap.part' EXIT
-curl -fsSL -o "$tmp" "$url"
+curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o "$tmp" "$url"
 [ "$(wc -c < "$tmp")" -eq "$size" ] || { echo "fetch.sh: unexpected size for cudaMap-reffiles-only.zip" >&2; exit 1; }
 echo "$sha256  $tmp" | sha256sum -c --quiet -
 rm -rf cudaMap.part cudaMap
