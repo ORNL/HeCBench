@@ -41,6 +41,11 @@ endif
 # Linker Flags
 LDFLAGS = -lpthread
 
+# Decode and encode PNG files with libpng. Without it, CImg runs the external
+# ImageMagick or GraphicsMagick tools (convert, gm), which may not be installed.
+CFLAGS  += -Dcimg_use_png
+LDFLAGS += -lpng
+
 ifeq ($(CUDA), yes)
   CFLAGS += -fsycl-targets=nvptx64-nvidia-cuda \
             -Xsycl-target-backend --cuda-gpu-arch=$(CUDA_ARCH)

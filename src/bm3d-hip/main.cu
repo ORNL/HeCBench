@@ -369,6 +369,8 @@ int main(int argc, char** argv)
 
   if (argc >= 6) {
     CImg<unsigned char> reference_image(argv[5]);
+    // libpng keeps the alpha channel of RGBA files; the denoised image has none
+    if (reference_image.spectrum() == 4) reference_image.channels(0, 2);
     std::cout << "PSNR:" << reference_image.PSNR(dst_image) << std::endl;
   }
 
