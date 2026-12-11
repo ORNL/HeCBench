@@ -896,7 +896,7 @@ Early results are shown [here](results/README.md)
 ### hadamard (cuda)
   Fast Hadamard transformation (https://github.com/Dao-AILab/fast-hadamard-transform)
 
-### hadamard-fp4 (cuda, hip, sycl)
+### hadamard-fp4 (hip)
   Walsh-Hadamard rotation of each row followed by MXFP4 quantization, comparing warp shuffle, shared-memory and (HIP only) DPP and ds_swizzle lane exchanges (https://github.com/ROCm/aiter)
 
 ### halo-finder (cuda)
