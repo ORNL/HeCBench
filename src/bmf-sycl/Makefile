@@ -88,8 +88,10 @@ main.o: src/main.cpp $(headers)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(program) $(obj)
+	rm -rf $(program) $(obj) ../data/bmf/MNIST.in_*
 
-# The dataset are available at https://github.com/Funatiq/cuBool 
-run: $(program)
-	$(LAUNCHER) ./$(program) ../bmf-cuda/data/MNIST.in -r 8 -l 112 -i 10000 --seed 123 --stuck 10000
+../data/bmf/MNIST.in:
+	sh ../data/bmf/fetch.sh
+
+run: $(program) ../data/bmf/MNIST.in
+	$(LAUNCHER) ./$(program) ../data/bmf/MNIST.in -r 8 -l 112 -i 10000 --seed 123 --stuck 10000

@@ -21,7 +21,8 @@ cuBool is a further development of https://github.com/alamoth/CuBin.
 
 Install
 -------
-Download the dataset from https://github.com/Funatiq/cuBool and put it in the "data" folder
+The dataset (MNIST.in from https://github.com/Funatiq/cuBool) is downloaded into ../data/bmf by CMake and by `make run`
+(../data/bmf/fetch.sh). See ../data/bmf/DATA-NOTICE.
 
 cuBool was tested with CUDA 9.2 and g++-7. Before using `make`, be sure to adjust the NVCC `-arch` flag in the Makefile to your GPU achitecture.
 To compile GPU version:

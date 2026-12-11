@@ -1,0 +1,38 @@
+DATA NOTICE: bmf
+
+Data file (not stored by HeCBench):
+  MNIST.in (9,360,461 bytes, downloaded by fetch.sh)
+
+What:
+  A Boolean matrix derived from the MNIST handwritten-digit database,
+  in cuBool's text format: the first line "10001 785 1052359" gives the
+  rows, columns and nonzeros, and each further line "<row> <column>" is
+  one nonzero entry. bmf factorizes it
+  into two low-rank Boolean matrices (rank 8 in `make run`).
+
+Source:
+  cuBool, https://github.com/Funatiq/cuBool, data/MNIST.in, at commit
+  3f4f1561326a33cb2632e4839988265087160ad9 (the commit that added the
+  file). fetch.sh downloads the file from that commit, checks its size
+  and SHA-256
+  (8f27cb404101e4765d09a73fbfa6a96e6d52476fa783d63ea76c26ed689f1b7f)
+  and only then moves it into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  The conversion to cuBool's format: the cuBool authors (Robin Kobus et
+  al.). The images are from the MNIST database of handwritten digits
+  (Yann LeCun, Corinna Cortes, Christopher J.C. Burges).
+
+License:
+  The cuBool repository is GPL-3.0-or-later (see LICENSE in bmf-cuda).
+  The repository does not say how the data file is licensed, and MNIST
+  states no license of its own. HeCBench therefore does not
+  redistribute the file: each user downloads it from the cuBool
+  repository.
+
+Used by:
+  bmf-cuda, bmf-hip, bmf-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.
