@@ -1,1 +1,5 @@
-Uncompress the data file "volfrac.dat.tgz" in the directory "multimaterial-cuda" and copy the data file to the current directory
+The input volume fractions (volfrac.dat, 751 MB) are stored compressed in
+../multimaterial-cuda/volfrac.dat.tgz. CMake and `make run` extract the file there
+once and link it into this directory, because the program reads "volfrac.dat" from the
+working directory. The run with only the two size arguments uses the file; the run
+with three fractions generates a random field.
