@@ -15,7 +15,7 @@ sha256=8f27cb404101e4765d09a73fbfa6a96e6d52476fa783d63ea76c26ed689f1b7f
 # never mistaken for the real file.
 tmp=$f.part
 trap 'rm -f "$tmp"' EXIT
-curl -fsSL -o "$tmp" "$url"
+curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o "$tmp" "$url"
 [ "$(wc -c < "$tmp")" -eq "$size" ] || { echo "fetch.sh: unexpected size for $f" >&2; exit 1; }
 echo "$sha256  $tmp" | sha256sum -c --quiet -
 mv "$tmp" "$f"

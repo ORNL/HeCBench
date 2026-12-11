@@ -8,7 +8,7 @@ What:
   in cuBool's text format: the first line "10001 785 1052359" gives the
   rows, columns and nonzeros, and each further line "<row> <column>" is
   one nonzero entry. bmf factorizes it
-  into two low-rank Boolean matrices (rank 8 in `make run`).
+  into two low-rank Boolean matrices (`make run` makes 8 runs).
 
 Source:
   cuBool, https://github.com/Funatiq/cuBool, data/MNIST.in, at commit
