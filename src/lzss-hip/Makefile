@@ -52,5 +52,8 @@ $(program): $(obj) Makefile
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) -i ../lzss-cuda/QCLOUDf48.bin.f32.errctrl.1e-3
+../data/lzss/QCLOUDf48.bin.f32.errctrl.1e-3:
+	sh ../data/lzss/fetch.sh
+
+run: $(program) ../data/lzss/QCLOUDf48.bin.f32.errctrl.1e-3
+	$(LAUNCHER) ./$(program) -i ../data/lzss/QCLOUDf48.bin.f32.errctrl.1e-3
