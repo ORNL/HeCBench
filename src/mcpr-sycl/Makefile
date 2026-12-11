@@ -78,7 +78,8 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj)
 
-include ../mcpr-cuda/data.mk
+../mcpr-cuda/alphas.csv: ../mcpr-cuda/alphas.csv.bz2
+	bzip2 -dc $< > $@ || { rm -f $@; exit 1; }
 
-run: $(program) $(MCPR_INPUT)
-	$(LAUNCHER) ./$(program) "$(MCPR_INPUT)" 10
+run: $(program) ../mcpr-cuda/alphas.csv
+	$(LAUNCHER) ./$(program) ../mcpr-cuda/alphas.csv 10
