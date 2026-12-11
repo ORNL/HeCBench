@@ -1,1 +1,4 @@
-Before running the program, the dataset must be downloaded from http://purl.oclc.org/NET/cudaMap
+The input data (cudaMap reference files and queries, from http://purl.oclc.org/NET/cudaMap) is downloaded
+(636 MB, 2.6 GB extracted) into ../data/cm/cudaMap by CMake and by `make run` (../data/cm/fetch.sh).
+See ../data/cm/DATA-NOTICE. The program takes the absolute path of that directory as its argument;
+without an argument it uses the current directory.
