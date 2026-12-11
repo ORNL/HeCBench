@@ -17,6 +17,7 @@ GPU-aware MPI: pingpong (`main-mpi`)<br>
 CCL:   ccl<br>
 Eigen: xlqc<br>
 GDAL:  stsg<br>
+libpng or ImageMagick: bm3d<br>
 BZip2: gerbil
 
 # DVC (Data Version Control)
