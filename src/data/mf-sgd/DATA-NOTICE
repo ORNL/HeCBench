@@ -25,8 +25,8 @@ Why synthetic:
   https://github.com/CuMF/cumf_sgd) by passing its path to the program.
 
 Source:
-  gen_ratings.c in this directory. fetch.sh compiles it with $CC (default
-  cc) and runs it with seed 1. CMake runs fetch.sh at configure time and
+  gen_ratings.c in this directory. fetch.sh compiles it with $HOST_CC (default: cc, gcc
+  or clang) and runs it with seed 1. CMake runs fetch.sh at configure time and
   the Makefiles before `make run`. `sh fetch.sh <ratings>` makes a
   different size (remove ratings.bin first); `gen_ratings` takes the number
   of users, items and ratings, and the seed, as arguments.
