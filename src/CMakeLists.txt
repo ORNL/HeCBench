@@ -559,6 +559,7 @@ set(HECBENCH_POC_BENCHMARKS
     gerbil
     groupnorm
     hadamard
+    hadamard-fp4
     halo-finder
     heun
     jacobian
