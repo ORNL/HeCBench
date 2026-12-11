@@ -1,5 +1,13 @@
 # MF_SGD
 
+## Input data in HeCBench
+
+The Netflix Prize data set described below is not available any more (see ../data/mf-sgd/DATA-NOTICE), and
+the `data/netflix` scripts of cuMF_SGD are not part of HeCBench. `make run` in the benchmark directory therefore
+trains on `../data/mf-sgd/ratings.bin`, a synthetic rating matrix with the shape of the Netflix data
+(480,189 users, 17,770 items, 20 million ratings) that CMake and `make run` generate with `../data/mf-sgd/fetch.sh`.
+The program accepts any file in the binary format described under "Input data format".
+
 ## Introduction
 
 Matrix factorization has been demonstrated to be effective in recommender system, topic modeling, word embedding, and other machine learning applications. As the input data set is often large, MF solution are time-consuming. Therefore, how to solve MF problems efficiently is an important problem. There are mainly three algorithms to solve MF, coordinate gradient descent(CGD), alternate least square(ALS), and stochastic gradient descent(SGD). Our previous project tackles [ALS](https://github.com/wei-tan/cumf_als) acceleration on GPUs, we foucs on SGD solution in this project and present **cuMF_SGD**.
