@@ -1,1 +1,3 @@
-The sample data is available at https://github.com/hpdps-group/ICS23-GPULZ
+The sample data (QCLOUDf48.bin.f32.errctrl.1e-3) is downloaded from
+https://github.com/hpdps-group/ICS23-GPULZ into ../data/lzss by CMake and by `make run`
+(../data/lzss/fetch.sh). See ../data/lzss/DATA-NOTICE.
