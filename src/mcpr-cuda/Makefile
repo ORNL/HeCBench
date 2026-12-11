@@ -55,5 +55,7 @@ clean:
 compress:
 	bzip2 -9 -z -k alphas.csv
 
-run: $(program)
-	$(LAUNCHER) ./$(program) alphas.csv 10
+include ../mcpr-cuda/data.mk
+
+run: $(program) $(MCPR_INPUT)
+	$(LAUNCHER) ./$(program) "$(MCPR_INPUT)" 10
