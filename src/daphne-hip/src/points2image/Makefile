@@ -6,7 +6,7 @@
 CC        = hipcc
 OPTIMIZE  = yes
 DEBUG     = no
-SHARED_DATA_PATH = ../../../daphne-cuda/data
+SHARED_DATA_PATH = ../../../data/daphne
 SHARED_SRC_PATH = ../../../daphne-cuda/src
 LAUNCHER        ?=
 
@@ -60,15 +60,18 @@ main.o: $(SHARED_SRC_PATH)/common/main.cpp \
 
 checkdata:
 ifeq ($(wildcard $(SHARED_DATA_PATH)/p2i_input.dat),)
-	$(warning p2i_input.dat not found. Did you forget to extract the test data?)
+	$(warning p2i_input.dat not found. `make run` or CMake downloads it (see ../../../data/daphne/DATA-NOTICE))
 endif
 ifeq ($(wildcard $(SHARED_DATA_PATH)/p2i_output.dat),)
-	$(warning p2i_output.dat not found. Did you forget to extract the test data?)
+	$(warning p2i_output.dat not found. `make run` or CMake downloads it (see ../../../data/daphne/DATA-NOTICE))
 endif
+
+$(SHARED_DATA_PATH)/p2i_input.dat $(SHARED_DATA_PATH)/p2i_output.dat:
+	sh $(SHARED_DATA_PATH)/fetch.sh
 
 clean:
 	rm -rf $(program) $(obj)
 
 # TODO: when p > 1, results mismatch
-run: $(program)
+run: $(program) $(SHARED_DATA_PATH)/p2i_input.dat $(SHARED_DATA_PATH)/p2i_output.dat
 	$(LAUNCHER) ./$(program) -p 1
