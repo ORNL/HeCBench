@@ -14,7 +14,7 @@ sha256=1373f866389039d804c2e8a6db5bb2b41c0de54c89eb45cfc74f82c731df38ec
 # Work on temporary names so an interrupted or corrupt download is never
 # mistaken for the real file.
 trap 'rm -f "$f.bz2.part" "$f.part"' EXIT
-curl -fsSL -o "$f.bz2.part" "$url"
+curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o "$f.bz2.part" "$url"
 echo "$bz2_sha256  $f.bz2.part" | sha256sum -c --quiet -
 bzip2 -dc "$f.bz2.part" > "$f.part"
 echo "$sha256  $f.part" | sha256sum -c --quiet -
