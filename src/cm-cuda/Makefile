@@ -53,6 +53,10 @@ process.o: process.cu kernels.h utils.h Makefile
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program)
+../data/cm/cudaMap/reffiles-tab:
+	sh ../data/cm/fetch.sh
+
+# the program changes directories, so it needs an absolute path
+run: $(program) ../data/cm/cudaMap/reffiles-tab
+	$(LAUNCHER) ./$(program) $(abspath ../data/cm/cudaMap)
 
