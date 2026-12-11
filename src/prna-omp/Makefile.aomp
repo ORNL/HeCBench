@@ -72,8 +72,12 @@ util.o : util.c util.h
 clean:
 	rm -rf $(program) $(obj)
 
-test: $(program)
+# The inputs are extracted in ../prna-cuda (see its Makefile and README).
+../prna-cuda/data_tables ../prna-cuda/HIV1-NL43.seq ../prna-cuda/test.seq:
+	$(MAKE) -C ../prna-cuda $(@F)
+
+test: $(program) ../prna-cuda/data_tables ../prna-cuda/test.seq
 	./$(program) ../prna-cuda/test.seq
 
-run: $(program)
+run: $(program) ../prna-cuda/data_tables ../prna-cuda/HIV1-NL43.seq
 	$(LAUNCHER) ./$(program) ../prna-cuda/HIV1-NL43.seq

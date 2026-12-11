@@ -1,2 +1,9 @@
+The input files are tracked by DVC (run `dvc pull` in the repository root):
+prna-cuda/data_tables.tar.gz (thermodynamic parameter tables), HIV1-NL43.tar.gz (the large sequence)
+and test.tar.gz (a small sequence). `make run` and `make test` extract them in ../prna-cuda
+(see prna-cuda/DATA-NOTICE).
+
+The parameter tables are read from $DATAPATH. If it is not set, the program uses
+../prna-cuda/data_tables, which is correct when it is run from its own directory.
 export DATAPATH=/absolute/path/to/prna-cuda/data_tables
 
