@@ -59,5 +59,7 @@ sptrsv_syncfree.o : sptrsv_syncfree.cu Makefile
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) ../sptrsv-sycl/lp1.mtx 2000
+include ../sptrsv-sycl/data.mk
+
+run: $(program) $(SPTRSV_INPUT)
+	$(LAUNCHER) ./$(program) "$(SPTRSV_INPUT)" 2000
