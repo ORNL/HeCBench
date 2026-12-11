@@ -1,0 +1,3 @@
+The input volume fractions (volfrac.dat, 751 MB) are stored compressed in volfrac.dat.tgz.
+CMake and `make run` extract it into this directory. The hip, omp and sycl versions link to this copy.
+The run with only the two size arguments reads the file; the run with three fractions generates a random field.
