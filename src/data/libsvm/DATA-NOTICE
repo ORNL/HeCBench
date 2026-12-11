@@ -1,0 +1,46 @@
+DATA NOTICE: gd, kmc
+
+Data file (not stored by HeCBench):
+  gisette_scale (253,925,051 bytes, downloaded by fetch.sh as the
+  21,902,461-byte archive gisette_scale.bz2)
+
+What:
+  The scaled training set of the Gisette handwritten-digit task (the
+  4/9 pair of MNIST, 6,000 samples, 5,000 features, labels +1/-1) in
+  LIBSVM sparse text format, features scaled to [-1,1]. gd trains a
+  model on it with gradient descent; kmc computes the SVM kernel matrix
+  on the GPU (cuBLAS) and trains a LIBSVM model with it.
+
+Source:
+  LIBSVM Data: Classification (Binary Class),
+  https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary.html#gisette
+  (file .../datasets/binary/gisette_scale.bz2). fetch.sh downloads the
+  archive, checks its SHA-256
+  (26d95cd35c9c51d1b25f5741dc95c0482278aab85a90f1920aa6152616b23d41),
+  decompresses it, checks the SHA-256 of the result
+  (1373f866389039d804c2e8a6db5bb2b41c0de54c89eb45cfc74f82c731df38ec)
+  and only then moves it into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  Original data: Isabelle Guyon, Steve Gunn, Asa Ben-Hur, Gideon Dror,
+  NIPS 2003 Feature Selection Challenge (built from MNIST and the NIPS
+  2003 challenge data). Scaled version: Chih-Chung Chang and Chih-Jen
+  Lin (LIBSVM).
+
+License:
+  The original Gisette data set is published by the UCI Machine Learning
+  Repository (https://archive.ics.uci.edu/dataset/170/gisette) under
+  CC BY 4.0. No license is stated for the scaled LIBSVM copy, so HeCBench
+  does not redistribute it (it is also large): each user downloads it
+  from the LIBSVM site.
+
+Used by:
+  gd-cuda, gd-hip, gd-omp, gd-sycl, kmc-cuda, kmc-hip, kmc-sycl
+
+Notes:
+  The server's copy may change; in that case fetch.sh fails on the
+  checksum and leaves no file behind.
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

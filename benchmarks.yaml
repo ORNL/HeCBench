@@ -1227,7 +1227,7 @@ gd:
   models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Training time takes )([0-9.+-e]+)(?: \(s\))'
-    args: ["../gd-cuda/gisette_scale", "0.0001", "10", "100"]
+    args: ["../data/libsvm/gisette_scale", "0.0001", "10", "100"]
     timeout: 300
 
 ge-spmm:
