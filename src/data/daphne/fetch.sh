@@ -13,7 +13,7 @@ base=https://raw.githubusercontent.com/esa-tu-darmstadt/daphne-benchmark/$commit
 # mistaken for the real file.
 trap 'rm -f p2i_input.dat.gz p2i_output.dat.gz p2i_input.dat.part p2i_output.dat.part' EXIT
 fetch() { # name gz-sha256 sha256
-    curl -fsSL -o "$1.dat.gz" "$base/$1.dat.gz"
+    curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o "$1.dat.gz" "$base/$1.dat.gz"
     echo "$2  $1.dat.gz" | sha256sum -c --quiet -
     gzip -dc "$1.dat.gz" > "$1.dat.part"
     echo "$3  $1.dat.part" | sha256sum -c --quiet -
