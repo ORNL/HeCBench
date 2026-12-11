@@ -1,1 +1,3 @@
-The matrix file can be downloaded at https://suitesparse-collection-website.herokuapp.com/MM/Guettel/TEM27623.tar.gz
+The input matrix (SuiteSparse Guettel/TEM27623) is stored as ../data/bicgstab/TEM27623.tar.gz.
+CMake and `make run` extract it to ../data/bicgstab/TEM27623/TEM27623_M.mtx.
+See ../data/bicgstab/DATA-NOTICE for its source and terms.
