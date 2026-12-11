@@ -15,6 +15,6 @@ sha256=212a6e08da07fbee74cb30e50439872a229b8e3114428a905302c731acbb6b7e
 # never mistaken for the real file.
 tmp=$f.part
 trap 'rm -f "$tmp"' EXIT
-curl -fsSL -o "$tmp" "$url"
+curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o "$tmp" "$url"
 echo "$sha256  $tmp" | sha256sum -c --quiet -
 mv "$tmp" "$f"
