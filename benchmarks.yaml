@@ -2005,6 +2005,14 @@ megablocks:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+megakernel:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?m)^PASS$'
+    args: ["2", "1023", "4", "10"]
+    timeout: 300
+
 memcpy:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
