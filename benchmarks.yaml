@@ -323,6 +323,14 @@ bh:
     args: ["300", "30"]
     timeout: 300
 
+bha:
+  categories: [robotics]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average execution time of the CSR assembly: )([0-9.+-e]+)(?: \(us\))'
+    args: ["10000", "1000", "2", "100"]
+    timeout: 300
+
 bicgstab:
   categories: [algorithms]
   models: [cuda, hip, sycl]
@@ -500,6 +508,14 @@ braycurtis:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+bsc:
+  categories: [robotics]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average execution time of the factorization and solve: )([0-9.+-e]+)(?: \(us\))'
+    args: ["150", "150", "6", "1", "100"]
+    timeout: 300
 
 bscan:
   categories: [algorithms]
