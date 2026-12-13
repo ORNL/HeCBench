@@ -40,6 +40,10 @@ ifeq ($(OPTIMIZE),yes)
   CFLAGS += -O3
 endif
 
+# The assembly's float atomic adds go to the device allocations (coarse-grained memory), so they
+# may lower to the hardware instructions instead of compare-and-swap loops.
+CFLAGS += -munsafe-fp-atomics
+
 #===============================================================================
 # Targets to Build
 #===============================================================================
