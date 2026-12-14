@@ -1379,6 +1379,14 @@ hadamard:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+hadamard-fp4:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average kernel execution time \(shfl\): )([0-9.+-e]+)(?: \(us\))'
+    args: ["32768", "128", "100"]
+    timeout: 300
+
 halo-finder:
   categories: [algorithms]
   models: [cuda, hip, sycl]
