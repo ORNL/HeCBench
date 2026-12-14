@@ -1,8 +1,8 @@
 
 Single-Source Shortest Path (SSSP) written in CUDA
 
-Unzip the input data file:
-    tar -zxf data.tar.gz
+Run `dvc pull` from the repository root to fetch the data archive.
+`make run` extracts it into `src/sssp-cuda` when needed.
 
 Compilation instructions (e.g. device with compute capability 7.0):
 
