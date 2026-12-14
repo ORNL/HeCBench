@@ -1,0 +1,40 @@
+DATA NOTICE: cc
+
+Data file (not stored by HeCBench):
+  delaunay_n24.egr (469,761,684 bytes, downloaded by fetch.sh)
+
+What:
+  The Delaunay triangulation graph delaunay_n24 (16,777,216 vertices,
+  100,663,202 edges, undirected, no edge weights) in the binary CSR
+  format of the ECL graph collection (*.egr). cc finds its connected
+  components.
+
+Source:
+  ECL graphs, https://userweb.cs.txstate.edu/~burtscher/research/ECLgraph/
+  (file https://userweb.cs.txstate.edu/~burtscher/research/ECLgraph/delaunay_n24.egr).
+  The collection converted the graph from the SuiteSparse Matrix
+  Collection (DIMACS10/delaunay_n24). fetch.sh downloads the file,
+  checks its size and SHA-256
+  (f83a2a13804af152bbae3ef1a776e99b39039073ba3629b34e892e19dc7937eb)
+  and only then moves it into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  Martin Burtscher's group at Texas State University (conversion);
+  the original graph is from the 10th DIMACS Implementation Challenge
+  via the SuiteSparse Matrix Collection.
+
+License:
+  No license is stated for the graph files. HeCBench therefore does
+  not redistribute the file (it is also too large for git): each user
+  downloads it from the ECL graph collection.
+
+Used by:
+  cc-cuda, cc-hip, cc-sycl
+
+Notes:
+  The download is about 470 MB. Other graphs from the same collection
+  can be passed to cc in the same way.
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

@@ -1,0 +1,46 @@
+DATA NOTICE: daphne
+
+Data files (not stored by HeCBench; downloaded by fetch.sh):
+  p2i_input.dat  (8,900,664 bytes)
+  p2i_output.dat (38,400,080 bytes)
+
+What:
+  The "minimal" test case of the points2image benchmark of the DAPHNE
+  suite: p2i_input.dat holds a point cloud with the camera calibration
+  (extrinsic and intrinsic matrices, distortion coefficients, image
+  size), and p2i_output.dat the golden projection result that the
+  benchmark compares against.
+
+Source:
+  DAPHNE benchmark suite, https://github.com/esa-tu-darmstadt/daphne-benchmark,
+  data/p2i_input.dat.gz and data/p2i_output.dat.gz at commit
+  7711654fa1b4e10aa1bbdd5c90c4acbe8949ebc0. fetch.sh downloads the two
+  archives from that commit, checks their SHA-256
+    p2i_input.dat.gz   93b042ca9afb1da08ca4f935ae1e6dd9ccdb20e0aa98567947401e6f4e09706d
+    p2i_output.dat.gz  fa38130f4f5025f37726684cb808919f3dd5b64c22baf690b2d2f198e840fb30
+  decompresses them, checks the SHA-256 of the results
+    p2i_input.dat      7f6e639c71ea32ef46058844598981c81b725111808a0d50170e154c5144839f
+    p2i_output.dat     274f2ebef3884a9dbd67940c91e89877e709c4323c53b0e756a8d9fcee85ed38
+  and only then moves them into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  Technische Universität Darmstadt, Embedded Systems & Applications
+  Group (Florian Stock, Leonardo Solis-Vasquez, Lukas Sommer, Andreas
+  Koch).
+
+License:
+  The repository's code is Apache-2.0 (see src/LICENSE in daphne-cuda).
+  The repository does not state a license for the data files, so HeCBench
+  does not redistribute them: each user downloads them from the DAPHNE
+  repository.
+
+Used by:
+  daphne-cuda, daphne-hip, daphne-sycl
+
+Notes:
+  The repository also offers larger data sets (small, medium, full) that
+  contain the same files with more test cases.
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

@@ -1,5 +1,9 @@
 # mf-sgd-hip/CMakeLists.txt
 
+# ratings.bin, a synthetic rating matrix, is shared by all backends
+# (src/data/mf-sgd/DATA-NOTICE).
+FETCHDATA("${CMAKE_CURRENT_LIST_DIR}/../data/mf-sgd/fetch.sh")
+
 add_hecbench_benchmark(
     NAME mf-sgd
     MODEL hip

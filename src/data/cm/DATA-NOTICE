@@ -1,0 +1,46 @@
+DATA NOTICE: cm
+
+Data files (not stored by HeCBench; downloaded by fetch.sh):
+  cudaMap/reffiles-tab/   6,100 reference profiles (*.ref.tab), 2.6 GB
+  cudaMap/queries/        six query signatures (*.sig)
+  cudaMap/Results/        output directory, plus the original results
+  (downloaded as the 635,579,887-byte archive cudaMap-reffiles-only.zip)
+
+What:
+  The data of cudaMap, a GPU program for gene-expression connectivity
+  mapping: each reference file ranks the 22,283 probe sets of the
+  Affymetrix U133A array for one drug treatment of a cell line, and each
+  query is a signature of up- and down-regulated genes. cm scores every
+  query against every reference profile and compares the scores with
+  random signatures.
+
+Source:
+  The cudaMap distribution, http://purl.oclc.org/NET/cudaMap, which
+  redirects to a Google Drive folder. fetch.sh downloads
+  cudaMap-reffiles-only.zip, checks its size and SHA-256
+  (8f2125f58cccbd63706e3ceba7c09a0c6b6d52c8725cc4a15eba0c342120e3ae,
+  the value published in the folder's cudaMap-check-sums.txt), extracts
+  it into a temporary directory and only then moves it to cudaMap/;
+  CMake runs it at configure time and the Makefiles before `make run`.
+
+Copyright:
+  The authors of cudaMap (Darragh G. McArt et al., Queen's University
+  Belfast). The reference profiles are derived from the Connectivity
+  Map (Lamb et al., Science 2006, Broad Institute).
+
+License:
+  The cudaMap program is released under Creative Commons BY-NC 3.0.
+  No license is stated for the reference files; the Connectivity Map
+  data they derive from is distributed for non-commercial use. HeCBench
+  therefore does not redistribute them (they are also large): each user
+  downloads them from the cudaMap distribution.
+
+Used by:
+  cm-cuda, cm-hip, cm-omp, cm-sycl
+
+Notes:
+  The download is about 636 MB and needs 2.6 GB of disk space after
+  extraction. cm writes its results into cudaMap/Results.
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

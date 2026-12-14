@@ -1,0 +1,31 @@
+DATA NOTICE: bicgstab
+
+Data files (stored in git, extracted by CMake and by `make run`):
+  TEM27623.tar.gz -> TEM27623/TEM27623_M.mtx (also TEM27623.mtx, TEM27623_q.mtx)
+
+What:
+  The mass matrix M (27623 x 27623, 233546 stored entries, symmetric
+  positive definite) of the SuiteSparse problem Guettel/TEM27623, a
+  Nedelec finite element discretization of Maxwell's equations for 3D
+  transient electromagnetic modelling. bicgstab solves M x = b with it.
+
+Source:
+  SuiteSparse Matrix Collection, https://sparse.tamu.edu/Guettel/TEM27623
+  The archive is the unmodified download of
+  https://suitesparse-collection-website.herokuapp.com/MM/Guettel/TEM27623.tar.gz
+    TEM27623.tar.gz            sha256 960b358f624de9950ddcd8eab9119e675f489db8c93c5f338cb038822a706c51
+    TEM27623/TEM27623_M.mtx    sha256 1a93ecb90d7f9e94cb899926e9c87b7a6f53cb42753e4b29a2926aabba5d1276
+
+Copyright:
+  R.-U. Boerner, O. G. Ernst, S. Guettel (matrix); Tim Davis (collection).
+
+License:
+  No license is stated for the matrix. The SuiteSparse Matrix Collection
+  distributes it freely for research use; please cite the collection and
+  the authors when publishing results obtained with it.
+
+Used by:
+  bicgstab-cuda, bicgstab-hip, bicgstab-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.
