@@ -68,5 +68,14 @@ clean:
 demo: $(program)
 	./$(program) inputs/example.txt 17 21 1
 
-run: $(program)
-	$(LAUNCHER) ./$(program) inputs/100k.txt 17 100 1
+# 100k.txt is extracted from the DVC-tracked archive (dvc pull src/data/logan/100k.tar.gz)
+LOGAN_DATA = ../data/logan
+
+$(LOGAN_DATA)/100k.txt: $(wildcard $(LOGAN_DATA)/100k.tar.gz)
+	@test -f $(LOGAN_DATA)/100k.tar.gz || { \
+	  echo "Missing $(LOGAN_DATA)/100k.tar.gz. From the repository root run: dvc pull src/data/logan/100k.tar.gz" >&2; \
+	  exit 1; }
+	tar -xzmf $(LOGAN_DATA)/100k.tar.gz -C $(LOGAN_DATA)
+
+run: $(program) $(LOGAN_DATA)/100k.txt
+	$(LAUNCHER) ./$(program) $(LOGAN_DATA)/100k.txt 17 100 1

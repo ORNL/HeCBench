@@ -1,1 +1,3 @@
-The large dataset is available here: https://drive.google.com/drive/folders/1IUpxTPeD4oIOtS6jhp1N9G2N2BNKgrCI?usp=sharing
+The 100K-alignment dataset is src/data/logan/100k.tar.gz. Fetch it with
+`dvc pull` (see src/data/logan/DATA-NOTICE); `make run` extracts 100k.txt.
+Upstream copy: https://drive.google.com/drive/folders/1IUpxTPeD4oIOtS6jhp1N9G2N2BNKgrCI?usp=sharing
