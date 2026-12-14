@@ -80,6 +80,8 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	ulimit -s unlimited
-	$(LAUNCHER) ./$(program) ../cc-cuda/delaunay_n24.egr 100
+../data/cc/delaunay_n24.egr:
+	sh ../data/cc/fetch.sh
+
+run: $(program) ../data/cc/delaunay_n24.egr
+	ulimit -s unlimited; $(LAUNCHER) ./$(program) ../data/cc/delaunay_n24.egr 100
