@@ -51,7 +51,7 @@ void testcase(const int num, const int repeat)
     }
 
     #pragma acc update host (gpuData[0:7])
-    computeGold<T>(gpuData, len);
+    computeGold<T>(gpuData, len, false);
 
     auto start = std::chrono::steady_clock::now();
 
