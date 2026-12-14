@@ -34,7 +34,8 @@ void launch_megakernel(sycl::queue &q, const Globals &g, int num_workers) {
     cgh.parallel_for(
       sycl::nd_range<1>(sycl::range<1>((size_t)num_workers * NUM_THREADS),
                         sycl::range<1>(NUM_THREADS)),
-      [=](sycl::nd_item<1> item) [[sycl::reqd_sub_group_size(device_sub_group_size<SG>())]] {
+      [=](sycl::nd_item<1> item) [[sycl::reqd_work_group_size(NUM_THREADS),
+                                    sycl::reqd_sub_group_size(device_sub_group_size<SG>())]] {
         megakernel(g, smem[0], item);
     });
   });
@@ -48,7 +49,8 @@ void launch_op_kernel(sycl::queue &q, const Globals &g, const int *wave, int cou
     cgh.parallel_for(
       sycl::nd_range<1>(sycl::range<1>((size_t)count * NUM_THREADS),
                         sycl::range<1>(NUM_THREADS)),
-      [=](sycl::nd_item<1> item) [[sycl::reqd_sub_group_size(device_sub_group_size<SG>())]] {
+      [=](sycl::nd_item<1> item) [[sycl::reqd_work_group_size(NUM_THREADS),
+                                    sycl::reqd_sub_group_size(device_sub_group_size<SG>())]] {
         op_kernel(g, wave, smem[0], item);
     });
   });

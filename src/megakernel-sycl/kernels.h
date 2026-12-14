@@ -765,7 +765,9 @@ void megakernel(const Globals &g, Smem &sm, const sycl::nd_item<1> &item)
   const int worker = item.get_group(0);
   const int tid = item.get_local_id(0);
 
+#ifdef TIMING_RECORD
   if (tid == 0) sm.start_clock = device_clock();
+#endif
   for (int i = tid; i < TIMING_WIDTH; i += NUM_THREADS) sm.timings[i] = 0;
   block_barrier(item);
 
