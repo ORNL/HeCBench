@@ -102,7 +102,11 @@ $(LOGAN_DATA)/100k.txt: $(wildcard $(LOGAN_DATA)/100k.tar.gz)
 	@test -f $(LOGAN_DATA)/100k.tar.gz || { \
 	  echo "Missing $(LOGAN_DATA)/100k.tar.gz. From the repository root run: dvc pull src/data/logan/100k.tar.gz" >&2; \
 	  exit 1; }
-	tar -xzmf $(LOGAN_DATA)/100k.tar.gz -C $(LOGAN_DATA)
+	@set -e; tmp=$$(mktemp "$@.XXXXXX"); \
+	  trap 'rm -f -- "$$tmp"' EXIT; \
+	  tar -xOzf "$(LOGAN_DATA)/100k.tar.gz" 100k.txt > "$$tmp"; \
+	  chmod 644 "$$tmp"; \
+	  mv -f -- "$$tmp" "$@"
 
 run: $(program) $(LOGAN_DATA)/100k.txt
 	$(LAUNCHER) ./$(program) $(LOGAN_DATA)/100k.txt 17 100 1
