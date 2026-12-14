@@ -77,6 +77,9 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) -train text8 -output vectors.bin -cbow 1 -size 200 \
+../data/word2vec/text8:
+	sh ../data/word2vec/fetch.sh
+
+run: $(program) ../data/word2vec/text8
+	$(LAUNCHER) ./$(program) -train ../data/word2vec/text8 -output vectors.bin -cbow 1 -size 200 \
         -window 8 -negative 25 -hs 0 -sample 1e-4 -threads 20 -binary 1 -iter 15
