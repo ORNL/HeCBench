@@ -1,2 +1,3 @@
-Data is available at https://github.com/esa-tu-darmstadt/daphne-benchmark/tree/master/data
-
+The test data (p2i_input.dat, p2i_output.dat) is downloaded from
+https://github.com/esa-tu-darmstadt/daphne-benchmark/tree/master/data into ../data/daphne
+by CMake and by `make run` (../data/daphne/fetch.sh). See ../data/daphne/DATA-NOTICE.
