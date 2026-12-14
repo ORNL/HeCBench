@@ -144,7 +144,7 @@ Each benchmark falls into a single category. While such classification is not ac
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
 
 ### Robotics
-    inversek2j, rodrigues
+    bha, bsc, inversek2j, rodrigues
 
 
 # Run a benchmark
@@ -438,6 +438,9 @@ Early results are shown [here](results/README.md)
 ### bh (cuda)
   Simulate the gravitational forces in a star cluster using the Barnes-Hut n-body algorithm (https://userweb.cs.txstate.edu/~burtscher/research/ECL-BH/)
 
+### bha (cuda)
+  Assemble the block Hessian and right-hand side of a synthetic bundle-adjustment problem (https://github.com/nvidia-isaac/cuNLS)
+
 ### bilateral (cuda)
   Bilateral filter (https://github.com/jstraub/cudaPcl)
 
@@ -521,6 +524,9 @@ Early results are shown [here](results/README.md)
 
 ### braycurtis (cuda)
   The Bray-Curtis distance (https://github.com/inspiros/torchpairwise)
+
+### bsc (cuda)
+  Factor and solve block-sparse systems with the supernodal Cholesky (https://github.com/nvidia-isaac/cuNLS)
 
 ### bscan (cuda)
   Binary scan in a block (Harris, M. and Garland, M., 2012. Optimizing parallel prefix operations for the Fermi architecture. In GPU Computing Gems Jade Edition (pp. 29-38). Morgan Kaufmann.)

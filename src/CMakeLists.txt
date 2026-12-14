@@ -498,6 +498,7 @@ set(HECBENCH_POC_BENCHMARKS
     base64e
     bgmv
     bh
+    bha
     bicgstab
     bincount
     bitcracker
@@ -519,6 +520,7 @@ set(HECBENCH_POC_BENCHMARKS
     bn
     bonds
     boxfilter
+    bsc
     bscan
     bsearch
     bspline-vgh
