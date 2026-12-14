@@ -60,5 +60,8 @@ main.o: main.cpp  ../gd-cuda/utils.h ../gd-cuda/reference.h
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) gisette_scale 0.0001 10 100  
+../data/libsvm/gisette_scale:
+	sh ../data/libsvm/fetch.sh
+
+run: $(program) ../data/libsvm/gisette_scale
+	$(LAUNCHER) ./$(program) ../data/libsvm/gisette_scale 0.0001 10 100  
