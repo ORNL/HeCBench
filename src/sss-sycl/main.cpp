@@ -233,8 +233,8 @@ int main(int argc, char *argv[]) {
 #ifdef USE_GPU
   size_t size_temp;
 
-  device.delete_stream = sycl::queue(sycl::gpu_selector_v, sycl::property::queue::in_order());
-  device.add_stream = sycl::queue(sycl::gpu_selector_v, sycl::property::queue::in_order());
+  device.delete_stream = sycl::queue(sycl::default_selector_v, sycl::property::queue::in_order());
+  device.add_stream = sycl::queue(sycl::default_selector_v, sycl::property::queue::in_order());
 
   size_temp = sizeof(myInt) * (3 + p + p * p + 2 * ee);
   device.d_in_delete = (short *)sycl::malloc_device(size_temp, device.delete_stream);
