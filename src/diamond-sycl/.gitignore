@@ -3,3 +3,4 @@
 /short.fastq.gz
 /*.part
 /.reads-*
+/.fetch.lock

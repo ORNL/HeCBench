@@ -17,6 +17,14 @@ run=SRR1616988
 stamp=.reads-$run
 [ -f "$stamp" ] && [ -f long.fastq.gz ] && [ -f short.fastq.gz ] && exit 0
 
+# Builds of several backends (or several jobs sharing this checkout) may
+# run this at once: rerun the script under an exclusive lock, so a second
+# caller waits and then finds the files ready. Without flock (e.g. macOS)
+# it runs unlocked.
+if [ -z "${HECBENCH_FETCH_LOCKED:-}" ] && command -v flock >/dev/null 2>&1; then
+    HECBENCH_FETCH_LOCKED=1 exec flock .fetch.lock sh "./$(basename "$0")"
+fi
+
 url=https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR161/008/$run/${run}_1.fastq.gz
 md5=71c39dc931b4d711ae37478f8fcae402
 size=603662189
