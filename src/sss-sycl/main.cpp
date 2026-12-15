@@ -234,8 +234,22 @@ int main(int argc, char *argv[]) {
 #ifdef USE_GPU
   size_t size_temp;
 
-  device.delete_stream = sycl::queue(sycl::default_selector_v, sycl::property::queue::in_order());
-  device.add_stream = sycl::queue(sycl::default_selector_v, sycl::property::queue::in_order());
+  // Prefer a GPU. If there is none, fall back to the default device (e.g. a
+  // CPU) and say so, so that a run is never silently off the GPU.
+  sycl::device dev;
+  try {
+    dev = sycl::device(sycl::gpu_selector_v);
+  } catch (const sycl::exception &) {
+    dev = sycl::device(sycl::default_selector_v);
+    fprintf(stderr, "No GPU found; running the SYCL kernels on a non-GPU device\n");
+  }
+  printf("Device: %s\n", dev.get_info<sycl::info::device::name>().c_str());
+
+  // Both queues share one device and context, so the USM allocations below
+  // are valid on either queue.
+  sycl::context ctx(dev);
+  device.delete_stream = sycl::queue(ctx, dev, sycl::property::queue::in_order());
+  device.add_stream = sycl::queue(ctx, dev, sycl::property::queue::in_order());
 
   size_temp = sizeof(myInt) * (3 + p + p * p + 2 * ee);
   device.d_in_delete = (short *)sycl::malloc_device(size_temp, device.delete_stream);
