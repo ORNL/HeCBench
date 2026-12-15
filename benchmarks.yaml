@@ -24,7 +24,7 @@ abacus:
 
 accuracy:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of accuracy kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["8192", "10000", "10", "100"]
@@ -32,7 +32,7 @@ accuracy:
 
 ace:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Offload time: )([0-9.+-e]+)(?: \(ms\))'
     args: ["100"]
@@ -40,7 +40,7 @@ ace:
 
 adam:
   categories: [ml]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(ms\))'
     args: ["10000", "200", "100"]
@@ -48,7 +48,7 @@ adam:
 
 adamw:
   categories: [ml]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 addBiasQKV:
@@ -63,7 +63,7 @@ addBiasResidualLayerNorm:
 
 adjacent:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 adv:
@@ -81,12 +81,12 @@ aes:
 
 affine:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 aidw:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of AIDW_Kernel_Tiled )([0-9.+-e]+)(?: \(s\))'
     args: ["10", "1", "100"]
@@ -94,12 +94,12 @@ aidw:
 
 aligned-types:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 all-pairs-distance:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time(?: \(w/o? shared memory\))?: )([0-9.+-e]+)(?: \(us\))'
     args: ["1000"]
@@ -112,7 +112,7 @@ allreduce:
 
 amgmk:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ans:
@@ -122,7 +122,7 @@ ans:
 
 aobench:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel time: )([0-9.+-e]+)(?: usec)'
     args: ["1000"]
@@ -138,7 +138,7 @@ aop:
 
 asmooth:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average filtering time )([0-9.+-e]+)(?: \(s\))'
     args: ["10000", "1", "5", "1"]
@@ -167,7 +167,7 @@ asyncAllocation:
 
 atan2:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 atomicAggregate:
@@ -188,7 +188,7 @@ atomicCAS:
 
 atomicCost:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of WithoutAtomicOnGlobalMem: )([0-9.+-e]+)(?: \(us\))'
     args: ["16", "10"]
@@ -196,12 +196,12 @@ atomicCost:
 
 atomicIntrinsics:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 atomicPerf:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of SingleRangeAtomicOnGlobalMem: )([0-9.+-e]+)(?: \(us\))'
     args: ["10"]
@@ -209,7 +209,7 @@ atomicPerf:
 
 atomicReduction:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:The average performance of reduction is )([0-9.+-e]+)(?: GBytes/sec)'
     args: []
@@ -222,7 +222,7 @@ atomicSystemWide:
 
 attention:
   categories: [ml]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of kernels )([0-9.+-e]+)(?: \(ms\))'
     args: ["8192", "8192", "0", "5"]
@@ -268,17 +268,17 @@ axpby:
 
 b+tree:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 babelstream:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 background-subtract:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
     args: ["4096", "2048", "1", "102"]
@@ -286,7 +286,7 @@ background-subtract:
 
 backprop:
   categories: [ml]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Device offloading time = )([0-9.+-e]+)(?:\(s\))'
     args: ["65536"]
@@ -299,7 +299,7 @@ base64e:
 
 bezier-surface:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:kernel execution time: )([0-9.+-e]+)(?: ms)'
     args: ["-n", "8192"]
@@ -307,7 +307,7 @@ bezier-surface:
 
 bfs:
   categories: [algorithms, graph]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 bgmv:
@@ -338,7 +338,7 @@ bicgstab:
 
 bilateral:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time \([1-9]x[1-9]\) )([0-9.+-e]+)(?: \(ms\))'
     args: ["2960", "1440", "0.5", "0.5", "1000"]
@@ -364,7 +364,7 @@ bitcracker:
 
 bitonic-sort:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time: )([0-9.+-e]+)(?: \(ms\))'
     args: ["25", "2"]
@@ -385,7 +385,7 @@ bitpermute:
 
 black-scholes:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time on GPU: )([0-9.+-e]+)(?: \(ms\))'
     args: ["100"]
@@ -489,7 +489,7 @@ bn:
 
 bonds:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average processing time on GPU: )([0-9.+-e]+)(?: \(ms\))'
     args: ["100"]
@@ -497,7 +497,7 @@ bonds:
 
 boxfilter:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["../boxfilter-sycl/data/lenaRGB.ppm", "10000"]
@@ -524,7 +524,7 @@ bscan:
 
 bsearch:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time \(bs[1-9]\) )([0-9.+-e]+)(?: \(s\))'
     args: ["16384", "1"]
@@ -532,7 +532,7 @@ bsearch:
 
 bspline-vgh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: []
@@ -550,7 +550,7 @@ btree:
 
 burger:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["8193", "8193", "100"]
@@ -558,7 +558,7 @@ burger:
 
 bwt:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Device time: )([0-9.+-e]+)(?: (?:s|ms|us))'
     args: ["10000000"]
@@ -566,12 +566,12 @@ bwt:
 
 car:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 cbsfil:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["10000", "10000", "5"]
@@ -589,12 +589,12 @@ ccl:
 
 ccs:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ccsd-trpdrv:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:avg=)([0-9.+-e]+)'
     args: ["200", "200"]
@@ -607,17 +607,17 @@ ced:
 
 cfd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 chacha20:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 channelShuffle:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average time of channel shuffle \(\w+\): )([0-9.+-e]+)(?: \(ms\))'
     args: ["2", "224", "224", "100"]
@@ -625,7 +625,7 @@ channelShuffle:
 
 channelSum:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average time of channel sum \(\w+\): )([0-9.+-e]+)(?: \(ms\))'
     args: ["224", "224", "100"]
@@ -633,12 +633,12 @@ channelSum:
 
 che:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 chemv:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of chemv kernels: )([0-9.+-e]+)(?: \(us\))'
     args: []
@@ -646,7 +646,7 @@ chemv:
 
 chi2:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average (?:chi_)?kernel execution time = )([0-9.+-e]+)(?: \(s\))'
     args: ["4000", "400000", "2000", "2000", "256", "1000"]
@@ -654,7 +654,7 @@ chi2:
 
 clenergy:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Kernel time: )([0-9.+-e]+)(?: seconds)'
     args: []
@@ -662,7 +662,7 @@ clenergy:
 
 clink:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel time: )([0-9.+-e]+)(?: ms)'
     args: ["10"]
@@ -693,7 +693,7 @@ cmp:
 
 cobahh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["1000000", "10"]
@@ -706,17 +706,17 @@ collision:
 
 colorwheel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 columnarSolver:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 complex:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time \([a-z]+\) )([0-9.+-e]+)(?: \(s\))'
     args: ["10000000", "1000"]
@@ -724,7 +724,7 @@ complex:
 
 compute-score:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Kernel Time = )([0-9.+-e]+)(?: ms)'
     args: ["-p=1000"]
@@ -732,7 +732,7 @@ compute-score:
 
 concat:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
     args: ["1000"]
@@ -756,22 +756,22 @@ condor:
 
 contract:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 conversion:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 convolution1D:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 convolution3D:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time of conv3d_s3 kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["32", "6", "16", "14", "14", "5", "100"]
@@ -792,7 +792,7 @@ convolutionSeparable:
 
 cooling:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \((?:s|ms|us)\))'
     args: ["1000000", "1000"]
@@ -805,12 +805,12 @@ coordinates:
 
 crc64:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 cross:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of cross[0-9]+ kernel: )([0-9.+-e]+)(?: \((?:s|ms|us)\))'
     args: ["10000000", "100"]
@@ -852,7 +852,7 @@ d3q19-bgk:
 
 damage:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["50000000", "1000"]
@@ -878,12 +878,12 @@ ddbp:
 
 debayer:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 degrid:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: []
@@ -891,7 +891,7 @@ degrid:
 
 dense-embedding:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of dense embedding kernel \(k1\): )([0-9.+-e]+)(?: \(us\))'
     args: ["100000", "256", "1000"]
@@ -899,12 +899,12 @@ dense-embedding:
 
 depixel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 deredundancy:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 determinant:
@@ -914,7 +914,7 @@ determinant:
 
 diamond:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 dispatch:
@@ -924,22 +924,22 @@ dispatch:
 
 distort:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 divergence:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 doh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 dp:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["10000000", "10"]
@@ -962,7 +962,7 @@ dropout:
 
 dslash:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 dwconv:
@@ -993,12 +993,12 @@ dxtc2:
 
 easyWave:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ecdh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:: )([0-9.+-e]+)(?: s)'
     args: ["50000000", "100"]
@@ -1011,7 +1011,7 @@ egs:
 
 eigenvalue:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["2048", "10000"]
@@ -1024,7 +1024,7 @@ eikonal:
 
 entropy:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["8192", "8192", "100"]
@@ -1032,7 +1032,7 @@ entropy:
 
 epistasis:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["146", "31339", "100"]
@@ -1056,7 +1056,7 @@ expdist:
 
 extend2:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average offload time )([0-9.+-e]+)(?: \(us\))'
     args: ["300"]
@@ -1064,7 +1064,7 @@ extend2:
 
 extrema:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 f16atomic:
@@ -1092,7 +1092,7 @@ f8cast:
 
 face:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 fdtd3d:
@@ -1105,7 +1105,7 @@ fdtd3d:
 
 feynman-kac:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 fft:
@@ -1118,7 +1118,7 @@ fft:
 
 fhd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 filter:
@@ -1136,7 +1136,7 @@ flame:
 
 flip:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of the flip kernel: )([0-9.+-e]+)(?: \(ms\))'
     args: ["3", "1024", "100"]
@@ -1144,7 +1144,7 @@ flip:
 
 floydwarshall:
   categories: [cryptography, graph]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["1024", "100", "16"]
@@ -1157,7 +1157,7 @@ floydwarshall2:
 
 fluidSim:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 fma:
@@ -1180,7 +1180,7 @@ fpdc:
 
 fresnel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 frna:
@@ -1198,7 +1198,7 @@ fsm:
 
 fwt:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average device execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["100"]
@@ -1206,12 +1206,12 @@ fwt:
 
 ga:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 gabor:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
     args: ["8640", "15360", "1000"]
@@ -1219,7 +1219,7 @@ gabor:
 
 gamma-correction:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["7680", "4320", "256", "100"]
@@ -1227,7 +1227,7 @@ gamma-correction:
 
 gaussian:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Device offloading time )([0-9.+-e]+)(?: \(us\))'
     args: ["-q", "-t", "-s", "4096"]
@@ -1240,7 +1240,7 @@ gc:
 
 gd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Training time takes )([0-9.+-e]+)(?: \(s\))'
     args: ["../data/libsvm/gisette_scale", "0.0001", "10", "100"]
@@ -1258,7 +1258,7 @@ geam:
 
 geglu:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 gels:
@@ -1281,7 +1281,7 @@ gemv:
 
 geodesic:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["1000"]
@@ -1304,7 +1304,7 @@ gis:
 
 glu:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of GLU kernel \(split dimension = 2\): )([0-9.+-e]+)(?: \(us\))'
     args: ["3", "1024", "100"]
@@ -1317,7 +1317,7 @@ gmm:
 
 goulash:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:total kernel time )([0-9.+-e]+)(?:\(s\))'
     args: ["101", "5"]
@@ -1325,7 +1325,7 @@ goulash:
 
 gpp:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: []
@@ -1353,7 +1353,7 @@ groupnorm:
 
 grrt:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 gru:
@@ -1384,7 +1384,7 @@ gsplat4d:
 
 haccmk:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["1000"]
@@ -1410,7 +1410,7 @@ halo-finder:
 
 hausdorff:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of kernels: )([0-9.+-e]+)(?: \(ms\))'
     args: ["100000", "100000", "100"]
@@ -1418,7 +1418,7 @@ hausdorff:
 
 haversine:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 hbc:
@@ -1433,7 +1433,7 @@ heartwall:
 
 heat:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Solve time \(s\): )([0-9.+-e]+)'
     args: ["4096", "1000"]
@@ -1441,7 +1441,7 @@ heat:
 
 heat2d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '([0-9.+-e]+)(?: usec/iter)'
     args: ["1024", "1024", "100"]
@@ -1449,12 +1449,12 @@ heat2d:
 
 hellinger:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 henry:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 heun:
@@ -1488,7 +1488,7 @@ histogram:
 
 hmm:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Device execution time of Viterbi iterations )([0-9.+-e]+)(?: \(s\))'
     args: []
@@ -1496,7 +1496,7 @@ hmm:
 
 hogbom:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 hotspot:
@@ -1506,7 +1506,7 @@ hotspot:
 
 hotspot3D:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["512", "8", "5000", "../data/hotspot3D/power_512x8", "../data/hotspot3D/temp_512x8", "output.out"]
@@ -1524,7 +1524,7 @@ hungarian:
 
 hwt1d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average device offload time )([0-9.+-e]+)(?: \(s\))'
     args: ["8388608", "100"]
@@ -1541,12 +1541,12 @@ hybridsort:
 
 hypterm:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 idivide:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 index-shuffle:
@@ -1559,12 +1559,12 @@ index-shuffle:
 
 interleave:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 interval:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 intrinsics-cast:
@@ -1579,7 +1579,7 @@ intrinsics-simd:
 
 inversek2j:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["../inversek2j-sycl/coord_in.txt", "100000"]
@@ -1592,7 +1592,7 @@ is:
 
 ising:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:elapsed time: )([0-9.+-e]+)(?: sec)'
     args: []
@@ -1600,7 +1600,7 @@ ising:
 
 iso2dfd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time )([0-9.+-e]+)(?: \(ms\))'
     args: ["2048", "2048", "1000"]
@@ -1613,7 +1613,7 @@ jaccard:
 
 jacobi:
   categories: [math, simulation]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total elapsed time: )([0-9.+-e]+)(?: seconds)'
     args: []
@@ -1626,7 +1626,7 @@ jacobian:
 
 jenkins-hash:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time : )([0-9.+-e]+)(?: \(s\))'
     args: ["256", "16777216", "100"]
@@ -1634,7 +1634,7 @@ jenkins-hash:
 
 kalman:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 kclique:
@@ -1655,17 +1655,17 @@ kda:
 
 keccaktreehash:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 keogh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 kernelLaunch:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 kiss:
@@ -1680,12 +1680,12 @@ kmc:
 
 kmeans:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 knn:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:on GPU:\s+done in [0-9.+-e]+ s for [0-9]+ iterations \()([0-9.+-e]+)(?: s per iteration\))'
     args: ["100"]
@@ -1711,7 +1711,7 @@ lanczos:
 
 langevin:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 langford:
@@ -1721,7 +1721,7 @@ langford:
 
 laplace:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:iterations: )([0-9.+-e]+)(?: s)'
     args: []
@@ -1729,7 +1729,7 @@ laplace:
 
 laplace3d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["128", "128", "128", "100", "1"]
@@ -1750,7 +1750,7 @@ layernorm:
 
 layout:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time \(SoA\): )([0-9.+-e]+)(?: \(us\))'
     args: ["1000"]
@@ -1758,7 +1758,7 @@ layout:
 
 lci:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 lda:
@@ -1773,7 +1773,7 @@ ldpc:
 
 lebesgue:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 leukocyte:
@@ -1788,7 +1788,7 @@ lfib4:
 
 libor:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time : )([0-9.+-e]+)(?: \(s\))'
     args: ["100"]
@@ -1804,7 +1804,7 @@ lid-driven-cavity:
 
 lif:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
     args: ["1000", "1000", "400"]
@@ -1812,7 +1812,7 @@ lif:
 
 linearprobing:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Kernel execution time \(iterate\): )([0-9.+-e]+)(?: \(s\))'
     args: ["16", "8"]
@@ -1825,7 +1825,7 @@ local-ht:
 
 log2:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 logan:
@@ -1853,7 +1853,7 @@ logprob:
 
 lombscargle:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["100"]
@@ -1861,12 +1861,12 @@ lombscargle:
 
 loopback:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 lr:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: us)'
     args: ["100000", "0"]
@@ -1874,17 +1874,17 @@ lr:
 
 lrn:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 lsqt:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 lud:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ludb:
@@ -1894,7 +1894,7 @@ ludb:
 
 lulesh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 lut-gemm:
@@ -1917,12 +1917,12 @@ mace:
 
 mallocFree:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mandelbrot:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: ms)'
     args: ["1000"]
@@ -1935,7 +1935,7 @@ marchingCubes:
 
 mask:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of \w+ kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["512", "512", "512", "100"]
@@ -1948,12 +1948,12 @@ match:
 
 matern:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 matrix-rotate:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["5000", "100"]
@@ -1966,12 +1966,12 @@ matrixT:
 
 maxFlops:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 maxpool3d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["2048", "2048", "96", "100"]
@@ -1979,12 +1979,12 @@ maxpool3d:
 
 mcmd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mcpr:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of compute_probs_unitStrides kernel: )([0-9.+-e]+)(?: \(s\))'
     args: ["../mcpr-cuda/alphas.csv", "10"]
@@ -1992,7 +1992,7 @@ mcpr:
 
 md:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["3", "1000"]
@@ -2000,17 +2000,17 @@ md:
 
 md5hash:
   categories: [cryptography]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mdh:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 meanshift:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of mean-shift \(opt\) )([0-9.+-e]+)(?: ms)'
     args: ["../meanshift-cuda/dataset/data.csv", "../meanshift-cuda/dataset/centroids.csv"]
@@ -2018,7 +2018,7 @@ meanshift:
 
 medianfilter:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["../medianfilter-sycl/data/SierrasRGB.ppm", "1000"]
@@ -2031,12 +2031,12 @@ megablocks:
 
 memcpy:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 memtest:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 merge:
@@ -2072,7 +2072,7 @@ mf-sgd:
 
 michalewicz:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 miniDGS:
@@ -2087,17 +2087,17 @@ miniFE:
 
 miniWeather:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 minibude:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 minimap2:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 minimod:
@@ -2110,7 +2110,7 @@ minimod:
 
 minisweep:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:kernel time: )([0-9.+-e]+)(?: \(s\))'
     args: ["--niterations", "5"]
@@ -2118,7 +2118,7 @@ minisweep:
 
 minkowski:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["100"]
@@ -2131,12 +2131,12 @@ minmax:
 
 mis:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mixbench:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mlaDecode:
@@ -2197,7 +2197,7 @@ mpc:
 
 mr:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time \(\w+\s*\): )([0-9.+-e]+)(?: \(ms\))'
     args: []
@@ -2205,7 +2205,7 @@ mr:
 
 mrc:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of MRC2 kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["10000000", "1000"]
@@ -2218,7 +2218,7 @@ mrg32k3a:
 
 mriQ:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 msm:
@@ -2231,7 +2231,7 @@ msm:
 
 mt:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 mtf:
@@ -2241,7 +2241,7 @@ mtf:
 
 multimaterial:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 multinomial:
@@ -2259,7 +2259,7 @@ muon:
 
 murmurhash3:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(s\))'
     args: ["100000", "100"]
@@ -2272,7 +2272,7 @@ mxfp4:
 
 myocyte:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 nbnxm:
@@ -2285,7 +2285,7 @@ nbnxm:
 
 nbody:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total Time \(s\)[ ]*: )([0-9.+-e]+)'
     args: ["20000", "100"]
@@ -2293,12 +2293,12 @@ nbody:
 
 ne:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 nlll:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of nll loss forward kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["2048", "1000", "1000"]
@@ -2311,7 +2311,7 @@ nms:
 
 nn:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 nonzero:
@@ -2321,7 +2321,7 @@ nonzero:
 
 norm2:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 nosync:
@@ -2331,7 +2331,7 @@ nosync:
 
 nqueen:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ntt:
@@ -2346,7 +2346,7 @@ nw:
 
 openmp:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 opticalFlow:
@@ -2364,7 +2364,7 @@ overlap:
 
 overlay:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["640", "480"]
@@ -2398,7 +2398,7 @@ pad:
 
 page-rank:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["1000", "1000"]
@@ -2406,7 +2406,7 @@ page-rank:
 
 particle-diffusion:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["10", "5"]
@@ -2427,7 +2427,7 @@ particles:
 
 pathfinder:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["1000", "1000", "100"]
@@ -2450,7 +2450,7 @@ permutate:
 
 permute:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:block_size  256 | time )([0-9.+-e]+)(?: ms)'
     args: ["8", "100"]
@@ -2458,7 +2458,7 @@ permute:
 
 perplexity:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["10000", "50", "100"]
@@ -2466,7 +2466,7 @@ perplexity:
 
 phmm:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 pingpong:
@@ -2481,7 +2481,7 @@ pitch:
 
 pnpoly:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 pns:
@@ -2499,7 +2499,7 @@ pointerchase:
 
 pointwise:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["100", "8", "512", "64", "100"]
@@ -2507,12 +2507,12 @@ pointwise:
 
 pool:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 popcount:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 prefetch:
@@ -2522,7 +2522,7 @@ prefetch:
 
 present:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 prna:
@@ -2532,7 +2532,7 @@ prna:
 
 projectile:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["1000"]
@@ -2540,7 +2540,7 @@ projectile:
 
 pso:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 putget:
@@ -2560,7 +2560,7 @@ qkv:
 
 qrg:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 qtclustering:
@@ -2580,7 +2580,7 @@ quantAQLM:
 
 quantBnB:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 quantVLLM:
@@ -2605,7 +2605,7 @@ radixsort2:
 
 rainflow:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 randomAccess:
@@ -2645,7 +2645,7 @@ reshapeKVCache:
 
 resize:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 resnet-kernels:
@@ -2655,7 +2655,7 @@ resnet-kernels:
 
 reverse:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 reverse2D:
@@ -2665,7 +2665,7 @@ reverse2D:
 
 rfs:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ring:
@@ -2704,12 +2704,12 @@ rng-wallace:
 
 rodrigues:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 romberg:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 rotary:
@@ -2724,12 +2724,12 @@ rowwiseMoments:
 
 rsbench:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 rsc:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total task execution time for [0-9.+-e]+ iterations: )([0-9.+-e]+)(?: \((?:s|ms|us)\))'
     args: ["-f", "../rsc-cuda/input/vectors.csv", "-g", "512"]
@@ -2742,12 +2742,12 @@ rsmt:
 
 rtm8:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 rushlarsen:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 s3d:
@@ -2760,7 +2760,7 @@ s3d:
 
 s8n:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 sa:
@@ -2770,12 +2770,12 @@ sa:
 
 sad:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 sampling:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 saxpy-ompt:
@@ -2813,7 +2813,7 @@ scatter:
 
 scatterAdd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 scatterThrust:
@@ -2823,7 +2823,7 @@ scatterThrust:
 
 scel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 schur-complement:
@@ -2856,7 +2856,7 @@ seam-carving:
 
 secp256k1:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 segment-reduce:
@@ -2884,7 +2884,7 @@ shampoo:
 
 sheath:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Time per time step: )([0-9.+-e]+)(?: \(ms\))'
     args: []
@@ -2917,12 +2917,12 @@ simpleMultiDevice:
 
 simpleSpmv:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 simplemoc:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel time:       )([0-9.+-e]+)(?: seconds)'
     args: ["-s", "5000000", "-e", "128", "-n", "10"]
@@ -2940,7 +2940,7 @@ slu:
 
 snake:
   categories: [bioinformatics]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 snicit:
@@ -2950,7 +2950,7 @@ snicit:
 
 sobel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 sobol:
@@ -2960,7 +2960,7 @@ sobol:
 
 softmax:
   categories: [math, ml]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(ms\))'
     args: ["100000", "784", "0", "100"]
@@ -2988,7 +2988,7 @@ sortKV:
 
 sosfil:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 sparkler:
@@ -3018,7 +3018,7 @@ spgemm:
 
 sph:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 split:
@@ -3028,7 +3028,7 @@ split:
 
 spm:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 spmm:
@@ -3073,7 +3073,7 @@ srad:
 
 ss:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 ssim:
@@ -3106,7 +3106,7 @@ sssp:
 
 stddev:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of stddev kernels: )([0-9.+-e]+)(?: \(s\))'
     args: ["65536", "16384", "100"]
@@ -3114,12 +3114,12 @@ stddev:
 
 stencil1d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 stencil3d:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 stencil-tc:
@@ -3165,7 +3165,7 @@ streamUM:
 
 streamcluster:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 stsg:
@@ -3175,7 +3175,7 @@ stsg:
 
 su3:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Total kernel execution time = )([0-9.+-e]+)(?: \(s\))'
     args: []
@@ -3188,12 +3188,12 @@ sundials:
 
 surfel:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 svd3x3:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 svt:
@@ -3206,7 +3206,7 @@ svt:
 
 sw4ck:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 swiglu-oai:
@@ -3226,12 +3226,12 @@ tensorAccessor:
 
 tensorT:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 testSNAP:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 tgvnn:
@@ -3241,7 +3241,7 @@ tgvnn:
 
 thomas:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 threadcpy:
@@ -3251,12 +3251,12 @@ threadcpy:
 
 threadfence:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 tissue:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["32", "100"]
@@ -3264,7 +3264,7 @@ tissue:
 
 tonemapping:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 topk:
@@ -3287,7 +3287,7 @@ tqs:
 
 triad:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 tridiagonal:
@@ -3335,7 +3335,7 @@ upsample:
 
 urng:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 vadd:
@@ -3345,7 +3345,7 @@ vadd:
 
 vanGenuchten:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(s\))'
     args: ["256", "256", "256", "1000"]
@@ -3363,7 +3363,7 @@ vmc:
 
 vol2col:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of vol2col kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["1000"]
@@ -3401,7 +3401,7 @@ wenofv:
 
 winograd:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Co-execution time: )([0-9.+-e]+)(?: s)'
     args: []
@@ -3424,17 +3424,17 @@ word2vec:
 
 wordcount:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 wsm5:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 wyllie:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 xlqc:
@@ -3444,7 +3444,7 @@ xlqc:
 
 xsbench:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   # No test metadata available
 
 zerocopy:
@@ -3457,7 +3457,7 @@ zerocopy:
 
 zeropoint:
   categories: [algorithms]
-  models: [cuda, hip, omp, sycl]
+  models: [acc, cuda, hip, omp, sycl]
   test:
     regex: '(?:Average execution time of zero-point kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["10000000", "100"]

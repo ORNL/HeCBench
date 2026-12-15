@@ -29,7 +29,7 @@ HECBENCH_ROOT = SCRIPT_DIR.parent
 SRC_DIR = HECBENCH_ROOT / "src"
 SUBSET_JSON = SRC_DIR / "scripts" / "benchmarks" / "subset.json"
 
-MODELS = ["cuda", "hip", "sycl", "omp"]
+MODELS = ["cuda", "hip", "sycl", "omp", "acc"]
 
 # Category mappings based on common benchmark patterns
 CATEGORY_PATTERNS = {
