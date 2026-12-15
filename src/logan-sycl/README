@@ -1,3 +1,4 @@
 The 100K-alignment dataset is src/data/logan/100k.tar.gz. Fetch it with
-`dvc pull` (see src/data/logan/DATA-NOTICE); `make run` extracts 100k.txt.
+`dvc pull` (see src/data/logan/DATA-NOTICE). CMake (at configure time) and
+`make run` extract 100k.txt from it with src/data/logan/extract.sh.
 Upstream copy: https://drive.google.com/drive/folders/1IUpxTPeD4oIOtS6jhp1N9G2N2BNKgrCI?usp=sharing

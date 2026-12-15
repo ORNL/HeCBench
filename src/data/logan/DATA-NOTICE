@@ -2,7 +2,9 @@ DATA NOTICE: logan
 
 Data files tracked by DVC in this directory (fetch with `dvc pull`):
   100k.tar.gz.dvc -> 100k.tar.gz (352,872,045 bytes, a dvc import-url).
-  `make run` extracts 100k.txt (1,201,618,133 bytes, 100,000 lines).
+  extract.sh extracts 100k.txt (1,201,618,133 bytes, 100,000 lines); it
+  runs at CMake configure time and from `make run`, and skips the work when
+  100k.txt is newer than the archive.
 
 What:
   The 100K-alignment input that the LOGAN README links for its timing
