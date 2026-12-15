@@ -9,7 +9,8 @@
 #include <chrono>
 
 #define SSS     // Runs the Stochastic Shotgun Search
-#define USE_GPU // If uncommented, runs kernels on GPU
+// USE_GPU is defined by the build (Makefile: GPU=yes, CMake: COMPILE_OPTIONS).
+// If defined, runs the SYCL kernels; otherwise runs the sequential host code.
 #define MAXL 10 // Maximum number of mixture components that can be accommodated
 
 #ifdef SSS

@@ -8,6 +8,7 @@ OPTIMIZE  = yes
 DEBUG     = no
 LAUNCHER  ?=
 
+GPU       = yes
 CUDA      = no
 CUDA_ARCH ?= sm_70
 HIP       = no
@@ -59,6 +60,11 @@ endif
 # Optimization Flags
 ifeq ($(OPTIMIZE),yes)
   CFLAGS += -O3
+endif
+
+# GPU=yes runs the SYCL kernels; GPU=no runs the sequential host code
+ifeq ($(GPU),yes)
+  CFLAGS += -DUSE_GPU
 endif
 
 #===============================================================================
