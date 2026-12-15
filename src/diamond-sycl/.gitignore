@@ -1,1 +1,5 @@
 /data.tar.bz
+/long.fastq.gz
+/short.fastq.gz
+/*.part
+/.reads-*
