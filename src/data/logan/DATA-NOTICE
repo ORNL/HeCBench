@@ -1,0 +1,39 @@
+DATA NOTICE: logan
+
+Data files tracked by DVC in this directory (fetch with `dvc pull`):
+  100k.tar.gz.dvc -> 100k.tar.gz (352,872,045 bytes, a dvc import-url).
+  extract.sh extracts 100k.txt (1,201,618,133 bytes, 100,000 lines); it
+  runs at CMake configure time and from `make run`, and skips the work when
+  100k.txt is newer than the archive.
+
+What:
+  The 100K-alignment input that the LOGAN README links for its timing
+  comparisons. Each line is one pair of long-read sequences (up to 6,999
+  bases), tab separated: query sequence, seed position on the query,
+  target sequence, seed position on the target, and strand ("n" or "c").
+  The logan benchmarks read it with k-mer length 17 and X-drop 100.
+
+Source:
+  The LOGAN project (https://github.com/albertozeni/LOGAN) links this file
+  in its README, in the Google Drive folder
+  https://drive.google.com/drive/folders/1IUpxTPeD4oIOtS6jhp1N9G2N2BNKgrCI
+  (100k.tar.gz, last modified 2022-09-23). The .dvc file records that
+  download as its dependency. A copy of the archive is also in the HeCBench
+  DVC remote, so `dvc pull` does not depend on Google Drive.
+  md5    6f2c02a18fb9c5292ced87f0e133fc1d  (100k.tar.gz)
+  sha256 dd3e55867ceb454c5e2ca1264c70dc7ce71c7d95c9a96243c9f83dd4b5984fb5
+  md5    b451bbf90faca50933a0ffcf2c575679  (100k.txt)
+
+Copyright:
+  Not stated. The archive contains only 100k.txt, with no notice.
+
+License:
+  No license is stated for the data. The LOGAN source code carries the
+  Lawrence Berkeley National Laboratory license in src/logan-cuda/LICENSE;
+  it covers the code, and the data does not say that it is covered.
+
+Used by:
+  logan-cuda, logan-hip, logan-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.
