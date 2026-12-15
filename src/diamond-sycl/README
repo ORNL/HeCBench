@@ -1,1 +1,2 @@
-The large dataset may take too much space for GitHub. Please contact me for the dataset.
+The query reads (long.fastq.gz, short.fastq.gz) are downloaded from ENA by
+fetch.sh, which the Makefiles and CMake run for you. See DATA-NOTICE.

@@ -130,9 +130,14 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj) *.m8
 
-test: $(program)
+# The query reads are downloaded from ENA; see ../diamond-sycl/DATA-NOTICE.
+.PHONY: fetch-data
+fetch-data:
+	sh $(DMND_PATH)/fetch.sh
+
+test: $(program) fetch-data
 	./$(program) blastx -q $(DMND_PATH)/short.fastq.gz -d $(DMND_PATH)/ARDB.dmnd -o short_cur.m8 --tmpdir /dev/shm -p1
 
-run: $(program)
+run: $(program) fetch-data
 	$(LAUNCHER) ./$(program) blastx -q $(DMND_PATH)/long.fastq.gz -d $(DMND_PATH)/ARDB.dmnd -o long_cur.m8 --tmpdir /dev/shm -p1
 
