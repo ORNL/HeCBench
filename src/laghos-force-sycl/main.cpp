@@ -254,7 +254,11 @@ int main(int argc, char **argv) {
     elements = default_elements(points);
 
   try {
+#ifdef USE_GPU
     sycl::queue q{sycl::gpu_selector_v, sycl::property::queue::in_order()};
+#else
+    sycl::queue q{sycl::cpu_selector_v, sycl::property::queue::in_order()};
+#endif
     const sycl::device device = q.get_device();
     if (!device.has(sycl::aspect::fp64)) {
       std::fprintf(stderr, "selected device does not support fp64\n");
