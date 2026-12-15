@@ -1,6 +1,8 @@
 # HeCBench
 This repository contains a collection of heterogeneous computing benchmarks written with CUDA, HIP, SYCL/DPC++, and OpenMP-4.5 target offloading for studying performance, portability, and productivity. 
 
+**Contents:** [Install](#software-installation) · [Dependencies](#dependencies) · [Data (DVC)](#dvc-data-version-control) · [Categories](#benchmark-categories) · [Run](#run-a-benchmark) · [Known issues](#known-issues) · [Papers](#feedback-from-the-papers) · [Reference](#reference) · [License](#license)
+
 ## Background, use cases and future work
 Z. Jin and J. S. Vetter, "A Benchmark Suite for Improving Performance Portability of the SYCL Programming Model," 2023 IEEE International Symposium on Performance Analysis of Systems and Software (ISPASS), Raleigh, NC, USA, 2023, pp. 325-327, doi: 10.1109/ISPASS57527.2023.00041. (https://ieeexplore.ieee.org/document/10158214)
 
@@ -50,6 +52,9 @@ uv tool install dvc[s3]
 dvc pull
 ```
 
+<details>
+<summary>Pulls of <code>dvc import</code>s fail? Troubleshooting</summary>
+
 Some datasets are not stored in the HeCBench remote: they are `dvc import`s that `dvc pull` fetches directly from their upstream repositories (for example `src/data/ced` and `src/data/ss`).
 
 These imports need DVC to be able to clone the upstream repositories over HTTPS: https://github.com/chai-benchmarks/chai, https://github.com/OpenCL/AMD_APP_samples and https://github.com/bkase/CUDA-grep. DVC clones with its bundled Python git library (dulwich), not the `git` command, so a working `git clone` does not prove that DVC can clone. If the clone fails, DVC does not show the error; `dvc pull` instead reports `Checkout failed for following targets: ... Is your cache up to date?` for the files under `src/data/ced`, `src/data/grep`, `src/data/sobel`, `src/data/ss`, `src/data/tonemapping` and `src/data/urng`, and `dvc pull -v` shows `No such file or directory` for the upstream path (for example `CUDA-D/CEDD/input`). To see the real error, run the same check with DVC's own Python:
@@ -61,7 +66,12 @@ $PY -c "from dulwich import porcelain; porcelain.ls_remote('https://github.com/c
 
 Common causes are a proxy (dulwich reads `https_proxy` and git's `http.proxy`), a site TLS certificate that DVC's Python does not trust, and a `url.git@github.com:.insteadOf https://github.com/` rule in your git config, which makes DVC clone over SSH.
 
+</details>
+
 ## Pushing data
+
+<details>
+<summary>For maintainers: credentials and steps to push new data</summary>
 
 Adding or changing a dataset needs write access to the S3 bucket: AWS credentials allowed to `s3:PutObject` on `hecbench-geekdude`, in `~/.aws/credentials` or the usual `AWS_*` environment variables.
 
@@ -81,6 +91,8 @@ git add src/<benchmark>/<archive>.dvc
 git commit
 git push
 ```
+
+</details>
 
 ## Data licensing
 
@@ -184,7 +196,10 @@ Each benchmark falls into a single category. While such classification is not ac
 
   Option 2 (Experimental): Build a set of benchmarks with [CMake build](CMAKE_BUILD.md)
       
-  Option 3: Python scripts that help build, run and gather results from the benchmarks. As well as a basic script to compare results from two different runs.
+Option 3: Python scripts that help build, run and gather results from the benchmarks. As well as a basic script to compare results from two different runs.
+
+<details>
+<summary>Usage of autohecbench.py and autohecbench-compare.py</summary>
 
     It works with a `.json` file containing the benchmark names, a regex to
     find the timings in the benchmark output and optional arguments that
@@ -232,6 +247,8 @@ Each benchmark falls into a single category. While such classification is not ac
     And it also has options to pick the CUDA SM version or HIP architecture and a
     few other parameters. Type `./autohecbench.py` to see all the options.
 
+</details>
+
 # Dataset
 For Rodinia benchmarks, please download the dataset at http://lava.cs.virginia.edu/Rodinia/download.htm  
 For other benchmarks, datasets are either included with the benchmarks or could be downloaded through the links described in the README files.
@@ -252,6 +269,9 @@ Program hang: bh-hip, mpc-sycl
 When double-precision floating-point operations are not supported on certain Intel GPU devices, software emulation may be enabled. [FP64 emulation](https://github.com/intel/compute-runtime/blob/master/opencl/doc/FAQ.md#feature-double-precision-emulation-fp64)
 
 # Feedback from the papers
+
+<details>
+<summary>21 papers that use or report on HeCBench</summary>
 
 Hagn, M., 2026. LLM-driven Translation of GPU Code Across Parallel Execution Models (Technische Universität Wien).
 
@@ -294,12 +314,25 @@ Tian, S., Huber, J., Parasyris, K., Chapman, B. and Doerfert, J., 2022, November
 Jin, Z. and Vetter, J.S., 2022, December. Understanding performance portability of bioinformatics applications in SYCL on an NVIDIA GPU. In 2022 IEEE International Conference on Bioinformatics and Biomedicine (BIBM) (pp. 2190-2195). IEEE.
 
 Jin, Z., 2021. The Rodinia Benchmarks in SYCL (No. ORNL/TM-2021/2338). Oak Ridge National Laboratory (ORNL), Oak Ridge, TN (United States).
-  
+
+</details>
 
 # Experimental Results
 Early results are shown [here](results/README.md)
 
 # Reference
+
+<!-- Add a benchmark inside the <details> block of its first letter, in
+     alphabetical order. Keep the blank line after </summary> and the one
+     before </details>, or GitHub shows the Markdown as plain text. -->
+
+Descriptions of the benchmarks, by first letter. Each benchmark's heading keeps its link anchor.
+
+[A](#reference-a) · [B](#reference-b) · [C](#reference-c) · [D](#reference-d) · [E](#reference-e) · [F](#reference-f) · [G](#reference-g) · [H](#reference-h) · [I](#reference-i) · [J](#reference-j) · [K](#reference-k) · [L](#reference-l) · [M](#reference-m) · [N](#reference-n) · [O](#reference-o) · [P](#reference-p) · [Q](#reference-q) · [R](#reference-r) · [S](#reference-s) · [T](#reference-t) · [U](#reference-u) · [V](#reference-v) · [W](#reference-w) · [X](#reference-x) · [Z](#reference-z)
+
+<details>
+<summary><a id="reference-a"></a><b>A</b></summary>
+
 ### abacus (cuda)
   Spherical harmonics and cell-list neighbor counting from ABACUS (https://github.com/deepmodeling/abacus-develop)
 
@@ -413,6 +446,11 @@ Early results are shown [here](results/README.md)
 
 ### awbarrier (cuda)
   Asynchronous memory copy (https://docs.nvidia.com/cuda/cuda-samples/index.html, https://github.com/carlushuang/gcnasm)
+
+</details>
+
+<details>
+<summary><a id="reference-b"></a><b>B</b></summary>
 
 ### babelstream (cuda)
   Measure memory transfer rates for copy, add, mul, triad, dot, and nstream (https://github.com/UoB-HPC/BabelStream)
@@ -549,6 +587,11 @@ Early results are shown [here](results/README.md)
 ### b+tree (opencl)
   B+Tree in the Rodinia benchmark suite (http://lava.cs.virginia.edu/Rodinia/download_links.htm)
 
+</details>
+
+<details>
+<summary><a id="reference-c"></a><b>C</b></summary>
+
 ### car (cuda)
   Content adaptive resampling (https://github.com/sunwj/CAR)
 
@@ -672,6 +715,11 @@ Early results are shown [here](results/README.md)
 ### curlcurl (hip)
   Batched discrete-transform subdomain solve of the cylindrical CN-FDTD curl-curl system in TokaGLINT (https://doi.org/10.5281/zenodo.20374917)
 
+</details>
+
+<details>
+<summary><a id="reference-d"></a><b>D</b></summary>
+
 ### d2q9_bgk (sycl)
   A lattice boltzmann scheme with a 2D grid, 9 velocities, and Bhatnagar-Gross-Krook collision step (https://github.com/WSJHawkins/ExploringSycl)
 
@@ -747,6 +795,11 @@ Early results are shown [here](results/README.md)
 ### dwconv1d (cuda)
   Depth-wise 1D convolution (https://github.com/BlinkDL/RWKV-CUDA/tree/main)
 
+</details>
+
+<details>
+<summary><a id="reference-e"></a><b>E</b></summary>
+
 ### easyWave (cuda)
   Simulation of tsunami generation and propagation in the context of early warning (https://git.gfz-potsdam.de/id2/geoperil/easyWave)
 
@@ -779,6 +832,11 @@ Early results are shown [here](results/README.md)
 
 ### extrema (cuda)
   Find local maxima (https://github.com/rapidsai/cusignal/)
+
+</details>
+
+<details>
+<summary><a id="reference-f"></a><b>F</b></summary>
 
 ### f16max (c)
   Compute the maximum of half-precision floating-point numbers using bit operations (https://x.momo86.net/en?p=113)
@@ -839,6 +897,11 @@ Early results are shown [here](results/README.md)
 
 ### fwt (cuda)
   Fast Walsh transformation (http://docs.nvidia.com/cuda/cuda-samples/index.html)
+
+</details>
+
+<details>
+<summary><a id="reference-g"></a><b>G</b></summary>
 
 ### ga (cuda)
   Gene alignment (https://github.com/NUCAR-DEV/Hetero-Mark)
@@ -918,6 +981,11 @@ Early results are shown [here](results/README.md)
 ### gsplat4d (cuda)
   Physics-Aware 4D Dynamic Endoscopic Scene Simulations via MLLM-Guided Gaussian Splatting (https://arxiv.org/abs/2605.16022)
 
+</details>
+
+<details>
+<summary><a id="reference-h"></a><b>H</b></summary>
+
 ### haccmk (c)
   The HACC microkernel (https://asc.llnl.gov/CORAL-benchmarks/#haccmk)
 
@@ -994,6 +1062,11 @@ Early results are shown [here](results/README.md)
 ### hypterm (cuda)
   A routine from the ExpCNS Compressible Navier-Stokes mini-application (https://github.com/pssrawat/ppopp-artifact)
 
+</details>
+
+<details>
+<summary><a id="reference-i"></a><b>I</b></summary>
+
 ### idivide (cuda)
   Fast interger divide (https://github.com/milakov/int_fastdiv)
 
@@ -1021,6 +1094,11 @@ Early results are shown [here](results/README.md)
 ### iso2dfd (sycl)
   Isotropic 2-dimensional Finite Difference (https://github.com/intel/HPCKit-code-samples/)
 
+</details>
+
+<details>
+<summary><a id="reference-j"></a><b>J</b></summary>
+
 ### jaccard (cuda)
   Jaccard index for a sparse matrix (https://github.com/rapidsai/nvgraph/blob/main/cpp/src/jaccard_gpu.cu)
 
@@ -1032,6 +1110,11 @@ Early results are shown [here](results/README.md)
 
 ### jenkins-hash (c)
   Bob Jenkins lookup3 hash function (https://android.googlesource.com/platform/external/jenkins-hash/+/75dbeadebd95869dd623a29b720678c5c5c55630/lookup3.c)
+
+</details>
+
+<details>
+<summary><a id="reference-k"></a><b>K</b></summary>
 
 ### kalman (cuda)
   Kalman filter (https://github.com/rapidsai/cuml/)  
@@ -1065,6 +1148,11 @@ Early results are shown [here](results/README.md)
 
 ### kurtosis (cuda)
   Compute the kurtosis of two variables (https://github.com/d-d-j/ddj_store)
+
+</details>
+
+<details>
+<summary><a id="reference-l"></a><b>L</b></summary>
 
 ### laghos-force (cuda)
   3D partial-assembly force action from Laghos (https://github.com/CEED/Laghos)
@@ -1167,6 +1255,11 @@ Early results are shown [here](results/README.md)
 
 ### lzss (cuda)
   Efficient LZSS compression solution for multi-byte data on GPUs (https://github.com/hipdac-lab/ICS23-GPULZ)
+
+</details>
+
+<details>
+<summary><a id="reference-m"></a><b>M</b></summary>
 
 ### mace (cuda, hip, sycl, omp)
   HydraGNN MACE forward pipeline with neighbor-list reconstruction (https://github.com/ORNL/HydraGNN)
@@ -1345,6 +1438,11 @@ Early results are shown [here](results/README.md)
 ### myocte (opencl)
   Myocte in the Rodinia benchmark suite (http://lava.cs.virginia.edu/Rodinia/download_links.htm)
 
+</details>
+
+<details>
+<summary><a id="reference-n"></a><b>N</b></summary>
+
 ### nbnxm (sycl)
   Computing non-bonded pair interactions (https://manual.gromacs.org/current/doxygen/html-full/page_nbnxm.xhtml)
 
@@ -1381,6 +1479,11 @@ Early results are shown [here](results/README.md)
 ### nw (opencl)
   Needleman-Wunsch in the Rodinia benchmark suite (http://lava.cs.virginia.edu/Rodinia/download_links.htm)
 
+</details>
+
+<details>
+<summary><a id="reference-o"></a><b>O</b></summary>
+
 ### openmp (cuda)
   Multi-threading over a single device (https://docs.nvidia.com/cuda/cuda-samples/index.html)
 
@@ -1395,6 +1498,11 @@ Early results are shown [here](results/README.md)
 
 ### oziMMU (cuda)
   Acceleration codes for the Ozaki-scheme on integer matrix multiplication units (https://github.com/RIKEN-RCCS/accelerator_for_ozIMMU)
+
+</details>
+
+<details>
+<summary><a id="reference-p"></a><b>P</b></summary>
 
 ### p2p (cuda)
   Simple peer-to-peer accesses (https://docs.nvidia.com/cuda/cuda-samples/index.html)
@@ -1480,6 +1588,11 @@ Early results are shown [here](results/README.md)
 ### putget (cuda)
   One-sided put and get using loads and stores through a peer GPU pointer. Bandwidth uses 32 blocks and latency uses one block, both timed on the host (https://github.com/ROCm/mori/tree/main/benchmark/cco)
 
+</details>
+
+<details>
+<summary><a id="reference-q"></a><b>Q</b></summary>
+
 ### qem (cuda)
   A quartic equation minimizer (https://github.com/qureshizawar/CUDA-quartic-solver)
 
@@ -1506,6 +1619,11 @@ Early results are shown [here](results/README.md)
 
 ### quicksort (sycl)
   Quicksort (https://software.intel.com/content/www/us/en/develop/download/code-for-the-parallel-universe-article-gpu-quicksort-from-opencl-to-data-parallel-c.html)
+
+</details>
+
+<details>
+<summary><a id="reference-r"></a><b>R</b></summary>
 
 ### radixsort (opencl)
   A parallel radix sort (http://developer.download.nvidia.com/compute/cuda/3_0/sdk/website/OpenCL/website/samples.html)
@@ -1597,6 +1715,11 @@ Early results are shown [here](results/README.md)
 
 ### rushlarsen (cuda)
   An ODE solver using the Rush-Larsen scheme (https://bitbucket.org/finsberg/gotran/src/master)
+
+</details>
+
+<details>
+<summary><a id="reference-s"></a><b>S</b></summary>
 
 ### s3d (opencl)
   Chemical rates computation used in the simulation of combustion (https://github.com/vetter/shoc/)
@@ -1847,6 +1970,11 @@ Early results are shown [here](results/README.md)
 ### swiglu-oai (cuda)
   The clamped SwiGLU activation in OpenAI gpt-oss with low-precision inputs and FP8/MXFP4 output quantization (https://github.com/openai/gpt-oss)
 
+</details>
+
+<details>
+<summary><a id="reference-t"></a><b>T</b></summary>
+
 ### tbe (cuda, hip, sycl, omp)
   Table batched embedding bag pooling (https://github.com/pytorch/FBGEMM)
 
@@ -1907,6 +2035,11 @@ Early results are shown [here](results/README.md)
 ### twell (cuda)
   Sparse transformer models using TwELL packing format (https://github.com/SakanaAI/sparser-faster-llms)
 
+</details>
+
+<details>
+<summary><a id="reference-u"></a><b>U</b></summary>
+
 ### unfold (cuda)
   Unfold the view of original tensor as slices (https://pytorch.org/)
   
@@ -1915,7 +2048,12 @@ Early results are shown [here](results/README.md)
   
 ### urng (opencl)
   Uniform random noise generator (https://github.com/OpenCL/AMD_APP_samples)
-  
+
+</details>
+
+<details>
+<summary><a id="reference-v"></a><b>V</b></summary>
+
 ### vadd (cuTe)
   Element-wise add (https://github.com/NVIDIA/cutlass/blob/main/examples/python/CuTeDSL)
 
@@ -1936,6 +2074,11 @@ Early results are shown [here](results/README.md)
 
 ### voxelization (cuda)
   Transform a point tensor to a sparse tensor (https://github.com/NVIDIA-AI-IOT/Lidar_AI_Solution)
+
+</details>
+
+<details>
+<summary><a id="reference-w"></a><b>W</b></summary>
 
 ### warpexchange (cuda)
   Rearrange data partitioned across a warp (https://github.com/NVIDIA/cub)
@@ -1970,11 +2113,21 @@ Early results are shown [here](results/README.md)
 ### wyllie (cuda)
   List ranking with Wyllie's algorithm (Rehman, M. & Kothapalli, Kishore & Narayanan, P.. (2009). Fast and Scalable List Ranking on the GPU. Proceedings of the International Conference on Supercomputing. 235-243. 10.1145/1542275.1542311.)
 
+</details>
+
+<details>
+<summary><a id="reference-x"></a><b>X</b></summary>
+
 ### xlqc (cuda)
   Hartree-Fock self-consistent-field (SCF) calculation of H2O (https://github.com/recoli/XLQC) 
 
 ### xsbench (opencl)
   A proxy application for full neutron transport application like OpenMC (https://github.com/ANL-CESAR/XSBench/)
+
+</details>
+
+<details>
+<summary><a id="reference-z"></a><b>Z</b></summary>
 
 ### zerocopy (cuda)
   Kernels may read and write directly to pinned system memory from a user perspective (https://github.com/NVIDIA/cuda-samples/tree/master/Samples/0_Introduction/simpleZeroCopy)
@@ -1988,10 +2141,12 @@ Early results are shown [here](results/README.md)
 ### zoom (cuda)
   Zoom in and zoom out an image (https://github.com/rapidsai/cucim)
 
-## Developer
+</details>
+
+# Developer
 Authored and maintained by Zheming Jin (https://github.com/zjin-lcf) 
 
-## Acknowledgement
+# Acknowledgement
 Abhishek Bagusetty, Andrew Barker, Andrey Alekseenko, Anton Gorshkov, Beau Johnston, Bernhard Esslinger, Bert de Jong, Chengjian Liu, Chris Knight, Daine McNiven, David Oro, David Sanchez, Douglas Franz, Edson Borin, Gabriell Araujo, Georgi Mirazchiyski, Henry Linjamäki, Henry Gabb, Hugh Delaney, Ian Karlin, Istvan Reguly, Jack Kirk, Jason Lau, Jeff Hammond, Jenny Chen, Jeongnim Kim, Jianxin Qiu, Jakub Chlanda, Jiya Su, John Tramm, Ju Zheng, Junchao Zhang, Kali Uday Balleda, Kinman Lei, Luke Drummond, Manish Motwani, Mark Stephenson, Martin Burtscher, Matthias Noack, Matthew Davis, Michael Kruse, Michel Migdal, Mike Franusich, Mike Giles, Mikhail Dvorskiy, Mohammed Alser, Mohammed ,Tarek Ibn Ziad, Muhammad Haseeb, Muaaz Awan, Nevin Liber, Nicholas Miller, Oscar Ludwig, Pavel Samolysov, Pedro Valero Lara, Piotr Różański, Rahulkumar Gayatri, Samyak Gangwal, Shaoyi Peng, Steffen Larsen, Rafal Bielski, Robert Harrison, Robin Kobus, Rod Burns, Rodrigo Vimieiro, Romanov Vlad, Tadej Ciglarič, Thomas Applencourt, Tiago Carneiro, Tiago Cogumbreiro, Timmie Smith, Tobias Baumann, Usman Roshan, Wayne Joubert, Ye Luo, Yongbin Gu, Zhe Chen, Zhihui Du
 
 Codeplay<sup>®</sup> and Intel<sup>®</sup> for their contributions to the oneAPI ecosystem   
@@ -2000,7 +2155,7 @@ The project used resources at the Intel<sup>®</sup> DevCloud, the Chameleon tes
 
 The project was assisted by AI Coders.
 
-## License
+# License
 HeCBench has a BSD-3 license, as found in the [LICENSE](LICENSE) file.
 
 The benchmarks ace, ans, bitcracker, bm3d, bmf, bspline-vgh, car, ccs, che, contract, diamond, feynman-kac, lebesgue have GPL-style licenses.
