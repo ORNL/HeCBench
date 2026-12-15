@@ -23,18 +23,26 @@ size=603662189
 part=long.fastq.gz.part
 
 rm -f "$stamp"
-# Resume a partial download. A complete one is not requested again:
-# ENA answers a range past the end with an error, not 416.
-if [ ! -f "$part" ] || [ "$(wc -c < "$part")" -lt "$size" ]; then
-    echo "Downloading $url (604 MB)" >&2
-    curl -fL --retry 5 --retry-delay 10 -C - -o "$part" "$url"
-fi
-if ! echo "$md5  $part" | md5sum -c --quiet -; then
+# Keep a long.fastq.gz that is already the right file (for example after
+# an interruption before the stamp was written). Older checkouts may
+# hold the previous reads there; those fail the check and are replaced.
+if [ -f long.fastq.gz ] && [ "$(wc -c < long.fastq.gz)" -eq "$size" ] &&
+   echo "$md5  long.fastq.gz" | md5sum -c --status -; then
     rm -f "$part"
-    echo "MD5 mismatch for $url; removed the download, rerun to retry" >&2
-    exit 1
+else
+    # Resume a partial download. A complete one is not requested again:
+    # ENA answers a range past the end with an error, not 416.
+    if [ ! -f "$part" ] || [ "$(wc -c < "$part")" -lt "$size" ]; then
+        echo "Downloading $url (604 MB)" >&2
+        curl -fL --retry 5 --retry-delay 10 -C - -o "$part" "$url"
+    fi
+    if ! echo "$md5  $part" | md5sum -c --quiet -; then
+        rm -f "$part"
+        echo "MD5 mismatch for $url; removed the download, rerun to retry" >&2
+        exit 1
+    fi
+    mv -f "$part" long.fastq.gz
 fi
-mv -f "$part" long.fastq.gz
 
 gzip -dc long.fastq.gz | head -n 2000 | gzip -n > short.fastq.gz.part
 mv -f short.fastq.gz.part short.fastq.gz
