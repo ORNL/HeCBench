@@ -14,8 +14,8 @@ Bag-of-Words or the Skip-Gram neural network architectures. The user should to s
 
 Usually, the other hyper-parameters such as the learning rate do not need to be tuned for different training sets. 
 
-The script demo-word.sh downloads a small (100MB) text corpus from the web, and trains a small word vector model. After the training
-is finished, the user can interactively explore the similarity of the words.
+In HeCBench, the corpus (text8, 100MB) is downloaded into ../data/word2vec by CMake and by `make run`
+(../data/word2vec/fetch.sh; see ../data/word2vec/DATA-NOTICE) instead of by demo-word.sh.
 
 More information about the scripts is provided at https://github.com/dav/word2vec/tree/master/scripts
 

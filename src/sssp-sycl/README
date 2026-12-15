@@ -1,9 +1,8 @@
 
 Single-Source Shortest Path (SSSP) written in SYCL
 
-copy the data from the sssp-cuda directory
-    cp ../sssp-cuda/data.tar.gz .
-    tar -zxf data.tar.gz
+Run `dvc pull` from the repository root to fetch the data archive.
+`make run` extracts it into `src/sssp-cuda` when needed.
 
 Compilation instructions:
 

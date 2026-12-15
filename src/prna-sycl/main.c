@@ -117,9 +117,10 @@ int main(int argc, char **argv)
 	  binary_parameter_filename, 
 	  par.use_dna_params ? "is from" : "is not from");
   } else {
+    /* default: the tables extracted next to the CUDA version */
     const char *path = getenv("DATAPATH");
     if (!path)
-      die("%s: need to set environment variable $DATAPATH", cmd);
+      path = "../prna-cuda/data_tables";
     param_read_from_text(path, &par, use_dna_params,0);
   }
   

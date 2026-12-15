@@ -82,5 +82,8 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
+lp1.mtx: lp1.mtx.tgz
+	tar -xzmf $< -C .
+
+run: $(program) lp1.mtx
 	$(LAUNCHER) ./$(program) lp1.mtx 2000

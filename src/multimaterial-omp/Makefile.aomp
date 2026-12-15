@@ -64,7 +64,14 @@ multimat_FL: $(source)
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
+# volfrac.dat (751 MB) is extracted once, in multimaterial-cuda, and linked here
+../multimaterial-cuda/volfrac.dat: ../multimaterial-cuda/volfrac.dat.tgz
+	tar -xzmf $< -C ../multimaterial-cuda
+
+volfrac.dat: ../multimaterial-cuda/volfrac.dat
+	ln -sf $< $@
+
+run: $(program) volfrac.dat
 	$(LAUNCHER) ./multimat_FL 2000 2000
 	$(LAUNCHER) ./multimat_F 2000 2000
 	$(LAUNCHER) ./multimat 2000 2000

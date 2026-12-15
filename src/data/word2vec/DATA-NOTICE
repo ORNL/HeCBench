@@ -1,0 +1,37 @@
+DATA NOTICE: word2vec
+
+Data file (not stored by HeCBench):
+  text8 (100,000,000 bytes, downloaded by fetch.sh as the 31,344,016-byte
+  archive text8.zip)
+
+What:
+  The first 10^8 bytes of a cleaned English Wikipedia dump (March 2006):
+  lowercase words separated by single spaces, with all markup removed
+  and digits spelled out. word2vec trains CBOW word vectors on it. It is
+  the corpus that the demo scripts of the original word2vec tool use.
+
+Source:
+  Matt Mahoney, Large Text Compression Benchmark,
+  http://mattmahoney.net/dc/textdata.html (file
+  http://mattmahoney.net/dc/text8.zip). fetch.sh downloads the archive,
+  checks its SHA-256
+  (a6640522afe85d1963ad56c05b0ede0a0c000dddc9671758a6cc09b7a38e5232),
+  extracts it, checks the SHA-256 of the result
+  (6e890197040d37d85beb962ae1f041ff1d9a9ca8d20c7d99c85027eebf51dca7)
+  and only then moves it into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  The text is derived from English Wikipedia and is copyright of its
+  contributors. The cleaning script is by Matt Mahoney.
+
+License:
+  Wikipedia text is available under CC BY-SA 3.0 (and GFDL). The text8
+  file itself carries no license statement, and it is large, so HeCBench
+  does not redistribute it: each user downloads it from the source.
+
+Used by:
+  word2vec-cuda, word2vec-hip, word2vec-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

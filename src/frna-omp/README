@@ -1,6 +1,9 @@
 RNA structure can be downloaded from https://rna.urmc.rochester.edu/RNAstructure.html
 
-Data tables are available in ../prna-cuda/data_tables.tar.gz
-The large dataset is available in ../prna-cuda/HIV1-NL43.tar.gz
+The data tables (../prna-cuda/data_tables.tar.gz) and the large dataset (../prna-cuda/HIV1-NL43.tar.gz)
+are tracked by DVC (run `dvc pull` in the repository root). `make run` and `make test` extract them in ../prna-cuda
+(see ../prna-cuda/DATA-NOTICE).
 
+The tables are read from $DATAPATH. If it is not set, the program uses ../prna-cuda/data_tables,
+which is correct when it is run from its own directory.
 export DATAPATH=/absolute/path/to/prna-cuda/data_tables

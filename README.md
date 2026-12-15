@@ -17,6 +17,7 @@ GPU-aware MPI: pingpong (`main-mpi`)<br>
 CCL:   ccl<br>
 Eigen: xlqc<br>
 GDAL:  stsg<br>
+libpng or ImageMagick: bm3d<br>
 BZip2: gerbil
 
 # DVC (Data Version Control)
@@ -60,6 +61,27 @@ $PY -c "from dulwich import porcelain; porcelain.ls_remote('https://github.com/c
 
 Common causes are a proxy (dulwich reads `https_proxy` and git's `http.proxy`), a site TLS certificate that DVC's Python does not trust, and a `url.git@github.com:.insteadOf https://github.com/` rule in your git config, which makes DVC clone over SSH.
 
+## Pushing data
+
+Adding or changing a dataset needs write access to the S3 bucket: AWS credentials allowed to `s3:PutObject` on `hecbench-geekdude`, in `~/.aws/credentials` or the usual `AWS_*` environment variables.
+
+The shared `.dvc/config` sets `allow_anonymous_login = true`, so that anyone can pull without credentials. DVC turns this into s3fs's anonymous mode, which sends every request unsigned and ignores your credentials, so a push fails with `failed to transfer '<md5>' - Access Denied: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied`. Before your first push, turn the setting off in your own `.dvc/config.local`, which git ignores:
+
+```bash
+dvc remote modify --local geekdude-aws allow_anonymous_login false
+dvc remote modify --local geekdude-aws profile <name>   # only if the keys are not in the [default] profile
+```
+
+Then update and push the data before you push the commit that refers to it. Otherwise `dvc pull` on that commit fails, because the data is not in the bucket yet:
+
+```bash
+dvc add src/<benchmark>/<archive>        # updates <archive>.dvc
+dvc push src/<benchmark>/<archive>.dvc
+git add src/<benchmark>/<archive>.dvc
+git commit
+git push
+```
+
 ## Data licensing
 
 The BSD-3-Clause [LICENSE](LICENSE) covers HeCBench's own code. Datasets tracked by DVC keep the license of the project they come from, which may be GPL, LGPL, MPL or another license. Where a benchmark directory has a `DATA-NOTICE` file, it records the data's source, copyright holder and license. That license's text is in the same directory.
@@ -101,7 +123,7 @@ Each benchmark falls into a single category. While such classification is not ac
     adjacent, aligned-types, assert, asta, asyncAllocation, awbarrier, blockAccess, blockexchange, blockScan, clock, collision, concurrentKernels, conversion, dispatch, dp4a, graphExecution, ert, interleave, intrinsics-cast, intrinsics-simd, kernelLaunch, layout, mallocFree, maxFlops, mixbench, nosync, openmp, overlap, pad, pitch, popcount, pointerchase, prefetch, reverse, ring, saxpy-ompt, shuffle, simpleMultiDevice, streamCreateCopyDestroy, streamOrderedAllocation, streamPriority, streamUM, tensorAccessor, threadfence, warpexchange, vote, wmma, wordcount, zerocopy
 
 ### Machine learning  
-    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, heun, hisparse, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
+    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, hadamard-fp4, heun, hisparse, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
 
 ### Math
     atan2, axpby, bgmv, bicgstab, blas-dot, blas-fp4gemm, blas-fp8gemm, blas-gemm, blas-gemmBatched, blas-gemmStridedBatched, blas-gemmEx, blas-gemmEx2, blas-groupgemm, blas-mxfp6gemm, blas-mxfp8gemm, blas-zgemm, braycurtis, complex, cross, determinant, divergence, dp, eigenvalue, f16max, f16sp, f8cast, fresnel, fwt, gaussian, geam, gels, gemv, hadamard, hellinger, hmm, idivide, interval, jaccard, jacobi, jacobian, kurtosis, lanczos, langevin, langford, lci, lebesgue, leukocyte, lfib4, log2, lud, ludb, lut-gemm, michalewicz, matrix-rotate, matrixT, minkowski, mr, mrg32k3a, norm2, nqueen, ntt, oziMMU, phmm, pnpoly, quant3MatMul, reverse2D, rfs, romberg, rsc, schur-complement, sddmm-batch, secp256k1, simpleSpmv, slu, spaxpby, spd2s, spgeam, spgemm, spmm, spmv, spnnz, sps2d, spsm, spsort, sptrsv, svd3x3, thomas, vdi, wyllie, zeropoint
@@ -122,7 +144,7 @@ Each benchmark falls into a single category. While such classification is not ac
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
 
 ### Robotics
-    inversek2j, rodrigues
+    bha, bsc, inversek2j, rodrigues
 
 
 # Run a benchmark
@@ -416,6 +438,9 @@ Early results are shown [here](results/README.md)
 ### bh (cuda)
   Simulate the gravitational forces in a star cluster using the Barnes-Hut n-body algorithm (https://userweb.cs.txstate.edu/~burtscher/research/ECL-BH/)
 
+### bha (cuda)
+  Assemble the block Hessian and right-hand side of a synthetic bundle-adjustment problem (https://github.com/nvidia-isaac/cuNLS)
+
 ### bilateral (cuda)
   Bilateral filter (https://github.com/jstraub/cudaPcl)
 
@@ -499,6 +524,9 @@ Early results are shown [here](results/README.md)
 
 ### braycurtis (cuda)
   The Bray-Curtis distance (https://github.com/inspiros/torchpairwise)
+
+### bsc (cuda)
+  Factor and solve block-sparse systems with the supernodal Cholesky (https://github.com/nvidia-isaac/cuNLS)
 
 ### bscan (cuda)
   Binary scan in a block (Harris, M. and Garland, M., 2012. Optimizing parallel prefix operations for the Fermi architecture. In GPU Computing Gems Jade Edition (pp. 29-38). Morgan Kaufmann.)
@@ -895,6 +923,9 @@ Early results are shown [here](results/README.md)
 
 ### hadamard (cuda)
   Fast Hadamard transformation (https://github.com/Dao-AILab/fast-hadamard-transform)
+
+### hadamard-fp4 (hip)
+  Walsh-Hadamard rotation of each row followed by MXFP4 quantization, comparing warp shuffle, shared-memory and (HIP only) DPP and ds_swizzle lane exchanges (https://github.com/ROCm/aiter)
 
 ### halo-finder (cuda)
   Parallel halo finder operation (https://gem5.googlesource.com/public/gem5-resources)

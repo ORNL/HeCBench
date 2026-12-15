@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <algorithm>
 #include <chrono>
 #include <openacc.h>
 #include "reference.h"
@@ -115,7 +116,7 @@ int main(int argc, char* argv[])
     float l = 0.1f; // length scale lower bound
 
     // quickly verify the results using a small problem size
-    const int ntargets_small = 16*16*16;
+    const int ntargets_small = std::min(ntargets, 16*16*16);
     printf("------------------------------------------------------------\n");
     printf("Verifying the kernel results with the problem size (16 cube)\n");
     printf("------------------------------------------------------------\n");
@@ -124,10 +125,11 @@ int main(int argc, char* argv[])
       matern_kernel_reference(nsources, ntargets_small, l, sources, targets, weights, result_ref);
 
       matern_kernel2(ntargets_small, l, sources, targets, weights, result);
+      #pragma acc update self(result[0:ntargets_small])
 
       bool ok = true;
       for (int i = 0; i < ntargets_small; i++) {
-        if (fabsf(result[i] - result_ref[i]) > 1e-3f) {
+        if (!(fabsf(result[i] - result_ref[i]) <= 1e-3f)) {
           printf("@%d actual=%f expected=%f\n", i, result[i] , result_ref[i]);
           ok = false;
           break;

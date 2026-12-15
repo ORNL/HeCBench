@@ -59,46 +59,55 @@ void matern_kernel2 (
 
     #pragma omp parallel
     {
-      int tx = omp_get_thread_num() % SX;
-      int ty = omp_get_thread_num() / SX;
-      int px = omp_get_team_num() * SX + tx; // range [0:ntargets)
-      int py = ty; // range [0:nsources)
+      // The implementation may run fewer than thread_limit threads (nvc++ runs
+      // fewer than SX*SY threads here), so every phase strides over its range
+      // rather than assuming one thread per (target, source) pair.
+      const int tid = omp_get_thread_num();
+      const int nthreads = omp_get_num_threads();
+      const int tbase = omp_get_team_num() * SX; // first target of this team
 
-      if (px < ntargets && py < SY) {
-        if (ty == 0) {
-          for (int i = 0; i < 3; i++)
-            local_targets[tx * 3 + i] = targets[px * 3 + i];
-        }
-
-        if (tx == 0) {
-          for (int i = 0; i < 3; i++)
-            local_sources[ty * 3 + i] = sources[py * 3 + i];
-          local_weights[ty] = weights[ty];
-        }
+      for (int i = tid; i < SX * 3; i += nthreads) {
+        int px = tbase + i / 3; // range [0:ntargets)
+        if (px < ntargets)
+          local_targets[i] = targets[px * 3 + i % 3];
       }
+
+      for (int i = tid; i < SY * 3; i += nthreads)
+        local_sources[i] = sources[i];
+
+      for (int i = tid; i < SY; i += nthreads)
+        local_weights[i] = weights[i];
+
       #pragma omp barrier
 
-      if (px < ntargets && py < SY) {
-        float squared_diff = 0.f;
-        
-        for (int i = 0; i < 3; i++) {
-          squared_diff += (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]) *
-                          (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]);
+      for (int i = tid; i < SX * SY; i += nthreads) {
+        int tx = i % SX;
+        int ty = i / SX;
+        int px = tbase + tx; // range [0:ntargets)
+
+        if (px < ntargets) {
+          float squared_diff = 0.f;
+
+          for (int k = 0; k < 3; k++) {
+            squared_diff += (local_targets[tx * 3 + k] - local_sources[ty * 3 + k]) *
+                            (local_targets[tx * 3 + k] - local_sources[ty * 3 + k]);
+          }
+          float diff = sqrtf(squared_diff);
+
+          local_result[tx * SY + ty] =
+            (1.f + sqrtf(5.f) * diff / l + 5.f * squared_diff / (3.f * l * l)) *
+            expf(-sqrtf(5.f) * diff / l) * local_weights[ty];
         }
-        float diff = sqrtf(squared_diff);
-
-        local_result[tx * SY + ty] = 
-          (1.f + sqrtf(5.f) * diff / l + 5.f * squared_diff / (3.f * l * l)) *  
-          expf(-sqrtf(5.f) * diff / l) * local_weights[ty];
-
       }
+
       #pragma omp barrier
 
-      if (px < ntargets && py < SY) {
-        if (ty == 0) {
+      for (int tx = tid; tx < SX; tx += nthreads) {
+        int px = tbase + tx;
+        if (px < ntargets) {
           float res = 0.f;
-          for (int i = 0; i < SY; i++)
-            res += local_result[tx * SY + i];
+          for (int k = 0; k < SY; k++)
+            res += local_result[tx * SY + k];
           result[px] = res;
         }
       }
