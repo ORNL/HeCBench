@@ -178,6 +178,9 @@ void RunBenchmark(OptionParser &op)
         }
       } // for (int pass = 0; pass < n_passes; ++pass)
 
+      // the host reads C0 and C1 below
+      #pragma acc wait
+
       double time = Timer::Stop(TH, "Warning: no thread synchronization");
 
       double triad = ((double)numMaxFloats*2.0*n_passes) / (time*1e9);
