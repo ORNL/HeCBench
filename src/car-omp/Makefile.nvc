@@ -25,7 +25,9 @@ obj = $(source:.cpp=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -Wall -I../car-cuda
+# -Mnofma keeps device and host FP contraction identical so the CPU
+# reference and GPU kernels (same source) agree to tight tolerance.
+CFLAGS := $(EXTRA_CFLAGS) -Wall -Mnofma -I../car-cuda
 
 # Linker Flags
 LDFLAGS = 
