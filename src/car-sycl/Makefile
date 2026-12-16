@@ -53,6 +53,16 @@ ifeq ($(HIP), yes)
 	    -Xsycl-target-backend --offload-arch=$(HIP_ARCH) 
 endif
 
+# Intel's OpenCL/Level Zero backend uses an approximate fp32 divide unless asked
+# otherwise, which changes the bilinear weights enough to fail the RMSE check.
+ifneq ($(CUDA), yes)
+ifneq ($(HIP), yes)
+ifneq ($(VENDOR), AdaptiveCpp)
+  LDFLAGS += -Xs "-cl-fp32-correctly-rounded-divide-sqrt"
+endif
+endif
+endif
+
 # Debug Flags
 ifeq ($(DEBUG),yes)
   CFLAGS  += -g -DDEBUG
