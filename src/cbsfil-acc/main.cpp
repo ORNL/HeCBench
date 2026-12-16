@@ -1,10 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <math.h>
+#include <cmath>
 #include <algorithm>
+#include <random>
 #include <chrono>
 #include <openacc.h>
 #include "kernels.h"
+#include "reference.h"
 
 int PowTwoDivider(int n)
 {
@@ -29,45 +31,52 @@ int main(int argc, char* argv[]) {
   const int image_size = numPix * sizeof(float);
 
   float *image = (float*) malloc (image_size);
+  float *image_ref = (float*) malloc (image_size);
 
-  // image image with random values
-  srand(123);
-  for (int i = 0; i < numPix; i++) {
-    uint x = rand() % 256;
-    uint y = rand() % 256;
-    uint z = rand() % 256;
-    uint w = rand() % 256;
-    *(uint*)(&image[i]) = (w << 24) | (z << 16) | (y << 8) | x;
+  // image with random values
+  std::mt19937 gen{ 123 };
+  std::normal_distribution<float> d{0.f, 1.f};
+
+  for (int h = 0; h < height; h++) {
+    for (int w = 0; w < width; w++) {
+      image_ref[h * width + w] = image[h * width + w] = d(gen);
+    }
   }
 
-  long total_time = 0;
-#pragma acc data copyout(image[0:numPix])
+  int numThreadsX = std::min(PowTwoDivider(height), 64);
+  int numThreadsY = std::min(PowTwoDivider(width), 64);
+
+  #pragma acc data copyin(image[0:numPix])
   {
-    int numThreadsX = std::min(PowTwoDivider(height), 64);
-    int numThreadsY = std::min(PowTwoDivider(width), 64);
+    toCoef2DX(image, numThreadsX, image_pitch, width, height);
+    toCoef2DY(image, numThreadsY, image_pitch, width, height);
+    #pragma acc update host (image[0:numPix])
 
+    toCoef2DX_ref(image_ref, image_pitch, width, height);
+    toCoef2DY_ref(image_ref, image_pitch, width, height);
+
+    bool ok = true;
+    for (int h = 0; h < height; h++) {
+      for (int w = 0; w < width; w++) {
+        if (std::fabs(image_ref[h * width + w] - image[h * width + w]) > 1e-3f) {
+          ok = false;
+          break;
+        }
+      }
+    }
+    printf("%s\n", ok ? "PASS" : "FAIL");
+
+    auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < repeat; i++) {
-      #pragma acc update device(image[0:numPix])
-
-      auto start = std::chrono::steady_clock::now();
-
       toCoef2DX(image, numThreadsX, image_pitch, width, height);
       toCoef2DY(image, numThreadsY, image_pitch, width, height);
-
-      auto end = std::chrono::steady_clock::now();
-      auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-      total_time += time;
     }
-    printf("Average kernel execution time %f (s)\n", total_time * 1e-9f / repeat);
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    printf("Average kernel execution time %f (s)\n", time * 1e-9f / repeat);
   }
-
-  float sum = 0.f;
-  for (int i = 0; i < numPix; i++) {
-    const uchar *t = (const uchar*)(&image[i]);
-    sum += (t[0] + t[1] + t[2] + t[3]) / 4;
-  }
-  printf("Checksum: %f\n", sum / numPix);
 
   free(image);
+  free(image_ref);
   return 0;
 }
