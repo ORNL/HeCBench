@@ -51,7 +51,7 @@ int cluster(int npoints,         /* number of data points */
     int c = 0;  // for each cluster size, count the actual number of loop interations
 
     // copy the feature to a feature swap region
-    #pragma acc parallel loop vector_length(BLOCK_SIZE) async
+    #pragma acc parallel loop vector_length(BLOCK_SIZE)
     for (int tid = 0; tid < npoints; tid++) {
       for(int i = 0; i <  nfeatures; i++)
         feature_swap[i * npoints + tid] = feature[tid * nfeatures + i];
