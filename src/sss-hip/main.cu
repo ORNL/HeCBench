@@ -349,21 +349,16 @@ int main(int argc, char *argv[]) {
       globalMoveFlag = 0;
       modesList->UpdateList(globalBestState);
       nmodes++;
+      // Stop once every mode has been run. This check must come before the
+      // seedset lookup, and it must be identical for host and GPU builds.
+      if (nmodes > maxNmodes) {
+        break;
+      }
       gsl_rng_set(rnd, seedset[nmodes - 1]);
       k = 0;
       localBestScore = NEG_INF;
       globalBestScore = NEG_INF;
       featureList->FlushList(state);
-
-#ifndef USE_GPU
-      if (nmodes > maxNmodes) {
-        break;
-      }
-#else
-      if (nmodes > maxNmodes - 1) {
-        break;
-      }
-#endif
 
       if (nmodes <=
           TRY_EACH_INIT * N_INIT) // analyse prescribed starting points

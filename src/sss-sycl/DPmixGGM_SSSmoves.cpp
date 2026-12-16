@@ -273,6 +273,10 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
 
   device.add_stream.memcpy(device.d_in_add, device.h_in_add, size_temp);
 
+  // CanAddEdge reads the clique data in d_in_delete, which was copied on
+  // delete_stream. Wait for that copy so the kernel does not see stale data.
+  device.delete_stream.wait();
+
   device.add_stream.submit([&](sycl::handler &cgh) {
     sycl::local_accessor<myInt, 1> shmem_acc(sycl::range<1>(buffsiz), cgh);
     sycl::local_accessor<myInt, 0> nS_acc(cgh);

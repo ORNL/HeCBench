@@ -255,6 +255,9 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
                                2 * (G->nTreeEdges) + p * p + 2 * device.n_add);
   hipMemcpyAsync(device.d_in_add, device.h_in_add, size_temp,
                   hipMemcpyHostToDevice, device.add_stream);
+  // CanAddEdge reads the clique data in d_in_delete, which was copied on
+  // delete_stream. Wait for that copy so the kernel does not see stale data.
+  hipStreamSynchronize(device.delete_stream);
   CanAddEdge<<<device.n_add, BLOCK_SIZE, buffsiz, device.add_stream>>>(
       device.d_in_delete, device.d_in_add, device.d_which_add);
 
