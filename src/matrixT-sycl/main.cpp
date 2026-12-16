@@ -81,7 +81,7 @@ void copySharedMem(
 
   for (int i=0; i<TILE_DIM; i+=BLOCK_ROWS)
   {
-    if (xIndex < height && yIndex < width)
+    if (xIndex < width && yIndex < height)
     {
       odata[index] = tile[threadIdx_y * TILE_DIM + threadIdx_x];
     }

@@ -719,13 +719,8 @@ int main(int argc, char** argv) {
 
 
 
-  // Check results
-  if (!compact_check_results(cc, ccc))
-  {
-    goto end;
-  }
+  const bool valid = compact_check_results(cc, ccc);
 
-end:
   free(mc.rho); free(mc.p); free(mc.Vf); free(mc.t);
   free(cc.rho_mat_ave); free(mc.rho_mat_ave); hbw_free(ccc.rho_mat_ave_compact); hbw_free(ccc.rho_mat_ave_compact_list);
   free(cc.rho); free(cc.p); free(cc.Vf); free(cc.t);
@@ -738,5 +733,5 @@ end:
   hbw_free(ccc.nextfrac); hbw_free(frac2cell); hbw_free(ccc.matids);
   hbw_free(ccc.Vf_compact_list); hbw_free(ccc.rho_compact_list);
   hbw_free(ccc.t_compact_list); hbw_free(ccc.p_compact_list);
-  return 0;
+  return valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }

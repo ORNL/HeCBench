@@ -58,13 +58,14 @@ template<typename AllocatorT>
 __global__ void init_btree(uint32_t* d_root, AllocatorT allocator) {
   uint32_t laneId = lane_id();
 
-  uint32_t root_id;
+  uint32_t root_id = 0;
   if (laneId == 0)
     root_id = allocator.allocate();
 
   root_id = __shfl_sync(WARP_MASK, root_id, 0);
 
-  *d_root = root_id;
+  if (laneId == 0)
+    *d_root = root_id;
   uint32_t* tree_root = allocator.getAddressPtr(root_id);
 
   if (laneId < 2)
@@ -94,8 +95,7 @@ __global__ void search_b_tree(uint32_t* __restrict__ d_root,
   warps::search_unit(to_search, laneId, myQuery, myResult, d_root, &allocator);
 
   if (tid < num_queries)
-    myResult = myResult ? myResult - 2 : myResult;
-  d_results[tid] = myResult;
+    d_results[tid] = myResult ? myResult - 2 : myResult;
 }
 
 template<typename KeyT, typename SizeT, typename AllocatorT>

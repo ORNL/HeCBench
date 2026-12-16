@@ -52,5 +52,8 @@ $(program): $(obj) Makefile
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) data/snap/amazon0302/amazon0302.mtx 8 1000
+../data/ge-spmm/amazon0302/amazon0302.mtx: ../data/ge-spmm/amazon0302.tar.gz
+	tar -xzmf $< -C ../data/ge-spmm
+
+run: $(program) ../data/ge-spmm/amazon0302/amazon0302.mtx
+	$(LAUNCHER) ./$(program) ../data/ge-spmm/amazon0302/amazon0302.mtx 8 1000

@@ -30,7 +30,9 @@ obj = $(source:.cpp=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -fsycl -I../car-cuda \
+# -ffp-contract=off keeps device and host FP contraction identical so the CPU
+# reference and GPU kernels (same source) agree to tight tolerance.
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -fsycl -ffp-contract=off -I../car-cuda \
           --gcc-toolchain=$(GCC_TOOLCHAIN)
 
 ifeq ($(VENDOR), AdaptiveCpp)
@@ -49,6 +51,16 @@ endif
 ifeq ($(HIP), yes)
   CFLAGS += -fsycl-targets=amdgcn-amd-amdhsa \
 	    -Xsycl-target-backend --offload-arch=$(HIP_ARCH) 
+endif
+
+# Intel's OpenCL/Level Zero backend uses an approximate fp32 divide unless asked
+# otherwise, which changes the bilinear weights enough to fail the RMSE check.
+ifneq ($(CUDA), yes)
+ifneq ($(HIP), yes)
+ifneq ($(VENDOR), AdaptiveCpp)
+  LDFLAGS += -Xs "-cl-fp32-correctly-rounded-divide-sqrt"
+endif
+endif
 endif
 
 # Debug Flags

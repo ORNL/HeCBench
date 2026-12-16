@@ -13,7 +13,7 @@ void merge_ref (
 
       // update threshold
       float th = 0.92 * Tn[i] + 0.24 * (Img[i] - Bn[i]);
-      Tn[i] = fmaxf(th, 20.f);
+      Tn[i] = fminf(fmaxf(th, 20.f), 255.f);
     }
   }
 }

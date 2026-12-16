@@ -54,6 +54,7 @@ set(HECBENCH_TEST_RUNNER "${CMAKE_SOURCE_DIR}/cmake/scripts/run_benchmark_test.p
 #   TEST_REGEX  - Regex pattern to match output for test verification (optional)
 #   TEST_ARGS   - Arguments to pass when running tests (optional)
 #   TEST_TIMEOUT - Timeout in seconds for test execution (optional, default 300)
+#   TEST_ALLOW_SKIP - Mark test as skipped if the benchmark exits with code 77
 #
 # Example:
 #   add_hecbench_benchmark(
@@ -65,7 +66,7 @@ set(HECBENCH_TEST_RUNNER "${CMAKE_SOURCE_DIR}/cmake/scripts/run_benchmark_test.p
 #
 function(add_hecbench_benchmark)
     # Parse arguments
-    set(options C_AS_CXX)
+    set(options C_AS_CXX TEST_ALLOW_SKIP)
     set(oneValueArgs NAME MODEL TEST_REGEX TEST_TIMEOUT ENABLE_FASTMATH)
     set(multiValueArgs SOURCES CATEGORIES COMPILE_OPTIONS LINK_LIBRARIES INCLUDE_DIRS TEST_ARGS)
     cmake_parse_arguments(BENCH "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
@@ -314,8 +315,11 @@ function(add_hecbench_benchmark)
             --regex "${BENCH_TEST_REGEX}"
             --timeout ${BENCH_TEST_TIMEOUT}
             --working-dir "${CMAKE_CURRENT_SOURCE_DIR}"
-            $<TARGET_FILE:${TARGET_NAME}>
         )
+        if(BENCH_TEST_ALLOW_SKIP)
+            list(APPEND TEST_CMD --allow-skip)
+        endif()
+        list(APPEND TEST_CMD $<TARGET_FILE:${TARGET_NAME}>)
 
         # Add test arguments if specified
         if(BENCH_TEST_ARGS)
@@ -333,6 +337,9 @@ function(add_hecbench_benchmark)
             TIMEOUT ${BENCH_TEST_TIMEOUT}
             LABELS "${BENCH_MODEL_LOWER};${BENCH_CATEGORIES}"
         )
+        if(BENCH_TEST_ALLOW_SKIP)
+            set_tests_properties(${TARGET_NAME} PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
 
         message(STATUS "  -> Registered test: ${TARGET_NAME}")
     endif()

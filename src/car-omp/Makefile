@@ -24,7 +24,9 @@ obj = $(source:.cpp=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -I../car-cuda
+# -ffp-contract=off keeps device and host FP contraction identical so the CPU
+# reference and GPU kernels (same source) agree to tight tolerance.
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -ffp-contract=off -I../car-cuda
 
 # Linker Flags
 LDFLAGS = 

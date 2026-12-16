@@ -2,6 +2,7 @@
 #include <cassert>
 #include <iostream>
 #include <hip/hip_runtime.h>
+#include <hip/hip_version.h>
 #include <unistd.h>
 #include <cmath>
 #include <utility>
@@ -12,6 +13,15 @@
 #include "cycle_timer.h"
 
 #define THREADS_PER_BLOCK 256
+
+// __syncwarp() is available in ROCm 7.0 and newer and on the NVIDIA backend.
+// Older ROCm releases use __syncthreads(), which all threads of the block reach.
+#if defined(__HIP_PLATFORM_NVIDIA__) || defined(__HIP_PLATFORM_NVCC__) || \
+    (HIP_VERSION_MAJOR >= 7)
+#define WARP_SYNC() __syncwarp()
+#else
+#define WARP_SYNC() __syncthreads()
+#endif
 
 using std::cout;
 using std::endl;
@@ -121,17 +131,20 @@ __global__ void warp_multiply_kernel(const int group_size, const int rows,
         for (int i = start + lane; i < end; i+= group_size) {
             result[threadIdx.x] += values[i] * x[col_ind[i]];
         }
-        // Threads in a warp are synchronized, so we can do this
-        int half = group_size / 2;
-        while (half > 0) {
-            if (lane < half) {
-                result[threadIdx.x] += result[threadIdx.x + half];
-            }
-            half /= 2;
+    }
+    // All threads of the warp must reach the barriers below, so the reduction
+    // is outside of the (r < rows) branch. A group of at most 32 threads never
+    // spans a warp.
+    int half = group_size / 2;
+    while (half > 0) {
+        WARP_SYNC();
+        if (lane < half) {
+            result[threadIdx.x] += result[threadIdx.x + half];
         }
-        if (lane == 0) {
-            y[r] = result[threadIdx.x];
-        }
+        half /= 2;
+    }
+    if (r < rows && lane == 0) {
+        y[r] = result[threadIdx.x];
     }
 }
 

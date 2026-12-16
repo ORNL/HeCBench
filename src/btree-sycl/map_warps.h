@@ -1,4 +1,4 @@
-/*Copyriitemght(c) 2020, The Regents of the University of California, Davis.
+/*Copyright(c) 2020, The Regents of the University of California, Davis.
  */
 /*                                                                                  */
 /*                                                                                  */
@@ -31,50 +31,71 @@ namespace warps {
 #define PIVOT_KEY_MASK 0x55555554
 #define getAddressPtr(address) (d_pool + address * 32)
 
+using atomic_uint32 = sycl::atomic_ref<uint32_t,
+                                       sycl::memory_order::relaxed,
+                                       sycl::memory_scope::device,
+                                       sycl::access::address_space::global_space>;
+
 inline uint32_t atomicAdd(uint32_t *d_count) {
-  auto ao = sycl::atomic_ref<uint32_t, \
-            sycl::memory_order::relaxed, \
-            sycl::memory_scope::device, \
-            sycl::access::address_space::global_space> (*d_count);
-  return ao.fetch_add(1);
+  return atomic_uint32(*d_count).fetch_add(1u);
 }
 
-inline uint32_t volatileRead(uint32_t *address) {
-  uint32_t data;
-  data = *address;
-
-  return data;
+// On AMD GPUs, atomic_ref lowers device-scope fetch_or/fetch_and to a
+// compare-and-swap loop with system-scope cache maintenance, which makes
+// the node locks very slow.
+inline uint32_t atomicOr(uint32_t *address, uint32_t value) {
+#if defined(__SYCL_DEVICE_ONLY__) && defined(__AMDGCN__)
+  return __scoped_atomic_fetch_or(address, value, __ATOMIC_RELAXED,
+                                  __MEMORY_SCOPE_DEVICE);
+#else
+  return atomic_uint32(*address).fetch_or(value);
+#endif
 }
 
-inline void volatileWrite(uint32_t *address, uint32_t data) {
-  *address = data;
+inline uint32_t atomicAnd(uint32_t *address, uint32_t value) {
+#if defined(__SYCL_DEVICE_ONLY__) && defined(__AMDGCN__)
+  return __scoped_atomic_fetch_and(address, value, __ATOMIC_RELAXED,
+                                   __MEMORY_SCOPE_DEVICE);
+#else
+  return atomic_uint32(*address).fetch_and(value);
+#endif
 }
 
-inline uint32_t volatileNodeReadR(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
-  return volatileRead(nodeAddress + LANEID_REVERSED(lane_id(item)));
+// Node words are read without the node lock while other work-items update
+// them under the lock, and the lock bit shares a word with node data, so
+// every access during insertion and deletion must be atomic.
+inline uint32_t memRead(uint32_t *address) {
+  return atomic_uint32(*address).load();
 }
 
-inline uint32_t volatileNodeRead(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
-  return volatileRead(nodeAddress + lane_id(item));
+inline void memWrite(uint32_t *address, uint32_t data) {
+  atomic_uint32(*address).store(data);
 }
 
-inline void volatileNodeWriteR(uint32_t *nodeAddress, uint32_t data,
+inline uint32_t nodeReadRev(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
+  return memRead(nodeAddress + LANEID_REVERSED(lane_id(item)));
+}
+
+inline uint32_t nodeRead(uint32_t *nodeAddress, sycl::nd_item<1> &item) {
+  return memRead(nodeAddress + lane_id(item));
+}
+
+inline void nodeWriteRev(uint32_t *nodeAddress, uint32_t data,
                                         sycl::nd_item<1> &item) {
-  volatileWrite(nodeAddress + LANEID_REVERSED(lane_id(item)), data);
+  memWrite(nodeAddress + LANEID_REVERSED(lane_id(item)), data);
 }
 
-inline void volatileNodeWrite(uint32_t *nodeAddress, uint32_t data,
+inline void nodeWrite(uint32_t *nodeAddress, uint32_t data,
                                        sycl::nd_item<1> &item) {
-  volatileWrite(nodeAddress + lane_id(item), data);
+  memWrite(nodeAddress + lane_id(item), data);
 }
 
-bool try_acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
+inline bool try_acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
   bool isLocked = true;
   {
     if (lane_id(item) == 1) {
       isLocked =
-          (sycl::atomic<uint32_t>(sycl::global_ptr<uint32_t>(nodeAddress + 1))
-               .fetch_or(0x80000000) & 0x80000000) != 0;
+          (atomicOr(nodeAddress + 1, 0x80000000u) & 0x80000000u) != 0;
     }
     isLocked = sycl::select_from_group(item.get_sub_group(), isLocked, 1);
   }
@@ -89,13 +110,12 @@ inline int __ffs(int x) {
   return (x == 0) ? 0 : sycl::ctz(x) + 1;
 }
 
-void acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
+inline void acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
   bool isLocked = true;
   while (isLocked) {
     if (lane_id(item) == 1) {
       isLocked =
-          (sycl::atomic<uint32_t>(sycl::global_ptr<uint32_t>(nodeAddress + 1))
-               .fetch_or(0x80000000) & 0x80000000) != 0;
+          (atomicOr(nodeAddress + 1, 0x80000000u) & 0x80000000u) != 0;
     }
     isLocked = sycl::select_from_group(item.get_sub_group(), isLocked, 1);
   }
@@ -103,12 +123,11 @@ void acquire_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
                      sycl::memory_scope::device);
 }
 
-void release_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
+inline void release_lock(uint32_t* nodeAddress, sycl::nd_item<1> &item) {
   sycl::atomic_fence(sycl::memory_order::acq_rel,
                      sycl::memory_scope::device);
   if (lane_id(item) == 1) {
-    sycl::atomic<uint32_t>(sycl::global_ptr<uint32_t>(nodeAddress + 1))
-        .fetch_and(0x7fffffff);
+    atomicAnd(nodeAddress + 1, 0x7fffffffu);
   }
 }
 
@@ -118,17 +137,14 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
                  sycl::nd_item<1> &item, uint32_t src_unit_data = 0) {
   // do we split?
   if (isIntermediate)
-    src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+    src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
   src_unit_data &= 0x7FFFFFFF;
   src_key = src_key & 0x7FFFFFFF;
 
   auto sg = item.get_sub_group();
   uint32_t insertion_location =
-      sycl::reduce_over_group(
-          sg, (src_key > src_unit_data) && (src_unit_data != 0)
-              ? (0x1 << sg.get_local_linear_id()) : 0,
-          sycl::ext::oneapi::plus<>()) &
+      ballot32(sg, (src_key > src_unit_data) && (src_unit_data != 0)) &
       KEY_PIVOT_MASK;
   int dest_lane_pivot = __ffs(insertion_location) - 1;
 
@@ -139,7 +155,7 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
   uint32_t lane_mask = (1 << lane_id(item));
 
   uint32_t my_new_data =
-      sycl::shift_group_left(sg, src_unit_data, 2); // move everything up two spaces
+      shfl_down(sg, src_unit_data, 2); // move everything up two spaces
 
   to_move = to_move & 0xfffffffc;  // ignore links
 
@@ -154,9 +170,7 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
   if (val_loc & lane_mask)
     my_new_data = src_value;
 
-  int valid_location = sycl::reduce_over_group(
-      sg, src_unit_data != 0 ? (0x1 << sg.get_local_linear_id()) : 0,
-      sycl::ext::oneapi::plus<>());
+  int valid_location = ballot32(sg, src_unit_data != 0);
   valid_location = valid_location >> 2;
   if (isIntermediate && (valid_location & lane_mask & KEY_PIVOT_MASK)) {
     my_new_data = my_new_data | 0x80000000;
@@ -165,7 +179,7 @@ insert_into_node(bool isIntermediate, uint32_t next, uint32_t src_key,
     my_new_data = (my_new_data | 0x80000000);
   }
 
-  volatileWrite(getAddressPtr(next) + LANEID_REVERSED(lane_id(item)), my_new_data);
+  memWrite(getAddressPtr(next) + LANEID_REVERSED(lane_id(item)), my_new_data);
   src_unit_data = my_new_data & 0x7FFFFFFF;
 }
 
@@ -174,7 +188,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
                                  uint32_t *d_pool, uint32_t *d_count,
                                  sycl::nd_item<1> &item) {
   auto sg = item.get_sub_group(); 
-  uint32_t rightData = sycl::shift_group_right(sg, mydata, 16);
+  uint32_t rightData = shfl_up(sg, mydata, 16);
 
   if (lane_id(item) < 18)
     rightData = 0;  // destroy all data except link
@@ -185,7 +199,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
 
   acquire_lock(getAddressPtr(myParent), item);
 
-  uint32_t parent_data = volatileNodeReadR(getAddressPtr(myParent), item);
+  uint32_t parent_data = nodeReadRev(getAddressPtr(myParent), item);
 
   uint32_t parent_last_key = sycl::select_from_group(sg, parent_data, 3); // get last key
 
@@ -198,10 +212,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
   }
 
   uint32_t isItMyParent =
-      sycl::reduce_over_group(
-          sg, (parent_data & 0x7FFFFFFF) == nodeIdx
-              ? (0x1 << sg.get_local_linear_id()) : 0,
-          sycl::ext::oneapi::plus<>()) &
+      ballot32(sg, (parent_data & 0x7FFFFFFF) == nodeIdx) &
       PIVOT_KEY_MASK;
   if (isItMyParent == 0)  // not my parent
   {
@@ -211,7 +222,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
     return true;
   }
 
-  uint32_t rightIdx;
+  uint32_t rightIdx = 0;
   if (!lane_id(item)) {
     rightIdx = atomicAdd(d_count);
   }
@@ -227,7 +238,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
 
   if (lane_id(item) == 30)
     rightData |= 0x80000000;
-  volatileWrite(getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id(item)),
+  memWrite(getAddressPtr(rightIdx) + LANEID_REVERSED(lane_id(item)),
                 rightData);
 
   // destroy upper 16 keys
@@ -243,7 +254,7 @@ inline bool split_node1(uint32_t myParent, uint32_t src_key,
   if (lane_id(item) == 30)
     mydata |= 0x80000000;
 
-  volatileWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), mydata);
+  memWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), mydata);
 
   if (src_key >= rightDataMin)  // go right
   {
@@ -263,7 +274,7 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
                             uint32_t &mydata, 
                             uint32_t *d_pool, uint32_t *d_count,
                             sycl::nd_item<1> &item) {
-  uint32_t leftIdx, rightIdx;
+  uint32_t leftIdx = 0, rightIdx = 0;
 
   if (!lane_id(item)) {
     leftIdx = atomicAdd(d_count);
@@ -286,12 +297,12 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
     rootData = leftIdx | 0x80000000;  /// locked
   else if (LANEID_REVERSED(lane_id(item)) == 3)
     rootData = rightIdx;
-  else if (LANEID_REVERSED(lane_id(item)) == 2)
-    rootData = rootData;
-  else
+  else if (LANEID_REVERSED(lane_id(item)) == 2) {
+    // keep the value shuffled in above
+  } else
     rootData = 0;
 
-  volatileWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), rootData);
+  memWrite(getAddressPtr(nodeIdx) + LANEID_REVERSED(lane_id(item)), rootData);
   release_lock(getAddressPtr(nodeIdx), item);
 
   uint32_t rightDataMin = sycl::select_from_group(sg, rootData, 29) & 0x7fffffff;
@@ -307,14 +318,14 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
   if (lane_id(item) < 16) {
     if (lane_id(item) == 14)
       mydata |= 0x80000000;
-    volatileWrite(getAddressPtr(rightIdx) + +15 - lane_id(item),
+    memWrite(getAddressPtr(rightIdx) + +15 - lane_id(item),
                   mydata);
   }
 
   if (lane_id(item) == 30)
     leftData |= 0x80000000;
 
-  volatileWrite(getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id(item)), leftData);
+  memWrite(getAddressPtr(leftIdx) + LANEID_REVERSED(lane_id(item)), leftData);
 
   if (LANEID_REVERSED(lane_id(item)) == 0)
     rootData = (rootData & 0x7fffffff);
@@ -330,7 +341,7 @@ inline void split_root_node(uint32_t src_key, uint32_t &nodeIdx,
   if (goRight) {
     release_lock(getAddressPtr(leftIdx), item);
 
-    mydata = sycl::shift_group_right(sg, mydata, 16);
+    mydata = shfl_up(sg, mydata, 16);
     if (lane_id(item) < 16)
       mydata = 0;
     nodeIdx = rightIdx;
@@ -354,9 +365,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
   uint32_t next = rootAddress;
   auto sg = item.get_sub_group();
 
-  while ((work_queue = sycl::reduce_over_group(
-              sg, to_be_inserted ? (0x1 << sg.get_local_linear_id()) : 0,
-              sycl::ext::oneapi::plus<>()))) {
+  while ((work_queue = ballot32(sg, to_be_inserted))) {
     char FullLeafLinkRoot = 0;
     uint32_t src_key = sycl::select_from_group(sg, myKey, __ffs(work_queue) - 1);
 
@@ -365,14 +374,14 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
       parent = rootAddress;
     }
 
-    uint32_t src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+    uint32_t src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
     uint32_t link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
 
     while (link_min && src_key >= link_min)  // traverse to right
     {
       next = sycl::select_from_group(sg, src_unit_data, 0) & 0x7FFFFFFF; // get link min
-      src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+      src_unit_data = nodeReadRev(getAddressPtr(next), item);
       link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
       FullLeafLinkRoot |= 0x2;
     }
@@ -387,7 +396,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         next = parent;
         continue;
       }
-      src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+      src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
       first_key = sycl::select_from_group(sg, src_unit_data, 31); // still a leaf?
       FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -413,7 +422,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         if (FullLeafLinkRoot & 0x4)
           acquire_lock(getAddressPtr(next), item);
 
-        src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+        src_unit_data = nodeReadRev(getAddressPtr(next), item);
 
         first_key = sycl::select_from_group(sg, src_unit_data, 31); // still a leaf?
         FullLeafLinkRoot = ((first_key & 0x80000000) == 0) ? FullLeafLinkRoot | 0x4
@@ -452,7 +461,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
         continue;
       } else {
         src_unit_data =
-            volatileNodeReadR(getAddressPtr(next), item);
+            nodeReadRev(getAddressPtr(next), item);
 
         FullLeafLinkRoot =
             sycl::select_from_group(sg, src_unit_data, 3)
@@ -477,7 +486,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
           while (link_min && src_key >= link_min)  // traverse to right
           {
             next = sycl::select_from_group(sg, src_unit_data, 0) & 0x7FFFFFFF; // get link min
-            src_unit_data = volatileNodeReadR(getAddressPtr(next), item);
+            src_unit_data = nodeReadRev(getAddressPtr(next), item);
             link_min = sycl::select_from_group(sg, src_unit_data, 1) & 0x7FFFFFFF; // get link min
             FullLeafLinkRoot |= 0x2;
           }
@@ -512,10 +521,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
       uint32_t src_lane1 = __ffs(work_queue) - 1;
       uint32_t src_value = sycl::select_from_group(sg, myValue, src_lane1);
       bool key_exist =
-          sycl::reduce_over_group(
-              sg, src_key == src_unit_data
-                  ? (0x1 << sg.get_local_linear_id()) : 0,
-              sycl::ext::oneapi::plus<>()) &
+          ballot32(sg, src_key == src_unit_data) &
           KEY_PIVOT_MASK;
       if (!key_exist)
         insert_into_node(false, next, src_key, src_value, d_pool, item,
@@ -527,10 +533,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
       src_unit_data = src_unit_data ? src_unit_data : 0xFFFFFFFF;
       uint32_t src_unit_key = src_unit_data & 0x7FFFFFFF;
 
-      next = sycl::reduce_over_group(
-                 sg, src_key >= (src_unit_key)
-                     ? (0x1 << sg.get_local_linear_id()) : 0,
-                 sycl::ext::oneapi::plus<>()) &
+      next = ballot32(sg, src_key >= (src_unit_key)) &
              KEY_PIVOT_MASK;
       next = __ffs(next);
       if (next == 0)
@@ -547,7 +550,7 @@ void insertion_unit(bool &to_be_inserted, KeyT &myKey,
 //////////////////
 #define SEARCH_NOT_FOUND 0
 
-void search_unit(bool &to_be_searched, uint32_t &laneId,
+inline void search_unit(bool &to_be_searched, uint32_t &laneId,
                  uint32_t &myKey, uint32_t &myResult,
                  uint32_t *d_root, uint32_t *d_pool,
                  sycl::nd_item<1> &item) {
@@ -559,9 +562,7 @@ void search_unit(bool &to_be_searched, uint32_t &laneId,
   uint32_t next = rootAddress;  // starts from the root
   auto sg = item.get_sub_group();
 
-  while ((work_queue = sycl::reduce_over_group(
-              sg, to_be_searched ? (0x1 << sg.get_local_linear_id()) : 0,
-              sycl::ext::oneapi::plus<>()))) {
+  while ((work_queue = ballot32(sg, to_be_searched))) {
     uint32_t src_lane = __ffs(work_queue) - 1;
     uint32_t src_key = sycl::select_from_group(sg, myKey, src_lane);
 
@@ -586,10 +587,7 @@ void search_unit(bool &to_be_searched, uint32_t &laneId,
 
     // looking for the right pivot, only valid at intermediate nodes
     uint32_t isFoundPivot_bmp =
-        sycl::reduce_over_group(
-            sg, src_key >= src_unit_key
-                ? (0x1 << sg.get_local_linear_id()) : 0,
-            sycl::ext::oneapi::plus<>()) &
+        ballot32(sg, src_key >= src_unit_key) &
         KEY_PIVOT_MASK;
     int dest_lane_pivot = __ffs(isFoundPivot_bmp) - 1;
 
@@ -635,30 +633,25 @@ void delete_unit_bulk(uint32_t &laneId, KeyT &myKey,
     KeyT next = rootAddress;
     bool isIntermediate = true;
     do {
-      KeyT src_unit_data = *(getAddressPtr(next) + laneId);
+      KeyT src_unit_data = nodeRead(getAddressPtr(next), item);
       isIntermediate = !((src_unit_data & 0x80000000) == 0);  // only even lanes are valid
       isIntermediate = sycl::select_from_group(sg, isIntermediate, 0);
       if (!isIntermediate) {
         acquire_lock(getAddressPtr(next), item);
-        src_unit_data = volatileNodeRead(getAddressPtr(next), item);
+        src_unit_data = nodeRead(getAddressPtr(next), item);
       }
       KeyT src_unit_key = src_unit_data & 0x7FFFFFFF;
       bool hit = (src_key >= src_unit_key) && src_unit_key;
-      bool key_exist = sycl::reduce_over_group(
-          sg, (src_key == src_unit_key) & KEY_PIVOT_MASK_R
-              ? (0x1 << sg.get_local_linear_id()) : 0,
-          sycl::ext::oneapi::plus<>());
+      bool key_exist = ballot32(sg, src_key == src_unit_key) & KEY_PIVOT_MASK_R;
              
-      uint32_t isFoundPivot_bmp = sycl::reduce_over_group(
-          sg, hit ? (0x1 << sg.get_local_linear_id()) : 0,
-          sycl::ext::oneapi::plus<>());
+      uint32_t isFoundPivot_bmp = ballot32(sg, hit);
       dest_lane_pivot = __ffs(~isFoundPivot_bmp & KEY_PIVOT_MASK_R);
       if (isIntermediate) {
         dest_lane_pivot = dest_lane_pivot ? dest_lane_pivot - 2 : 29;
         next = sycl::select_from_group(sg, src_unit_data, dest_lane_pivot);
       } else {
         if (key_exist) {
-          uint32_t newNodeData = sycl::shift_group_left(sg, src_unit_key, 2);
+          uint32_t newNodeData = shfl_down(sg, src_unit_key, 2);
           isFoundPivot_bmp &= KEY_PIVOT_MASK_R;
           isFoundPivot_bmp |= (isFoundPivot_bmp << 1);  // mark values
           isFoundPivot_bmp >>= 2;                       // remove mask for src_key
@@ -666,7 +659,7 @@ void delete_unit_bulk(uint32_t &laneId, KeyT &myKey,
           KeyT finalData = (to_move * newNodeData + (!to_move) * src_unit_key);
           finalData = (laneId >= 28 && laneId < 30) ? 0 : finalData;
           finalData = (laneId == 1) ? finalData | 0x80000000 : finalData;
-          volatileNodeWrite(getAddressPtr(next), finalData, item);
+          nodeWrite(getAddressPtr(next), finalData, item);
         }
         release_lock(getAddressPtr(next), item);
       }
@@ -684,9 +677,7 @@ void range_unit(uint32_t &laneId, bool &to_search,
   uint32_t rootAddress = *d_root;
   auto sg = item.get_sub_group();
 
-  while (auto work_queue = sycl::reduce_over_group(
-             sg, to_search ? (0x1 << sg.get_local_linear_id()) : 0,
-             sycl::ext::oneapi::plus<>())) {
+  while (auto work_queue = ballot32(sg, to_search)) {
     auto src_lane = __ffs(work_queue) - 1;
     KeyT src_key_lower = sycl::select_from_group(sg, lower_bound, src_lane);
     KeyT src_key_upper = sycl::select_from_group(sg, upper_bound, src_lane);
@@ -701,9 +692,7 @@ void range_unit(uint32_t &laneId, bool &to_search,
 
       uint32_t src_unit_key = src_unit_data & 0x7FFFFFFF;
       bool hit = (src_key_lower >= src_unit_key) && src_unit_key;
-      uint32_t isFoundPivot_bmp = sycl::reduce_over_group(
-          sg, hit ? (0x1 << sg.get_local_linear_id()) : 0,
-          sycl::ext::oneapi::plus<>());
+      uint32_t isFoundPivot_bmp = ballot32(sg, hit);
       dest_lane_pivot = __ffs(~isFoundPivot_bmp & KEY_PIVOT_MASK_R);
       if (is_intermediate) {
         dest_lane_pivot = dest_lane_pivot ? dest_lane_pivot - 2 : 29;
@@ -717,9 +706,7 @@ void range_unit(uint32_t &laneId, bool &to_search,
         while (true) {
           hit = ((src_key_lower <= src_unit_key && src_key_upper >= src_unit_key) &&
                  src_unit_key);
-          isFoundPivot_bmp = sycl::reduce_over_group(
-              sg, hit ? (0x1 << sg.get_local_linear_id()) : 0,
-              sycl::ext::oneapi::plus<>());
+          isFoundPivot_bmp = ballot32(sg, hit);
           isFoundPivot_bmp &= KEY_PIVOT_MASK_R;
           dest_lane_pivot = __ffs(isFoundPivot_bmp);
 
@@ -727,7 +714,7 @@ void range_unit(uint32_t &laneId, bool &to_search,
           isFoundPivot_bmp >>= dest_lane_pivot;
           uint32_t link_min =
               sycl::select_from_group(sg, src_unit_key, 30) & 0x7FFFFFFF; // get link min
-          src_unit_key = sycl::shift_group_left(sg, src_unit_key, dest_lane_pivot);
+          src_unit_key = shfl_down(sg, src_unit_key, dest_lane_pivot);
           uint32_t counter = sycl::popcount(isFoundPivot_bmp) * 2;
           if (laneId < counter)
             range_results[offset + laneId] = src_unit_key - 2;

@@ -119,14 +119,17 @@ void *GKmalloc(int nbytes, char *msg)
 /*************************************************************************
 * This function is my wrapper around free, allows multiple pointers    
 **************************************************************************/
-void GKfree(void **ptr1,...)
+void GKfree(void *ptr1,...)
 {
   va_list plist;
   void **ptr;
 
-  if (*ptr1 != NULL)
-    free(*ptr1);
-  *ptr1 = NULL;
+  /* the arguments are the addresses of pointers of any type, so the
+     first one is declared as void * to allow calls without a cast */
+  ptr = (void **)ptr1;
+  if (*ptr != NULL)
+    free(*ptr);
+  *ptr = NULL;
 
   va_start(plist, ptr1);
 

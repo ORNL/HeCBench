@@ -34,20 +34,21 @@ __global__ void vector_mv_csr(const size_t num_rows,
                                     REAL *y)
 {
   size_t m = blockIdx.x * blockDim.y + threadIdx.y;
+  REAL temp = 0;
   if (m < num_rows) {
     size_t row_start = row_indices[m];
     size_t row_end = row_indices[m+1];
 
-    REAL temp = 0;
     for(size_t n = row_start + threadIdx.x; n < row_end; n += BS){
       temp += values[n] * x[col_indices[n]];
     }
-    #pragma unroll
-    for (int i = BS >> 1; i > 0; i >>= 1)
-      temp += __shfl_down_sync(0xFFFFFFFF, temp, i, BS);
-
-    y[m] = temp;
   }
+  // all lanes of the warp must take part in the shuffle
+  #pragma unroll
+  for (int i = BS >> 1; i > 0; i >>= 1)
+    temp += __shfl_down_sync(0xFFFFFFFF, temp, i, BS);
+
+  if (m < num_rows && threadIdx.x == 0) y[m] = temp;
 }
 
 

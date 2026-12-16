@@ -93,5 +93,8 @@ svm.o: ../kmc-cuda/svm.cpp ../kmc-cuda/driver.c ../kmc-cuda/svm.h
 clean:
 	rm -rf $(program) $(obj)
 
-run: $(program)
-	$(LAUNCHER) ./$(program) -v 10 gisette_scale
+../data/libsvm/gisette_scale:
+	sh ../data/libsvm/fetch.sh
+
+run: $(program) ../data/libsvm/gisette_scale
+	$(LAUNCHER) ./$(program) -v 10 ../data/libsvm/gisette_scale
