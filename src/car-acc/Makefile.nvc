@@ -42,6 +42,10 @@ endif
 
 ifeq ($(DEVICE),gpu)
   CFLAGS +=-Minfo -mp -gpu=$(SM)
+  # The results are sums of about 1e5, so rounding differences alone bring the
+  # RMSE to the tolerance of 0.1. Without fused multiply-add on either side, the
+  # kernel and the host reference agree to about 0.008.
+  CFLAGS +=-Mnofma -gpu=nofma
 else
   CFLAGS +=
 endif
