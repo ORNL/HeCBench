@@ -106,8 +106,8 @@ int main(int argc, char* argv[])
       v_new[idx(j,x_points-1)] = 1.0;
     }
 
-    // Updating older values to newer ones
-    #pragma acc parallel loop collapse(2) vector_length(256)
+    // Updating older values to newer ones (same queue, so it runs after the loops above)
+    #pragma acc parallel loop collapse(2) vector_length(256) async
     for(int i = 0; i < y_points; i++){
       for(int j = 0; j < x_points; j++){
         u[idx(i,j)] = u_new[idx(i,j)];
@@ -115,6 +115,7 @@ int main(int argc, char* argv[])
       }
     }
   }
+  #pragma acc wait
 
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
