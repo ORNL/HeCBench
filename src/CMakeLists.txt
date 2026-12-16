@@ -599,8 +599,6 @@ set(HECBENCH_POC_BENCHMARKS
     vadd
     vdi
     wenofv
-    # OpenACC only
-    swish
 )
 
 # Include benchmark subdirectories
