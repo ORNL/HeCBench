@@ -21,7 +21,7 @@ Depending on which programming models you want to build:
 - **HIP**: AMD ROCm (7.0+)
 - **SYCL**: Intel oneAPI DPC++ or hipSYCL
 - **OpenMP**: Intel oneAPI, NVIDIA HPC SDK, or AOMP
-- **OpenACC**: NVIDIA HPC SDK
+- **OpenACC**: NVIDIA HPC SDK (nvc++) only, with a host GCC 10 or newer
 - **CMake**: 3.21 or later
 - **Ninja** (at least 1.10) or Make
 
