@@ -9,8 +9,9 @@
 #include <chrono>
 
 #define SSS     // Runs the Stochastic Shotgun Search
-// USE_GPU is defined by the build (Makefile: GPU=yes, CMake: COMPILE_OPTIONS).
-// If defined, runs the SYCL kernels; otherwise runs the sequential host code.
+// As in the other SYCL benchmarks, the build defines USE_GPU (Makefile: GPU=yes,
+// CMake: a SYCL GPU target) to run the SYCL kernels on a GPU; otherwise they run
+// on the CPU. Define SSS_HOST_ONLY to run the sequential host code instead.
 #define MAXL 10 // Maximum number of mixture components that can be accommodated
 
 #ifdef SSS
@@ -80,7 +81,7 @@ gsl_function F;
 #define JEFFREYS_PRIOR
 gsl_rng *rnd;
 
-#ifdef USE_GPU
+#ifndef SSS_HOST_ONLY
 #include <sycl/sycl.hpp>
 #define BLOCK_SIZE 32
 #define SYNC item.barrier(sycl::access::fence_space::local_space)
@@ -178,12 +179,12 @@ int main(int argc, char *argv[]) {
   // OUTPUT FILES
   char outfile[100] = "";
   strcpy(outfile, "RES/");
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   strcat(outfile, argv[1]);
   strcat(outfile, "_modes_CPU.txt");
   ofstream outmodes(outfile);
   outmodes << n << " " << p << endl;
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   strcpy(outfile, "RES/");
   strcat(outfile, argv[1]);
   strcat(outfile, "_best_CPU.txt");
@@ -195,7 +196,7 @@ int main(int argc, char *argv[]) {
   strcat(outfile, "_modes_GPU.txt");
   ofstream outmodes(outfile);
   outmodes << n << " " << p << endl;
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   strcpy(outfile, "RES/");
   strcat(outfile, argv[1]);
   strcat(outfile, "_best_GPU.txt");
@@ -224,16 +225,17 @@ int main(int argc, char *argv[]) {
   State globalBestState = new DPmixGGM(state);
   List featureList = new DPmixGGMlist(sizeOfFeatureSelectionList, n, p);
   List modesList = new DPmixGGMlist(maxNmodes, n, p);
-#ifdef USE_GPU
+#ifndef SSS_HOST_ONLY
   List bestList = (List)NULL;
 #else
   List bestList = new DPmixGGMlist(sizeOfBestList, n, p);
 #endif
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifdef USE_GPU
+#ifndef SSS_HOST_ONLY
   size_t size_temp;
 
+#ifdef USE_GPU
   // Prefer a GPU. If there is none, fall back to the default device (e.g. a
   // CPU) and say so, so that a run is never silently off the GPU.
   sycl::device dev;
@@ -243,6 +245,9 @@ int main(int argc, char *argv[]) {
     dev = sycl::device(sycl::default_selector_v);
     fprintf(stderr, "No GPU found; running the SYCL kernels on a non-GPU device\n");
   }
+#else
+  sycl::device dev(sycl::cpu_selector_v);
+#endif
   printf("Device: %s\n", dev.get_info<sycl::info::device::name>().c_str());
 
   // Both queues share one device and context, so the USM allocations below
@@ -370,7 +375,7 @@ int main(int argc, char *argv[]) {
       globalBestScore = NEG_INF;
       featureList->FlushList(state);
 
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
       if (nmodes > maxNmodes) {
         break;
       }
@@ -439,7 +444,7 @@ int main(int argc, char *argv[]) {
           score += state->pll[l];
         }
       }
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
       else {
         delete bestList;
         bestList = new DPmixGGMlist(sizeOfBestList, n, p);
@@ -508,12 +513,12 @@ int main(int argc, char *argv[]) {
 
   // writing the lists
   modesList->WriteList(outmodes);
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   bestList->WriteList(outbest);
 #endif
 
 // cleanups
-#ifdef USE_GPU
+#ifndef SSS_HOST_ONLY
   sycl::free(device.d_in_add, device.add_stream);
   sycl::free(device.d_in_delete, device.delete_stream);
   sycl::free(device.d_which_add, device.add_stream);
@@ -526,7 +531,7 @@ int main(int argc, char *argv[]) {
 #endif
 
   outmodes.close();
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   outbest.close();
 #endif
 

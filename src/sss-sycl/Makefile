@@ -62,7 +62,7 @@ ifeq ($(OPTIMIZE),yes)
   CFLAGS += -O3
 endif
 
-# GPU=yes runs the SYCL kernels; GPU=no runs the sequential host code
+# GPU=yes runs the SYCL kernels on a GPU, GPU=no on the CPU
 ifeq ($(GPU),yes)
   CFLAGS += -DUSE_GPU
 endif
