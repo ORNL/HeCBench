@@ -32,15 +32,17 @@ void car (
   const int w = img_w - 2 * padding;
   const int h = img_h - 2 * padding;
 
-  #pragma acc parallel loop collapse(4) vector_length(256) default(present)
+  #pragma acc parallel loop gang vector collapse(4) vector_length(256) default(present)
   for (int idb = 0; idb < dim_b; idb++)
   for (int idc = 0; idc < dim_c; idc++)
   for (int idy = 0; idy < dim_h; idy++)
   for (int idx = 0; idx < dim_w; idx++) {
 
     float result = 0;
+    #pragma acc loop seq
     for(int k_y = 0; k_y < k_size; ++k_y)
     {
+      #pragma acc loop seq
       for(int k_x = 0; k_x < k_size; ++k_x)
       {
         const float offset_h = offsets_h(idb,k_size * k_y + k_x,idy,idx) * offset_unit;
