@@ -42,6 +42,10 @@ endif
 
 ifeq ($(DEVICE),gpu)
   CFLAGS +=-Minfo -mp -gpu=$(SM)#,fastmath
+  # The kernel and the host reference quantize to 4 bits, so a rounding
+  # difference near a bin boundary changes a result visibly. Without fused
+  # multiply-add on either side, both round the same way.
+  CFLAGS +=-Mnofma -gpu=nofma
 else
   CFLAGS +=
 endif
