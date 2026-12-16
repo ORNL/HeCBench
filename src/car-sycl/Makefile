@@ -30,7 +30,9 @@ obj = $(source:.cpp=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -fsycl -I../car-cuda \
+# -ffp-contract=off keeps device and host FP contraction identical so the CPU
+# reference and GPU kernels (same source) agree to tight tolerance.
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -fsycl -ffp-contract=off -I../car-cuda \
           --gcc-toolchain=$(GCC_TOOLCHAIN)
 
 ifeq ($(VENDOR), AdaptiveCpp)
