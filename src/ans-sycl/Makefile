@@ -70,8 +70,8 @@ endif
 # Targets to Build
 #===============================================================================
 
-$(OBJ_DIR)/$(EXEC_NAME): $(OBJ_FILES)
-	$(CC) $(CFLAGS) $(OBJ_FILES) -o $(OBJ_DIR)/$(EXEC_NAME)
+$(EXEC_NAME): $(OBJ_FILES)
+	$(CC) $(CFLAGS) $(OBJ_FILES) -o $(EXEC_NAME)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cc
 	$(CC) $(CFLAGS) -I $(INC_DIR) -c -o $@ $<
@@ -80,7 +80,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cc
 clean:
 	rm -f $(RM_FLAGS) $(OBJ_DIR)/*.o
 	rm -f $(RM_FLAGS) $(OBJ_DIR)/*.obj
-	rm -f $(RM_FLAGS) $(OBJ_DIR)/$(EXEC_NAME)
+	rm -f $(RM_FLAGS) $(EXEC_NAME)
 
-run: $(OBJ_DIR)/$(EXEC_NAME)
-	$(LAUNCHER) ./$(OBJ_DIR)/$(EXEC_NAME) 10
+run: $(EXEC_NAME)
+	$(LAUNCHER) ./$(EXEC_NAME) 10
