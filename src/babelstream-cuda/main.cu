@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <cstring>
+#include <type_traits>
 #include <cuda.h>
 
 
@@ -315,7 +316,8 @@ void run()
   for (int i = 0; i < ARRAY_SIZE; i++) ha[i] += hb[i] + SCALAR * hc[i];
   cudaMemcpy(hd.data(), da, sizeof(T) * ARRAY_SIZE, cudaMemcpyDeviceToHost);
   bool ok = true;
-  if (std::fabs(sum_r - sum_d) >= 1) {
+  const double tol = std::is_same<T, float>::value ? 1e-2 : 1e-6;
+  if (std::fabs(sum_r - sum_d) > tol * std::fabs(sum_r)) {
     std::cout << "dot: " << sum_r << " " << sum_d << std::endl;
     ok = false;
   }

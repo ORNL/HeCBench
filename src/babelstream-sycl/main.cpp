@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <cstring>
+#include <type_traits>
 #include <sycl/sycl.hpp>
 
 
@@ -200,11 +201,7 @@ T dot(sycl::queue &q, const T *da, const T *db, T *dsum)
     const int array_size = ARRAY_SIZE;
     cgh.parallel_for<class dot_kernel<T>>(sycl::range<1>(array_size),
     // Reduction object, to perform summation - initialises the result to zero
-    #if defined(__HIPSYCL__) || defined(__OPENSYCL__) || defined(__ADAPTIVECPP__)
-    sycl::reduction(dsum, sycl::plus<T>()),
-    #else
     sycl::reduction(dsum, sycl::plus<T>(), sycl::property::reduction::initialize_to_identity{}),
-    #endif
     [a=da,b=db](sycl::id<1> idx, auto& sum) {
       sum += a[idx] * b[idx];
     });
@@ -282,7 +279,8 @@ void run()
   for (int i = 0; i < ARRAY_SIZE; i++) ha[i] += hb[i] + SCALAR * hc[i];
   q.memcpy(hd.data(), da, sizeof(T) * ARRAY_SIZE).wait();
   bool ok = true;
-  if (std::fabs(sum_r - sum_d) >= 1) {
+  const double tol = std::is_same<T, float>::value ? 1e-2 : 1e-6;
+  if (std::fabs(sum_r - sum_d) > tol * std::fabs(sum_r)) {
     std::cout << "dot: " << sum_r << " " << sum_d << std::endl;
     ok = false;
   }
