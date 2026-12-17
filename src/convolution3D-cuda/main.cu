@@ -7,10 +7,13 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <math.h>
 #include <chrono>
+#include <cmath>
 #include <iostream>
+#include <type_traits>
 #include <cuda.h>
+#include <cuda_fp16.h>
+#include <cuda_bf16.h>
 
 #define TILE_WIDTH 16
 
@@ -31,12 +34,27 @@
 #endif
 
 template <typename T>
-void verify (const T* Y, T* Y_ref, size_t Y_size)
+void verify (const T* Y, const T* Y_ref, size_t Y_size)
 {
+  float atol = 1e-3f, rtol = 1e-3f;
+  if constexpr (std::is_same_v<T, float>) {
+    atol = 1e-3f;
+    rtol = 1e-3f;
+  } else if constexpr (std::is_same_v<T, __half>) {
+    atol = 5e-2f;
+    rtol = 1e-2f;
+  } else if constexpr (std::is_same_v<T, __nv_bfloat16>) {
+    atol = 1e-1f;
+    rtol = 2e-2f;
+  }
+
   bool ok = true;
   for (size_t i = 0; i < Y_size; i++) {
-    if (fabs(Y[i] - Y_ref[i]) > 1e-3f) {
-      printf("%f (device) != %f (reference)\n", Y[i], Y_ref[i]);
+    float y = static_cast<float>(Y[i]);
+    float y_ref = static_cast<float>(Y_ref[i]);
+    if (!std::isfinite(y) || !std::isfinite(y_ref) ||
+        std::fabs(y - y_ref) > atol + rtol * std::fabs(y_ref)) {
+      printf("%f (device) != %f (reference)\n", y, y_ref);
       ok = false;
       break;
     }
@@ -63,15 +81,16 @@ void conv3d_s1(const T * __restrict__ X,
   int h = blockIdx.z / W_grid * TILE_WIDTH + threadIdx.y;
   int w = blockIdx.z % W_grid * TILE_WIDTH + threadIdx.x;
   if (h < Hout && w < Wout) {
-    T s = 0;
+    float s = 0.0f;
     for (int c = 0; c < C; c++) {
       for (int p = 0; p < K; p++) {
         for (int q = 0; q < K; q++) {
-          s += X[II(n, c, h+p, w+q)] * W[WI(m, c, p, q)];
+          s += static_cast<float>(X[II(n, c, h+p, w+q)]) *
+               static_cast<float>(W[WI(m, c, p, q)]);
         }
       }
     }
-    Y[OI(n, m, h, w)] = s;
+    Y[OI(n, m, h, w)] = static_cast<T>(s);
   }
 }
 
@@ -94,15 +113,16 @@ void conv3d_s2(const T * __restrict__ X,
   int w = blockIdx.y % W_grid * TILE_WIDTH + threadIdx.x;
   int n = blockIdx.z;
   if (h < Hout && w < Wout) {
-    T s = 0;
+    float s = 0.0f;
     for (int c = 0; c < C; c++) {
       for (int p = 0; p < K; p++) {
         for (int q = 0; q < K; q++) {
-          s += X[II(n, c, h+p, w+q)] * W[WI(m, c, p, q)];
+          s += static_cast<float>(X[II(n, c, h+p, w+q)]) *
+               static_cast<float>(W[WI(m, c, p, q)]);
         }
       }
     }
-    Y[OI(n, m, h, w)] = s;
+    Y[OI(n, m, h, w)] = static_cast<T>(s);
   }
 }
 
@@ -125,15 +145,16 @@ void conv3d_s3(const T * __restrict__ X,
   int n = blockIdx.y;
   int m = blockIdx.z;
   if (h < Hout && w < Wout) {
-    T s = 0;
+    float s = 0.0f;
     for (int c = 0; c < C; c++) {
       for (int p = 0; p < K; p++) {
         for (int q = 0; q < K; q++) {
-          s += X[II(n, c, h+p, w+q)] * W[WI(m, c, p, q)];
+          s += static_cast<float>(X[II(n, c, h+p, w+q)]) *
+               static_cast<float>(W[WI(m, c, p, q)]);
         }
       }
     }
-    Y[OI(n, m, h, w)] = s;
+    Y[OI(n, m, h, w)] = static_cast<T>(s);
   }
 }
 
@@ -156,11 +177,13 @@ void reference(const T * __restrict__ X,
     for(int m = 0; m < M; m++)
       for(int h = 0; h < Hout; h++)
         for(int w = 0; w < Wout; w++) {
-          Y[OI(n, m, h, w)] = 0;
+          float s = 0.0f;
           for(int c = 0; c < C; c++)
             for(int p = 0; p < K; p++)
               for(int q = 0; q < K; q++)
-                Y[OI(n, m, h, w)] += X[II(n, c, h+p, w+q)] * W[WI(m, c, p, q)];
+                s += static_cast<float>(X[II(n, c, h+p, w+q)]) *
+                     static_cast<float>(W[WI(m, c, p, q)]);
+          Y[OI(n, m, h, w)] = static_cast<T>(s);
         }
 }
 
@@ -170,9 +193,9 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   const int Hout = Hin-K+1;
   const int Wout = Win-K+1;
 
-  size_t X_size = N * C * Hin * Win;
-  size_t W_size = M * C * K * K;
-  size_t Y_size = N * M * Hout * Wout;
+  size_t X_size = (size_t)N * C * Hin * Win;
+  size_t W_size = (size_t)M * C * K * K;
+  size_t Y_size = (size_t)N * M * Hout * Wout;
   size_t X_bytes = X_size * sizeof(T);
   size_t W_bytes = W_size * sizeof(T);
   size_t Y_bytes = Y_size * sizeof(T);
@@ -185,12 +208,14 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
 
   srand(123);
 
-  for (size_t i = 0; i < W_size; i++) W[i] = rand() % 31;
-  for (size_t i = 0; i < X_size; i++) X[i] = rand() % 13;
+  // Small zero-mean exact binary fractions keep inputs, outputs, and
+  // intermediate Winograd/FP16-accumulated tiles well within FP16 range.
+  for (size_t i = 0; i < W_size; i++) W[i] = static_cast<T>((rand() % 31 - 15) / 32.0f);
+  for (size_t i = 0; i < X_size; i++) X[i] = static_cast<T>((rand() % 13 - 6) / 16.0f);
 
   for (size_t i = 0; i < Y_size; i++) {
-    Y[i] = -1;
-    Y_ref[i] = -1;
+    Y[i] = static_cast<T>(-1.0f);
+    Y_ref[i] = static_cast<T>(-1.0f);
   }
 
   reference(X, W, Y_ref, N, M, C, K, Hin, Win, Hout, Wout);
@@ -233,6 +258,8 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
   verify(Y, Y_ref, Y_size);
 
+  cudaMemset(dY, 0, Y_bytes);
+  cudaDeviceSynchronize();
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s2 <<< grids_s2, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
@@ -246,6 +273,8 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
   verify(Y, Y_ref, Y_size);
 
+  cudaMemset(dY, 0, Y_bytes);
+  cudaDeviceSynchronize();
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s3 <<< grids_s3, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
@@ -260,6 +289,8 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   verify(Y, Y_ref, Y_size);
 
 #ifdef CUDNN_CONV
+  cudaMemset(dY, 0, Y_bytes);
+  cudaDeviceSynchronize();
   #include "conv3d_s4.cu"
   cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
   verify(Y, Y_ref, Y_size);
@@ -289,11 +320,18 @@ int main(int argc, char* argv[]) {
   int K = atoi(argv[6]);
   int repeat = atoi(argv[7]);
 
-  printf("3D convolution (FP32)\n");
   printf("\n========== Warmup start ==========\n");
   conv3D<float>(N, C, M, W, H, K, 1000);
   printf("\n========== Warmup done ==========\n");
+
+  printf("\n3D convolution (FP32)\n");
   conv3D<float>(N, C, M, W, H, K, repeat);
+
+  printf("\n3D convolution (FP16)\n");
+  conv3D<__half>(N, C, M, W, H, K, repeat);
+
+  printf("\n3D convolution (BF16)\n");
+  conv3D<__nv_bfloat16>(N, C, M, W, H, K, repeat);
 
   return 0;
 }

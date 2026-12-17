@@ -1,10 +1,17 @@
+  miopenDataType_t miopen_dtype = miopenFloat;
+  if constexpr (std::is_same_v<T, __half>) {
+    miopen_dtype = miopenHalf;
+  } else if constexpr (std::is_same_v<T, hip_bfloat16>) {
+    miopen_dtype = miopenBFloat16;
+  }
+
   miopenHandle_t h;
   checkMIOpen(miopenCreate(&h));
 
   miopenTensorDescriptor_t input_descriptor;
   checkMIOpen(miopenCreateTensorDescriptor(&input_descriptor));
   checkMIOpen(miopenSet4dTensorDescriptor(input_descriptor,
-                                          /*dataType=*/miopenFloat,
+                                          /*dataType=*/miopen_dtype,
                                           /*batch_size=*/N,
                                           /*channels=*/C,
                                           /*image_height=*/Hin,
@@ -13,7 +20,7 @@
   miopenTensorDescriptor_t kernel_descriptor;
   checkMIOpen(miopenCreateTensorDescriptor(&kernel_descriptor));
   checkMIOpen(miopenSet4dTensorDescriptor(kernel_descriptor,
-                                          /*dataType=*/miopenFloat,
+                                          /*dataType=*/miopen_dtype,
                                           /*out_channels=*/M,
                                           /*in_channels=*/C,
                                           /*kernel_height=*/K,
@@ -47,7 +54,7 @@
   miopenTensorDescriptor_t output_descriptor;
   checkMIOpen(miopenCreateTensorDescriptor(&output_descriptor));
   checkMIOpen(miopenSet4dTensorDescriptor(output_descriptor,
-                                          /*dataType=*/miopenFloat,
+                                          /*dataType=*/miopen_dtype,
                                           /*batch_size=*/N,
                                           /*channels=*/M,
                                           /*image_height=*/Hout,
@@ -124,6 +131,7 @@
   printf("Average kernel execution time of conv3d_s4 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
 
+  if (d_workspace) hipFree(d_workspace);
   miopenDestroyTensorDescriptor(input_descriptor);
   miopenDestroyTensorDescriptor(output_descriptor);
   miopenDestroyTensorDescriptor(kernel_descriptor);
