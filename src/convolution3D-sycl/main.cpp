@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <type_traits>
 #include <sycl/sycl.hpp>
 
@@ -26,7 +27,7 @@
 #endif
 
 template <typename T>
-void verify (const T* Y, const T* Y_ref, size_t Y_size)
+bool verify (const T* Y, const T* Y_ref, size_t Y_size)
 {
   float atol = 1e-3f, rtol = 1e-3f;
   if constexpr (std::is_same_v<T, float>) {
@@ -54,6 +55,7 @@ void verify (const T* Y, const T* Y_ref, size_t Y_size)
     }
   }
   printf("%s\n", ok ? "PASS" : "FAIL");
+  return ok;
 }
 
 template<typename T>
@@ -184,7 +186,7 @@ void reference(const T * __restrict__ X,
 }
 
 template <typename T>
-void conv3D(const int N, const int C, const int M, const int Win, const int Hin, const int K, const int repeat)
+bool conv3D(sycl::queue &q, const int N, const int C, const int M, const int Win, const int Hin, const int K, const int repeat)
 {
   const int Hout = Hin-K+1;
   const int Wout = Win-K+1;
@@ -209,18 +211,12 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   for (size_t i = 0; i < W_size; i++) W[i] = static_cast<T>((rand() % 31 - 15) / 32.0f);
   for (size_t i = 0; i < X_size; i++) X[i] = static_cast<T>((rand() % 13 - 6) / 16.0f);
 
-  for (size_t i = 0; i < Y_size; i++) {
-    Y[i] = static_cast<T>(-1.0f);
-    Y_ref[i] = static_cast<T>(-1.0f);
-  }
+  // Fill outputs with quiet NaN (all-ones bytes for FP32/FP16/BF16) so
+  // unwritten elements cannot pass verification.
+  std::memset(static_cast<void*>(Y), 0xFF, Y_bytes);
+  std::memset(static_cast<void*>(Y_ref), 0xFF, Y_bytes);
 
   reference(X, W, Y_ref, N, M, C, K, Hin, Win, Hout, Wout);
-
-#ifdef USE_GPU
-  sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
-#else
-  sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
-#endif
 
   T *dX, *dW, *dY;
   dX = (T *)sycl::malloc_device(X_bytes, q);
@@ -245,6 +241,8 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   sycl::range<3> grids_s3(M, N, Z);
   sycl::range<3> blocks(1, TILE_WIDTH, TILE_WIDTH);
 
+  bool ok = true;
+
   q.wait();
 
   auto start = std::chrono::steady_clock::now();
@@ -263,9 +261,9 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   printf("Average kernel execution time of conv3d_s1 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
   q.memcpy(Y, dY, Y_bytes).wait();
-  verify(Y, Y_ref, Y_size);
+  ok &= verify(Y, Y_ref, Y_size);
 
-  q.memset(dY, 0, Y_bytes).wait();
+  q.memset(dY, 0xFF, Y_bytes).wait();
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     q.submit([&](sycl::handler &cgh) {
@@ -282,9 +280,9 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   printf("Average kernel execution time of conv3d_s2 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
   q.memcpy(Y, dY, Y_bytes).wait();
-  verify(Y, Y_ref, Y_size);
+  ok &= verify(Y, Y_ref, Y_size);
 
-  q.memset(dY, 0, Y_bytes).wait();
+  q.memset(dY, 0xFF, Y_bytes).wait();
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     q.submit([&](sycl::handler &cgh) {
@@ -301,11 +299,18 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   printf("Average kernel execution time of conv3d_s3 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
   q.memcpy(Y, dY, Y_bytes).wait();
-  verify(Y, Y_ref, Y_size);
+  ok &= verify(Y, Y_ref, Y_size);
 
 #ifdef ONEDNN_CONV
+  std::memset(static_cast<void*>(Y), 0xFF, Y_bytes);
+  bool s4_ok = false;
   #include "conv3d_s4.cpp"
-  verify(Y, Y_ref, Y_size);
+  if (s4_ok) {
+    ok &= verify(Y, Y_ref, Y_size);
+  } else {
+    printf("FAIL\n");
+    ok = false;
+  }
 #endif
 
   free(X);
@@ -315,6 +320,7 @@ void conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   sycl::free(dX, q);
   sycl::free(dW, q);
   sycl::free(dY, q);
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -332,20 +338,32 @@ int main(int argc, char* argv[]) {
   int K = atoi(argv[6]);
   int repeat = atoi(argv[7]);
 
+#ifdef USE_GPU
+  sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
+#else
+  sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
+#endif
+
+  bool ok = true;
+
   printf("\n========== Warmup start ==========\n");
-  conv3D<float>(N, C, M, W, H, K, 1000);
+  ok &= conv3D<float>(q, N, C, M, W, H, K, 1000);
   printf("\n========== Warmup done ==========\n");
 
   printf("\n3D convolution (FP32)\n");
-  conv3D<float>(N, C, M, W, H, K, repeat);
+  ok &= conv3D<float>(q, N, C, M, W, H, K, repeat);
 
-  printf("\n3D convolution (FP16)\n");
-  conv3D<sycl::half>(N, C, M, W, H, K, repeat);
+  if (q.get_device().has(sycl::aspect::fp16)) {
+    printf("\n3D convolution (FP16)\n");
+    ok &= conv3D<sycl::half>(q, N, C, M, W, H, K, repeat);
+  } else {
+    printf("\n3D convolution (FP16): skipped (device lacks sycl::aspect::fp16)\n");
+  }
 
 #ifdef __SYCL_COMPILER_VERSION
   printf("\n3D convolution (BF16)\n");
-  conv3D<sycl::ext::oneapi::bfloat16>(N, C, M, W, H, K, repeat);
+  ok &= conv3D<sycl::ext::oneapi::bfloat16>(q, N, C, M, W, H, K, repeat);
 #endif
 
-  return 0;
+  return ok ? 0 : 1;
 }

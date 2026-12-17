@@ -76,23 +76,24 @@
 
 
   int requestedAlgoCount = 2;
-  int returnedAlgoCount = -1;
+  int returnedAlgoCount = 0;
   miopenConvAlgoPerf_t results[2];
 
-  checkMIOpen(miopenFindConvolutionForwardAlgorithm(h,
-                                                    input_descriptor,
-                                                    dX, //d_input,
-                                                    kernel_descriptor,
-                                                    dW, //d_kernel,
-                                                    convolution_descriptor,
-                                                    output_descriptor,
-                                                    dY, //d_output
-                                                    requestedAlgoCount,
-                                                    &returnedAlgoCount,
-                                                    results,
-                                                    d_workspace,
-                                                    workspace_bytes,
-                                                    true));
+  miopenStatus_t find_status = miopenFindConvolutionForwardAlgorithm(h,
+                                                                     input_descriptor,
+                                                                     dX, //d_input,
+                                                                     kernel_descriptor,
+                                                                     dW, //d_kernel,
+                                                                     convolution_descriptor,
+                                                                     output_descriptor,
+                                                                     dY, //d_output
+                                                                     requestedAlgoCount,
+                                                                     &returnedAlgoCount,
+                                                                     results,
+                                                                     d_workspace,
+                                                                     workspace_bytes,
+                                                                     true);
+  checkMIOpen(find_status);
 
   #ifdef DEBUG
   std::cout << "Testing miopenFindConvolutionForwardAlgorithm ...\n";
@@ -103,33 +104,49 @@
   }
   #endif
 
-  miopenConvFwdAlgorithm_t convolution_algorithm = results[0].fwd_algo;
+  if (find_status == miopenStatusSuccess && returnedAlgoCount > 0) {
+    miopenConvFwdAlgorithm_t convolution_algorithm = results[0].fwd_algo;
 
-  const float alpha = 1.0f, beta = 0.0f;
+    const float alpha = 1.0f, beta = 0.0f;
+    bool exec_ok = true;
 
-  start = std::chrono::steady_clock::now();
-  for (int i = 0; i < repeat; i++) {
-    checkMIOpen(miopenConvolutionForward(h,
-                                         &alpha,
-                                         input_descriptor,
-                                         dX, //d_input,
-                                         kernel_descriptor,
-                                         dW, //d_kernel,
-                                         convolution_descriptor,
-                                         convolution_algorithm,
-                                         &beta,
-                                         output_descriptor,
-                                         dY, //d_output
-                                         d_workspace,
-                                         workspace_bytes));
-                                       
+    // Re-fill dY with NaN after algorithm search (which writes to dY).
+    hipMemset(dY, 0xFF, Y_bytes);
+    hipDeviceSynchronize();
+
+    start = std::chrono::steady_clock::now();
+    for (int i = 0; i < repeat; i++) {
+      miopenStatus_t conv_status = miopenConvolutionForward(h,
+                                                            &alpha,
+                                                            input_descriptor,
+                                                            dX, //d_input,
+                                                            kernel_descriptor,
+                                                            dW, //d_kernel,
+                                                            convolution_descriptor,
+                                                            convolution_algorithm,
+                                                            &beta,
+                                                            output_descriptor,
+                                                            dY, //d_output
+                                                            d_workspace,
+                                                            workspace_bytes);
+      if (conv_status != miopenStatusSuccess) {
+        checkMIOpen(conv_status);
+        exec_ok = false;
+        break;
+      }
+    }
+
+    hipDeviceSynchronize();
+    end = std::chrono::steady_clock::now();
+    if (exec_ok) {
+      time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+      printf("Average kernel execution time of conv3d_s4 kernel: %f (us)\n",
+             (time * 1e-3f) / repeat);
+      s4_ok = true;
+    }
+  } else {
+    std::cerr << "No valid MIOpen convolution forward algorithm found." << std::endl;
   }
-
-  hipDeviceSynchronize();
-  end = std::chrono::steady_clock::now();
-  time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  printf("Average kernel execution time of conv3d_s4 kernel: %f (us)\n",
-         (time * 1e-3f) / repeat);
 
   if (d_workspace) hipFree(d_workspace);
   miopenDestroyTensorDescriptor(input_descriptor);

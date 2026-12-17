@@ -1,4 +1,5 @@
 
+  try {
     // Create execution dnnl::engine for GPU.
     dnnl::engine engine(dnnl::engine::kind::gpu, 0);
 
@@ -64,6 +65,7 @@
     // Write data to memory object's handle.
     write_to_dnnl_memory(X, user_src_mem);
     write_to_dnnl_memory(W, user_weights_mem);
+    write_to_dnnl_memory(Y, user_dst_mem);
 
     // Create primitive descriptor (no bias)
     auto conv_pd = convolution_forward::primitive_desc(engine,
@@ -131,4 +133,8 @@
 
     // Read data from memory object's handle.
     read_from_dnnl_memory(Y, user_dst_mem);
+    s4_ok = true;
+  } catch (const dnnl::error &e) {
+    std::cerr << "oneDNN error: " << e.what() << std::endl;
+  }
 
