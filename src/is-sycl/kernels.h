@@ -240,8 +240,8 @@ void rank_gpu_kernel_3(
 void rank_gpu_kernel_4(
     sycl::nd_item<1> &item,
     int *__restrict shared_data,
-    const int*__restrict source,
-    int*__restrict destiny,
+    const int* source,
+    int* destiny,
     int*__restrict sum,
     int number_of_blocks,
     int amount_of_work)
@@ -279,8 +279,8 @@ void rank_gpu_kernel_4(
 void rank_gpu_kernel_5(
     sycl::nd_item<1> &item,
     int *__restrict shared_data,
-    const int*__restrict source,
-    int*__restrict destiny,
+    const int* source,
+    int* destiny,
     int number_of_blocks,
     int amount_of_work)
 {
@@ -305,8 +305,8 @@ void rank_gpu_kernel_5(
 
 void rank_gpu_kernel_6(
     sycl::nd_item<1> &item,
-    const int*__restrict source,
-    int*__restrict destiny,
+    const int* source,
+    int* destiny,
     const int*__restrict offset,
     int number_of_blocks,
     int amount_of_work)
