@@ -2,6 +2,27 @@
 #include "utils.h"
 #include "kernels.h"
 
+double computePValue(
+    const int nRandomGenerations,
+    const int blocksPerGrid,
+    const int threadsPerBlock,
+    const double averageSetScore,
+    const int setSize,
+    const int signatureByRNGs,
+    const double UCmax,
+          int *device_aboveThresholdAccumulator,
+    const float *device_randomIndexArray,
+    const int *device_refRegNum,
+          float *device_arraysAdded);
+
+double computeDotProduct(
+    const int *device_v1,
+    const int *device_v2,
+          int *result,
+    const int vLength,
+    const int blockSize,
+    const int nThreads);
+
 //-----------------------------------------------------------------------------------
 // MAIN PROCESSING FUNCTION
 //-----------------------------------------------------------------------------------
