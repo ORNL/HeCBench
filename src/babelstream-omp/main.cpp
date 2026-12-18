@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <cstring>
+#include <type_traits>
 #include <omp.h>
 
 
@@ -209,7 +210,8 @@ void run()
 
     #pragma omp target update from (a[0:ARRAY_SIZE])
     bool ok = true;
-    if (std::fabs(sum_r - sum_d) >= 1) {
+    const double tol = std::is_same<T, float>::value ? 1e-2 : 1e-6;
+    if (std::fabs(sum_r - sum_d) > tol * std::fabs(sum_r)) {
       std::cout << "dot: " << sum_r << " " << sum_d << std::endl;
       ok = false;
     }
