@@ -106,7 +106,7 @@
       if (workspace_bytes > 0) {
         std::cerr << "Workspace size: " << (workspace_bytes / 1048576.0) << "MB"
                   << std::endl;
-        cudaMalloc(&d_workspace, workspace_bytes);
+        checkCUDA(cudaMalloc(&d_workspace, workspace_bytes));
       }
 
       const float alpha = 1.0f, beta = 0.0f;
@@ -134,7 +134,7 @@
         }
       }
 
-      cudaDeviceSynchronize();
+      checkCUDA(cudaDeviceSynchronize());
       end = std::chrono::steady_clock::now();
       if (exec_ok) {
         time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
@@ -147,7 +147,7 @@
     std::cerr << "No valid cuDNN convolution forward algorithm found." << std::endl;
   }
 
-  if (d_workspace) cudaFree(d_workspace);
+  if (d_workspace) checkCUDA(cudaFree(d_workspace));
   cudnnDestroyTensorDescriptor(input_descriptor);
   cudnnDestroyTensorDescriptor(output_descriptor);
   cudnnDestroyFilterDescriptor(kernel_descriptor);

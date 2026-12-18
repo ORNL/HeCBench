@@ -22,6 +22,16 @@
 #define WI(n,c,h,w) ((n)*C*K*K+(c)*K*K+(h)*K+w)
 #define OI(n,c,h,w) ((n)*M*Hout*Wout+(c)*Hout*Wout+(h)*Wout+w)
 
+#define checkHIP(expression)                                              \
+  do {                                                                    \
+    hipError_t status = (expression);                                     \
+    if (status != hipSuccess) {                                           \
+      std::cerr << "HIP error at " << __FILE__ << ":" << __LINE__ << ": " \
+                << hipGetErrorString(status) << std::endl;                \
+      std::exit(EXIT_FAILURE);                                            \
+    }                                                                     \
+  } while (0)
+
 #ifdef MIOPEN_CONV
 #include <miopen/miopen.h>
 #define checkMIOpen(expression)                              \
@@ -223,13 +233,13 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   reference(X, W, Y_ref, N, M, C, K, Hin, Win, Hout, Wout);
 
   T *dX, *dW, *dY;
-  hipMalloc((void **)&dX, X_bytes);
-  hipMalloc((void **)&dW, W_bytes);
-  hipMalloc((void **)&dY, Y_bytes);
+  checkHIP(hipMalloc((void **)&dX, X_bytes));
+  checkHIP(hipMalloc((void **)&dW, W_bytes));
+  checkHIP(hipMalloc((void **)&dY, Y_bytes));
 
-  hipMemcpy(dX, X, X_bytes, hipMemcpyHostToDevice);
-  hipMemcpy(dW, W, W_bytes, hipMemcpyHostToDevice);
-  hipMemcpy(dY, Y, Y_bytes, hipMemcpyHostToDevice);
+  checkHIP(hipMemcpy(dX, X, X_bytes, hipMemcpyHostToDevice));
+  checkHIP(hipMemcpy(dW, W, W_bytes, hipMemcpyHostToDevice));
+  checkHIP(hipMemcpy(dY, Y, Y_bytes, hipMemcpyHostToDevice));
 
   int W_grid = (Wout + TILE_WIDTH - 1) / TILE_WIDTH;
   int H_grid = (Hout + TILE_WIDTH - 1) / TILE_WIDTH;
@@ -247,58 +257,58 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
 
   bool ok = true;
 
-  hipDeviceSynchronize();
+  checkHIP(hipDeviceSynchronize());
 
   auto start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s1 <<< grids_s1, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  hipDeviceSynchronize();
+  checkHIP(hipDeviceSynchronize());
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s1 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost);
+  checkHIP(hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
-  hipMemset(dY, 0xFF, Y_bytes);
-  hipDeviceSynchronize();
+  checkHIP(hipMemset(dY, 0xFF, Y_bytes));
+  checkHIP(hipDeviceSynchronize());
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s2 <<< grids_s2, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  hipDeviceSynchronize();
+  checkHIP(hipDeviceSynchronize());
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s2 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost);
+  checkHIP(hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
-  hipMemset(dY, 0xFF, Y_bytes);
-  hipDeviceSynchronize();
+  checkHIP(hipMemset(dY, 0xFF, Y_bytes));
+  checkHIP(hipDeviceSynchronize());
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s3 <<< grids_s3, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  hipDeviceSynchronize();
+  checkHIP(hipDeviceSynchronize());
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s3 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost);
+  checkHIP(hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
 #ifdef MIOPEN_CONV
-  hipMemset(dY, 0xFF, Y_bytes);
-  hipDeviceSynchronize();
+  checkHIP(hipMemset(dY, 0xFF, Y_bytes));
+  checkHIP(hipDeviceSynchronize());
   bool s4_ok = false;
   #include "conv3d_s4.cu"
   if (s4_ok) {
-    hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost);
+    checkHIP(hipMemcpy(Y, dY, Y_bytes, hipMemcpyDeviceToHost));
     ok &= verify(Y, Y_ref, Y_size);
   } else {
     printf("FAIL\n");
@@ -310,9 +320,9 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   free(W);
   free(Y);
   free(Y_ref);
-  hipFree(dX);
-  hipFree(dW);
-  hipFree(dY);
+  checkHIP(hipFree(dX));
+  checkHIP(hipFree(dW));
+  checkHIP(hipFree(dY));
   return ok;
 }
 

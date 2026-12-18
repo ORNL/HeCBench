@@ -71,7 +71,7 @@
   if (workspace_bytes > 0) {
     std::cerr << "Workspace size: " << (workspace_bytes / 1048576.0) << "MB"
               << std::endl;
-    hipMalloc(&d_workspace, workspace_bytes);
+    checkHIP(hipMalloc(&d_workspace, workspace_bytes));
   }
 
 
@@ -111,8 +111,8 @@
     bool exec_ok = true;
 
     // Re-fill dY with NaN after algorithm search (which writes to dY).
-    hipMemset(dY, 0xFF, Y_bytes);
-    hipDeviceSynchronize();
+    checkHIP(hipMemset(dY, 0xFF, Y_bytes));
+    checkHIP(hipDeviceSynchronize());
 
     start = std::chrono::steady_clock::now();
     for (int i = 0; i < repeat; i++) {
@@ -136,7 +136,7 @@
       }
     }
 
-    hipDeviceSynchronize();
+    checkHIP(hipDeviceSynchronize());
     end = std::chrono::steady_clock::now();
     if (exec_ok) {
       time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
@@ -148,7 +148,7 @@
     std::cerr << "No valid MIOpen convolution forward algorithm found." << std::endl;
   }
 
-  if (d_workspace) hipFree(d_workspace);
+  if (d_workspace) checkHIP(hipFree(d_workspace));
   miopenDestroyTensorDescriptor(input_descriptor);
   miopenDestroyTensorDescriptor(output_descriptor);
   miopenDestroyTensorDescriptor(kernel_descriptor);

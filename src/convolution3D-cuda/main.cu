@@ -22,6 +22,16 @@
 #define WI(n,c,h,w) ((n)*C*K*K+(c)*K*K+(h)*K+w)
 #define OI(n,c,h,w) ((n)*M*Hout*Wout+(c)*Hout*Wout+(h)*Wout+w)
 
+#define checkCUDA(expression)                                              \
+  do {                                                                     \
+    cudaError_t status = (expression);                                     \
+    if (status != cudaSuccess) {                                           \
+      std::cerr << "CUDA error at " << __FILE__ << ":" << __LINE__ << ": " \
+                << cudaGetErrorString(status) << std::endl;                \
+      std::exit(EXIT_FAILURE);                                             \
+    }                                                                      \
+  } while (0)
+
 #ifdef CUDNN_CONV
 #include <cudnn.h>
 #define checkCUDNN(expression)                               \
@@ -223,13 +233,13 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   reference(X, W, Y_ref, N, M, C, K, Hin, Win, Hout, Wout);
 
   T *dX, *dW, *dY;
-  cudaMalloc((void **)&dX, X_bytes);
-  cudaMalloc((void **)&dW, W_bytes);
-  cudaMalloc((void **)&dY, Y_bytes);
+  checkCUDA(cudaMalloc((void **)&dX, X_bytes));
+  checkCUDA(cudaMalloc((void **)&dW, W_bytes));
+  checkCUDA(cudaMalloc((void **)&dY, Y_bytes));
 
-  cudaMemcpy(dX, X, X_bytes, cudaMemcpyHostToDevice);
-  cudaMemcpy(dW, W, W_bytes, cudaMemcpyHostToDevice);
-  cudaMemcpy(dY, Y, Y_bytes, cudaMemcpyHostToDevice);
+  checkCUDA(cudaMemcpy(dX, X, X_bytes, cudaMemcpyHostToDevice));
+  checkCUDA(cudaMemcpy(dW, W, W_bytes, cudaMemcpyHostToDevice));
+  checkCUDA(cudaMemcpy(dY, Y, Y_bytes, cudaMemcpyHostToDevice));
 
   int W_grid = (Wout + TILE_WIDTH - 1) / TILE_WIDTH;
   int H_grid = (Hout + TILE_WIDTH - 1) / TILE_WIDTH;
@@ -247,58 +257,58 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
 
   bool ok = true;
 
-  cudaDeviceSynchronize();
+  checkCUDA(cudaDeviceSynchronize());
 
   auto start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s1 <<< grids_s1, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  cudaDeviceSynchronize();
+  checkCUDA(cudaDeviceSynchronize());
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s1 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
+  checkCUDA(cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
-  cudaMemset(dY, 0xFF, Y_bytes);
-  cudaDeviceSynchronize();
+  checkCUDA(cudaMemset(dY, 0xFF, Y_bytes));
+  checkCUDA(cudaDeviceSynchronize());
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s2 <<< grids_s2, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  cudaDeviceSynchronize();
+  checkCUDA(cudaDeviceSynchronize());
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s2 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
+  checkCUDA(cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
-  cudaMemset(dY, 0xFF, Y_bytes);
-  cudaDeviceSynchronize();
+  checkCUDA(cudaMemset(dY, 0xFF, Y_bytes));
+  checkCUDA(cudaDeviceSynchronize());
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) {
     conv3d_s3 <<< grids_s3, blocks >>> (dX, dW, dY, C, M, K, Hin, Win, Hout, Wout, W_grid);
   }
 
-  cudaDeviceSynchronize();
+  checkCUDA(cudaDeviceSynchronize());
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time of conv3d_s3 kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
-  cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
+  checkCUDA(cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost));
   ok &= verify(Y, Y_ref, Y_size);
 
 #ifdef CUDNN_CONV
-  cudaMemset(dY, 0xFF, Y_bytes);
-  cudaDeviceSynchronize();
+  checkCUDA(cudaMemset(dY, 0xFF, Y_bytes));
+  checkCUDA(cudaDeviceSynchronize());
   bool s4_ok = false;
   #include "conv3d_s4.cu"
   if (s4_ok) {
-    cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost);
+    checkCUDA(cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost));
     ok &= verify(Y, Y_ref, Y_size);
   } else {
     printf("FAIL\n");
@@ -310,9 +320,9 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   free(W);
   free(Y);
   free(Y_ref);
-  cudaFree(dX);
-  cudaFree(dW);
-  cudaFree(dY);
+  checkCUDA(cudaFree(dX));
+  checkCUDA(cudaFree(dW));
+  checkCUDA(cudaFree(dY));
   return ok;
 }
 
