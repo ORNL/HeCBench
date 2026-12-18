@@ -86,6 +86,7 @@ gsl_rng *rnd;
 typedef struct {
   cudaStream_t delete_stream;
   cudaStream_t add_stream;
+  cudaEvent_t delete_copy_event;
   myInt *d_in_delete;
   myInt *d_in_add;
   myInt *d_which_delete;
@@ -235,6 +236,8 @@ int main(int argc, char *argv[]) {
 
   cudaStreamCreate(&(device.delete_stream));
   cudaStreamCreate(&(device.add_stream));
+  cudaEventCreateWithFlags(&(device.delete_copy_event),
+                           cudaEventDisableTiming);
 
   size_temp = sizeof(myInt) * (3 + p + p * p + 2 * ee);
   cudaMalloc((void **)&(device.d_in_delete), size_temp);
@@ -500,6 +503,7 @@ int main(int argc, char *argv[]) {
   cudaFree(device.d_in_delete);
   cudaFree(device.d_which_add);
   cudaFree(device.d_which_delete);
+  cudaEventDestroy(device.delete_copy_event);
   cudaStreamDestroy(device.delete_stream);
   cudaStreamDestroy(device.add_stream);
   delete[] device.h_in_delete;

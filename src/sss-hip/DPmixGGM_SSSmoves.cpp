@@ -190,6 +190,7 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
       sizeof(myInt) * (3 + (G->nCliques) * (1 + p) + 2 * device.n_delete);
   hipMemcpyAsync(device.d_in_delete, device.h_in_delete, size_temp,
                   hipMemcpyHostToDevice, device.delete_stream);
+  hipEventRecord(device.delete_copy_event, device.delete_stream);
 
   // Submit CanDeleteEdge (on device 0)
   CanDeleteEdge<<<device.n_delete, BLOCK_SIZE, 0, device.delete_stream>>>(
@@ -256,8 +257,8 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
   hipMemcpyAsync(device.d_in_add, device.h_in_add, size_temp,
                   hipMemcpyHostToDevice, device.add_stream);
   // CanAddEdge reads the clique data in d_in_delete, which was copied on
-  // delete_stream. Wait for that copy so the kernel does not see stale data.
-  hipStreamSynchronize(device.delete_stream);
+  // delete_stream. Order it after that copy without waiting on CanDeleteEdge.
+  hipStreamWaitEvent(device.add_stream, device.delete_copy_event, 0);
   CanAddEdge<<<device.n_add, BLOCK_SIZE, buffsiz, device.add_stream>>>(
       device.d_in_delete, device.d_in_add, device.d_which_add);
 
