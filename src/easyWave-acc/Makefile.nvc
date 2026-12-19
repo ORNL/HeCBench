@@ -1,0 +1,70 @@
+#===============================================================================
+# User Options
+#===============================================================================
+
+# Compiler can be set below, or via environment variable
+CC        = nvc++ -acc
+OPTIMIZE  = yes
+DEBUG     = no
+DEVICE    = gpu
+SM        = cc90
+LAUNCHER  ?=
+#===============================================================================
+# Program name & source code list
+#===============================================================================
+
+program = main
+
+source = cOgrd.cpp  cOkadaEarthquake.cpp  cOkadaFault.cpp  cSphere.cpp  main.cpp  okada.cpp  utilits.cpp
+
+obj = $(source:.cpp=.o)
+
+#===============================================================================
+# Sets Flags
+#===============================================================================
+
+# Standard Flags
+CFLAGS := $(EXTRA_CFLAGS) -std=c++14 -Wall 
+
+# Linker Flags
+LDFLAGS = 
+
+# Debug Flags
+ifeq ($(DEBUG),yes)
+  CFLAGS += -g
+  LDFLAGS  += -g
+endif
+
+# Optimization Flags
+ifeq ($(OPTIMIZE),yes)
+  CFLAGS += -O3
+endif
+
+ifeq ($(DEVICE),gpu)
+  CFLAGS +=-Minfo -mp -gpu=$(SM)
+else
+  CFLAGS +=-acc
+endif
+#===============================================================================
+# Targets to Build
+#===============================================================================
+
+$(program): $(obj) Makefile.nvc
+	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
+
+%.o: %.cpp Makefile.nvc
+	$(CC) $(CFLAGS) -c $< -o $@
+
+cOgrd.o: cOgrd.cpp  cOgrd.h utilits.h
+cOkadaEarthquake.o: cOkadaEarthquake.cpp  cOkadaEarthquake.h utilits.h
+cOkadaFault.o: cOkadaFault.cpp  cOkadaFault.h utilits.h
+cSphere.o: cSphere.cpp cSphere.h utilits.h
+main.o : main.cpp easywave.h utilits.h
+utilits.o: utilits.cpp utilits.h
+
+clean:
+	rm -rf $(program) $(obj) eWave.2D.*
+
+run: $(program)
+	$(LAUNCHER) ./$(program) -grid ../easyWave-omp/data/grids/e2Asean.grd -source ../easyWave-omp/data/faults/BengkuluSept2007.flt -time 120 
+

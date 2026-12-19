@@ -7,7 +7,7 @@ This document describes the CMake-based build system for HeCBench. The initial s
 The CMake build system provides:
 - **Unified configuration** via CMake presets for common GPU architectures
 - **Selective building** by benchmark, programming model, or category
-- **Automatic compiler detection** for CUDA, HIP, SYCL, and OpenMP
+- **Automatic compiler detection** for CUDA, HIP, SYCL, OpenMP, and OpenACC
 - **Parallel builds** across benchmarks
 - **IDE integration** (CLion, VS Code, etc.)
 
@@ -21,6 +21,7 @@ Depending on which programming models you want to build:
 - **HIP**: AMD ROCm (7.0+)
 - **SYCL**: Intel oneAPI DPC++ or hipSYCL
 - **OpenMP**: Intel oneAPI, NVIDIA HPC SDK, or AOMP
+- **OpenACC**: NVIDIA HPC SDK (nvc++) only, with a host GCC 10 or newer
 - **CMake**: 3.21 or later
 - **Ninja** (at least 1.10) or Make
 
@@ -87,6 +88,14 @@ cmake -DCMAKE_BUILD_TYPE=Release \
 - `openmp-amd-gfx908` - AMD compiler with OpenMP offload to MI100
 - `openmp-amd-gfx90a` - AMD compiler with OpenMP offload to MI210, MI250X
 - `openmp-amd-gfx942` - AMD compiler with OpenMP offload to MI300A/X
+
+#### OpenACC
+- `openacc-nvidia-sm70` - NVIDIA compiler with OpenACC offload to Volta
+- `openacc-nvidia-sm80` - NVIDIA compiler with OpenACC offload to Ampere
+- `openacc-nvidia-sm90` - NVIDIA compiler with OpenACC offload to Hopper
+
+For other GPUs, override the target architecture, e.g.
+`cmake --preset openacc-nvidia-sm90 -DHECBENCH_ACC_TARGET_BACKEND=-gpu=cc100`.
 
 #### Multi-Model
 - `all-models` - Build all programming models (requires all compilers)
@@ -158,6 +167,7 @@ cmake --build build/custom
 | `HECBENCH_ENABLE_HIP` | ON | Enable HIP benchmarks |
 | `HECBENCH_ENABLE_SYCL` | ON | Enable SYCL benchmarks |
 | `HECBENCH_ENABLE_OPENMP` | ON | Enable OpenMP benchmarks |
+| `HECBENCH_ENABLE_OPENACC` | OFF | Enable OpenACC benchmarks (built and tested with nvc++ only) |
 | `HECBENCH_CUDA_ARCH` | sm_80 | CUDA architecture (60, 70, 80, 90, etc.) |
 | `HECBENCH_HIP_ARCH` | gfx90a | HIP architecture (gfx908, gfx90a, gfx942, etc.) |
 | `HECBENCH_SYCL_TARGET` | (auto) | SYCL target backend |
@@ -197,7 +207,9 @@ build/<preset>/bin/<model>/
 │   └── ...
 ├── sycl/
 │   └── ...
-└── omp/
+├── omp/
+│   └── ...
+└── acc/
     └── ...
 ```
 
@@ -245,7 +257,7 @@ add_hecbench_benchmark(
 ```cmake
 add_hecbench_benchmark(
     NAME mybench                    # Benchmark name (required)
-    MODEL cuda                      # Programming model: cuda, hip, sycl, omp (required)
+    MODEL cuda                      # Programming model: cuda, hip, sycl, omp, acc (required)
     SOURCES main.cu kernel.cu       # Source files (required)
     CATEGORIES simulation           # One README category (optional)
     INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include  # Additional include paths (optional)

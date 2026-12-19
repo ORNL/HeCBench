@@ -32,6 +32,8 @@ option(HECBENCH_ENABLE_CUDA "Enable CUDA benchmarks" ON)
 option(HECBENCH_ENABLE_HIP "Enable HIP benchmarks" ON)
 option(HECBENCH_ENABLE_SYCL "Enable SYCL benchmarks" ON)
 option(HECBENCH_ENABLE_OPENMP "Enable OpenMP benchmarks" ON)
+# Off by default: the OpenACC versions are built and tested with nvc++ only
+option(HECBENCH_ENABLE_OPENACC "Enable OpenACC benchmarks" OFF)
 
 # Architecture options
 set(HECBENCH_CUDA_ARCH "sm_80" CACHE STRING "CUDA architecture (e.g., sm_60, sm_70, sm_80, sm_90)")
@@ -83,6 +85,16 @@ if(HECBENCH_ENABLE_OPENMP)
     endif()
 endif()
 
+if(HECBENCH_ENABLE_OPENACC)
+    find_package(OpenACC)
+    if(OpenACC_CXX_FOUND)
+        message(STATUS "OpenACC enabled")
+    else()
+        message(WARNING "OpenACC requested but not found - OpenACC benchmarks will be skipped")
+        set(HECBENCH_ENABLE_OPENACC OFF)
+    endif()
+endif()
+
 # Include benchmark macros
 include(BenchmarkMacros)
 
@@ -111,6 +123,7 @@ if(HECBENCH_ENABLE_HIP)
 endif()
 message(STATUS "SYCL:    ${HECBENCH_ENABLE_SYCL}")
 message(STATUS "OpenMP:  ${HECBENCH_ENABLE_OPENMP}")
+message(STATUS "OpenACC: ${HECBENCH_ENABLE_OPENACC}")
 message(STATUS "Testing: ${HECBENCH_ENABLE_TESTING}")
 message(STATUS "====================================")
 message(STATUS "")

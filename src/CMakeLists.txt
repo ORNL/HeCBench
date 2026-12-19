@@ -604,7 +604,7 @@ set(HECBENCH_POC_BENCHMARKS
 # Include benchmark subdirectories
 foreach(BENCHMARK ${HECBENCH_POC_BENCHMARKS})
     # Check which models exist for this benchmark
-    foreach(MODEL cuda hip sycl omp)
+    foreach(MODEL cuda hip sycl omp acc)
         set(BENCHMARK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${BENCHMARK}-${MODEL}")
         if(EXISTS "${BENCHMARK_DIR}/CMakeLists.txt")
             add_subdirectory(${BENCHMARK_DIR})
