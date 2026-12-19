@@ -138,7 +138,7 @@ Each benchmark falls into a single category. While such classification is not ac
     extrema, fft, lombscargle, sosfil, zmddft
 
 ### Simulation
-    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
+    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, gjk, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
 
 ### Sorting
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
@@ -881,6 +881,9 @@ Early results are shown [here](results/README.md)
 
 ### gibbs (cuda)
   Implementation of a Gibbs-Metropolis sampling algorithm (https://github.com/arendsee/cuda-gibbs-example)
+
+### gjk (cuda)
+  Batched convex collision detection with GJK, EPA, and multicontact (https://github.com/google-deepmind/mujoco_warp)
 
 ### glu (cuda)
   The gated linear unit function (https://pytorch.org/docs/stable/generated/torch.nn.GLU.html)
