@@ -32,6 +32,7 @@ set(HECBENCH_POC_BENCHMARKS
     # Batch 2: G-L alphabetically (15 benchmarks)
     gaussian
     geodesic
+    gjk
     glu
     gmm
     heartwall

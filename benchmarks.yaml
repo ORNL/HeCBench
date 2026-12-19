@@ -1302,6 +1302,14 @@ gis:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+gjk:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel time: )([0-9.+-e]+)(?: ms)'
+    args: ["65536", "35", "35", "100"]
+    timeout: 300
+
 glu:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
