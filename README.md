@@ -880,7 +880,7 @@ Early results are shown [here](results/README.md)
   A variant of the gated linear unit function (https://github.com/NVIDIA/NeMo)
 
 ### gftt (cuda)
-  Good Features to Track (Shi-Tomasi) corner response via 7x7 separable Gaussian structure tensor
+  Good Features to Track (Shi-Tomasi) corner response via 7x7 separable Gaussian structure tensor (https://github.com/nvidia-isaac/cuVSLAM)
 
 ### gibbs (cuda)
   Implementation of a Gibbs-Metropolis sampling algorithm (https://github.com/arendsee/cuda-gibbs-example)
