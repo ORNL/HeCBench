@@ -1781,6 +1781,14 @@ leukocyte:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+levmar:
+  categories: [algorithms]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average LM iteration time: )([0-9.+-e]+)(?: \(us\))'
+    args: ["64", "4096", "100"]
+    timeout: 300
+
 lfib4:
   categories: [algorithms]
   models: [cuda, hip, sycl]
