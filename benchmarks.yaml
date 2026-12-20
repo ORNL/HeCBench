@@ -1292,6 +1292,14 @@ gerbil:
   models: [cuda, hip]
   # No test metadata available
 
+gftt:
+  categories: [imaging]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1920", "1080", "100"]
+    timeout: 300
+
 gibbs:
   categories: [algorithms]
   models: [cuda, hip, sycl]
