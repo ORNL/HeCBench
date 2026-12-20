@@ -99,7 +99,7 @@ Each benchmark falls into a single category. While such classification is not ac
     all-pairs-distance, bsw, ccs, cm, deredundancy, diamond, epistasis, extend2, frna, fsm, ga, gerbil, local-ht, logan, minibude, minimap2, nbnxm, nw, pcc, prna, sa, snake
 
 ### Computer vision and image processing
-    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, stencil-tc, surfel, tgvnn, upsample, voxelization, zoom
+    affine, aobench, asmooth, background-subtract, bezier-surface, bilateral, bm3d, boxfilter, cbsfil, car, ced, colorwheel, convolution1D, convolution3D, convolutionDeformable, convolutionSeparable, dct8x8, debayer, depixel, degrid, distort, doh, dpid, dwt2d, egs, face, flame, gabor, gamma-correction, gftt, groupnorm, gsplat3d, hogbom, mandelbrot, marchingCubes, match, medianfilter, morphology, mriQ, ne, nms, opticalFlow, perlin, score, sobel, tonemapping, recursiveGaussian, resize, sad, seam-carving, spm, srad, ssim, stencil1d, stencil3d, stencil-tc, surfel, tgvnn, upsample, voxelization, zoom
     
 ### Cryptography
     aes, bitcracker, bitpermute, chacha20, columnarSolver, ecdh, keccaktreehash, merkle, msm, present
@@ -878,6 +878,9 @@ Early results are shown [here](results/README.md)
 
 ### geglu (cuda)
   A variant of the gated linear unit function (https://github.com/NVIDIA/NeMo)
+
+### gftt (cuda)
+  Good Features to Track (Shi-Tomasi) corner response via 7x7 separable Gaussian structure tensor (https://github.com/nvidia-isaac/cuVSLAM)
 
 ### gibbs (cuda)
   Implementation of a Gibbs-Metropolis sampling algorithm (https://github.com/arendsee/cuda-gibbs-example)
