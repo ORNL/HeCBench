@@ -6,8 +6,9 @@
 CC        = hipcc
 OPTIMIZE  = yes
 DEBUG     = no
-ARCH      = CDNA
-LAUNCHER  ?=
+ARCH       ?=
+GPU_FAMILY ?= CDNA
+LAUNCHER   ?=
 
 #===============================================================================
 # Program name & source code list
@@ -24,7 +25,10 @@ obj = $(source:.cu=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -D$(ARCH)
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -D$(GPU_FAMILY)
+ifneq ($(ARCH),)
+  CFLAGS += --offload-arch=$(ARCH)
+endif
 
 # Debug Flags
 ifeq ($(DEBUG),yes)
