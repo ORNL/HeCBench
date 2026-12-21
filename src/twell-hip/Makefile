@@ -6,7 +6,7 @@
 CC        = hipcc
 OPTIMIZE  = yes
 DEBUG     = no
-ARCH      = 
+ARCH      ?=
 LAUNCHER  ?=
 
 KERNEL_DIR := twell_modules
@@ -30,7 +30,10 @@ obj = $(source:.cu=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall $(ARCH)
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall
+ifneq ($(ARCH),)
+  CFLAGS += --offload-arch=$(ARCH)
+endif
 
 # Linker Flags
 LDFLAGS =

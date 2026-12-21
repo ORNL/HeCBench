@@ -7,7 +7,7 @@ CC        = nvcc
 OPTIMIZE  = yes
 DEBUG     = no
 # The kernels require the sm_90a feature set
-ARCH      = -gencode arch=compute_90a,code=sm_90a
+ARCH      = sm_90a
 MIN_ARCH  = 900
 LAUNCHER  ?=
 
@@ -32,7 +32,7 @@ obj = $(source:.cu=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall $(ARCH) \
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -arch=$(ARCH) \
 	  -DTWELL_MIN_ARCH=$(MIN_ARCH) \
 	  --expt-relaxed-constexpr \
 	  --expt-extended-lambda
