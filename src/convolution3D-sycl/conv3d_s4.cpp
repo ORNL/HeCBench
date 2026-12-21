@@ -1,4 +1,5 @@
 
+  try {
     // Create execution dnnl::engine for GPU.
     dnnl::engine engine(dnnl::engine::kind::gpu, 0);
 
@@ -34,19 +35,28 @@
     memory::dims padding_dims_l = {PH_L, PW_L};
     memory::dims padding_dims_r = {PH_R, PW_R};
 
+    dt data_type = dt::f32;
+    if constexpr (std::is_same_v<T, sycl::half>) {
+      data_type = dt::f16;
+#ifdef __SYCL_COMPILER_VERSION
+    } else if constexpr (std::is_same_v<T, sycl::ext::oneapi::bfloat16>) {
+      data_type = dt::bf16;
+#endif
+    }
+
     // Create memory objects for tensor data (src, weights, dst). In this
     // example, NCHW layout is assumed for src and dst, and OIHW for weights.
-    auto user_src_mem = memory({src_dims, dt::f32, tag::nchw}, engine);
-    auto user_weights_mem = memory({weights_dims, dt::f32, tag::oihw}, engine);
-    auto user_dst_mem = memory({dst_dims, dt::f32, tag::nchw}, engine);
+    auto user_src_mem = memory({src_dims, data_type, tag::nchw}, engine);
+    auto user_weights_mem = memory({weights_dims, data_type, tag::oihw}, engine);
+    auto user_dst_mem = memory({dst_dims, data_type, tag::nchw}, engine);
 
     // Create memory descriptors with format_tag::any for the primitive. This
     // enables the convolution primitive to choose memory layouts for an
     // optimized primitive implementation, and these layouts may differ from the
     // ones provided by the user.
-    auto conv_src_md = memory::desc(src_dims, dt::f32, tag::any);
-    auto conv_weights_md = memory::desc(weights_dims, dt::f32, tag::any);
-    auto conv_dst_md = memory::desc(dst_dims, dt::f32, tag::any);
+    auto conv_src_md = memory::desc(src_dims, data_type, tag::any);
+    auto conv_weights_md = memory::desc(weights_dims, data_type, tag::any);
+    auto conv_dst_md = memory::desc(dst_dims, data_type, tag::any);
 
     // Create memory descriptor and memory object for input bias.
     //auto user_bias_md = memory::desc(bias_dims, dt::f32, tag::a);
@@ -55,6 +65,7 @@
     // Write data to memory object's handle.
     write_to_dnnl_memory(X, user_src_mem);
     write_to_dnnl_memory(W, user_weights_mem);
+    write_to_dnnl_memory(Y, user_dst_mem);
 
     // Create primitive descriptor (no bias)
     auto conv_pd = convolution_forward::primitive_desc(engine,
@@ -122,4 +133,8 @@
 
     // Read data from memory object's handle.
     read_from_dnnl_memory(Y, user_dst_mem);
+    s4_ok = true;
+  } catch (const dnnl::error &e) {
+    std::cerr << "oneDNN error: " << e.what() << std::endl;
+  }
 
