@@ -1504,6 +1504,9 @@ Early results are shown [here](results/README.md)
 ### quant3MatMul (cuda)
   A 3-bit quantized matrix full-precision vector product (https://github.com/IST-DASLab/gptq)
 
+### quicksilver (cuda)
+  Quicksilver Monte Carlo particle transport proxy application (https://github.com/LLNL/Quicksilver)
+
 ### quicksort (sycl)
   Quicksort (https://software.intel.com/content/www/us/en/develop/download/code-for-the-parallel-universe-article-gpu-quicksort-from-opencl-to-data-parallel-c.html)
 

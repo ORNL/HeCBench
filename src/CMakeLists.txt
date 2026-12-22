@@ -351,6 +351,7 @@ set(HECBENCH_POC_BENCHMARKS
     quantAQLM
     quantBnB
     quantVLLM
+    quicksilver
     quicksort
     radixsort2
     rainflow
