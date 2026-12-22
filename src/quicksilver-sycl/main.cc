@@ -22,6 +22,7 @@
 #include "CycleTracking.hh"
 #include "CoralBenchmark.hh"
 #include "EnergySpectrum.hh"
+#include "VerifyResults.hh"
 
 #define GIT_HASH "HeCBench"
 #define GIT_VERS "1.0"
@@ -75,19 +76,10 @@ int main(int argc, char** argv)
    int ret = 0;
    if (mcco->processor_info->rank == 0)
    {
-      Balance &bal = mcco->_tallies->_balanceCumulative;
-      uint64_t gains  = bal._start  + bal._source + bal._produce + bal._split;
-      uint64_t losses = bal._absorb + bal._census + bal._escape  + bal._rr + bal._fission;
-      if (gains != losses)
-      {
-         fprintf(stderr, "FAIL: Particle balance mismatch (gains=%" PRIu64 ", losses=%" PRIu64 ")\n",
-                 gains, losses);
-         ret = 1;
-      }
-      else
-      {
+      if (VerifyResults::verify(mcco, params))
          fprintf(stdout, "PASS\n");
-      }
+      else
+         ret = 1;
    }
 
 #ifdef HAVE_UVM
@@ -217,21 +209,10 @@ void cycleTracking(MonteCarlo *monteCarlo)
                              nthreads = 64;
                           int nteams = (numParticles + nthreads - 1 ) / nthreads;
                           nteams = nteams > 1 ? nteams : 1;
-                          #ifdef HAVE_OPENMP_TARGET
-                          #pragma omp target enter data map(to:monteCarlo[0:1]) 
-                          #pragma omp target enter data map(to:processingVault[0:1]) 
-                          #pragma omp target enter data map(to:processedVault[0:1])
-                          #pragma omp target teams distribute parallel for num_teams(nteams) thread_limit(128)
-                          #endif
                           for ( int particle_index = 0; particle_index < numParticles; particle_index++ )
                           {
                              CycleTrackingGuts( monteCarlo, particle_index, processingVault, processedVault );
                           }
-                          #ifdef HAVE_OPENMP_TARGET
-                          #pragma omp target exit data map(from:monteCarlo[0:1])
-                          #pragma omp target exit data map(from:processingVault[0:1])
-                          #pragma omp target exit data map(from:processedVault[0:1])
-                          #endif
                        }
                        break;
 

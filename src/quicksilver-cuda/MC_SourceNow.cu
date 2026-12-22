@@ -80,7 +80,9 @@ void MC_SourceNow(MonteCarlo *monteCarlo)
             MC_Cell_State &cell = domain.cell_state[cell_index];
             double cell_weight_particles = cell._volume * source_rate[cell._material] * monteCarlo->time_info->time_step;
             double cell_num_particles_float = cell_weight_particles / source_particle_weight;
-            int cell_num_particles = (int)cell_num_particles_float;
+            // The count is often a whole number, so allow for rounding error before
+            // truncating.  Otherwise fast math can turn 1 particle per cell into 0.
+            int cell_num_particles = (int)(cell_num_particles_float * (1.0 + 1e-9));
 
             //Can Make this parallel - have an optimization from Leopold to add still
             for ( int particle_index = 0; particle_index < cell_num_particles; particle_index++ )

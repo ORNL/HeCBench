@@ -1504,7 +1504,7 @@ Early results are shown [here](results/README.md)
 ### quant3MatMul (cuda)
   A 3-bit quantized matrix full-precision vector product (https://github.com/IST-DASLab/gptq)
 
-### quicksilver (cuda, hip, sycl)
+### quicksilver (cuda, hip, omp, sycl)
   Quicksilver Monte Carlo particle transport proxy application (https://github.com/LLNL/Quicksilver)
 
 ### quicksort (sycl)

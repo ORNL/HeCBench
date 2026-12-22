@@ -23,7 +23,6 @@ namespace
       MC_Location &location,
       MC_Vector &coordinate,
       const DirectionCosine *direction_cosine);
-   HOST_DEVICE_END
 
    HOST_DEVICE_CUDA
    double MCT_Cell_Volume_3D_G_vector_tetDet(const MC_Vector &v0_,
@@ -74,7 +73,7 @@ namespace
       const MC_Vector &coordinate,
       const DirectionCosine *direction_cosine,
       bool allow_enter);
-
+   HOST_DEVICE_END
 }
 
 
@@ -258,6 +257,7 @@ namespace
    ///  Fills in the facet_points array with the domain local point
    ///  numbers specified by the cell number and cell-local facet number
    ///  for a 3DG mesh.
+   HOST_DEVICE
    HOST_DEVICE_CUDA
    void MCT_Facet_Points_3D_G(const MC_Domain    &domain,               // input
                               int                 cell,                 // input
@@ -269,6 +269,7 @@ namespace
       for ( int point_index = 0; point_index < num_points_per_facet; point_index++ )
          facet_points[point_index] = domain.mesh._cellConnectivity[cell]._facet[facet].point[point_index];
    }
+   HOST_DEVICE_END
 }
 
 namespace
@@ -629,6 +630,7 @@ namespace
   ///  \return 6 times the volume of the tet.
   ///
   ///  subtract v3 from v0, v1 and v2.  Then take the triple product of v0, v1 and v2.
+   HOST_DEVICE
    HOST_DEVICE_CUDA
   double MCT_Cell_Volume_3D_G_vector_tetDet(const MC_Vector &v0_,
                                             const MC_Vector &v1_,
@@ -646,6 +648,7 @@ namespace
         v0.y*(v1.z*v2.x - v1.x*v2.z) +
         v0.x*(v1.y*v2.z - v1.z*v2.y);
   }
+   HOST_DEVICE_END
 }
 
 

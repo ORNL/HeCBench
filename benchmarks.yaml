@@ -2590,7 +2590,7 @@ quantVLLM:
 
 quicksilver:
   categories: [simulation]
-  models: [cuda, hip, sycl]
+  models: [cuda, hip, omp, sycl]
   test:
     regex: '(?:Figure Of Merit\s+)([0-9.eE+-]+)'
     args: ["-n", "10000", "-N", "2"]

@@ -22,7 +22,7 @@
 
 // If not compiled with OpenMP, define stub OpenMP
 // function that will work for the code.
-#ifdef HAVE_OPENMP
+#if defined(HAVE_OPENMP) || defined(HAVE_OPENMP_TARGET)
     #include <omp.h>
 #else
     #include <iostream>

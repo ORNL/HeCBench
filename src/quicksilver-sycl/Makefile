@@ -116,6 +116,8 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
+$(obj): $(wildcard ../quicksilver-cuda/*.hh)
+
 %.o: %.cc
 	$(CC) $(CFLAGS) -c $< -o $@
 

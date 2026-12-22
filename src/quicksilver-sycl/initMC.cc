@@ -21,6 +21,7 @@
 #include "Tallies.hh"
 #include "MC_Base_Particle.hh"
 #include "gpuPortability.hh"
+#include "MemoryControl.hh"
 #include "cudaUtils.hh"
 #include "cudaFunctions.hh"
 
@@ -34,7 +35,8 @@ using std::make_pair;
 
 namespace
 {
-   void initGPUInfo(MonteCarlo* monteCarlo);
+   int selectGPU();
+   void initGPUInfo(MonteCarlo* monteCarlo, int gpuId);
    void initNuclearData(MonteCarlo* monteCarlo, const Parameters& params);
    void initMesh(MonteCarlo* monteCarlo, const Parameters& params);
    void initTallies(MonteCarlo* monteCarlo, const Parameters& params);
@@ -52,15 +54,18 @@ namespace
 
 MonteCarlo* initMC(const Parameters& params)
 {
+   // Select the device first so that all shared memory is allocated on it
+   const int gpuId = selectGPU();
+
    MonteCarlo* monteCarlo;
    #ifdef HAVE_UVM
       void* ptr;
-      gpuMallocManaged( &ptr, sizeof(MonteCarlo) );
+      ptr = MemoryControl::allocateManaged( sizeof(MonteCarlo) );
       monteCarlo = new(ptr) MonteCarlo(params);
    #else
      monteCarlo = new MonteCarlo(params);
    #endif
-   initGPUInfo(monteCarlo);
+   initGPUInfo(monteCarlo, gpuId);
    initTimeInfo(monteCarlo, params);
    initNuclearData(monteCarlo, params);
    initMesh(monteCarlo, params);
@@ -75,48 +80,44 @@ MonteCarlo* initMC(const Parameters& params)
 
 namespace
 {
-//Init GPU usage information
-   void initGPUInfo( MonteCarlo* monteCarlo)
+   // Select a GPU for this rank.  Returns its index, or -1 if there is none.
+   int selectGPU()
    {
+      int Ngpus = 0;
       #if defined HAVE_OPENMP_TARGET
-         int Ngpus = omp_get_num_devices();
+         Ngpus = omp_get_num_devices();
       #elif defined GPU_NATIVE
-         int Ngpus = 0;
          gpuGetDeviceCount(&Ngpus);
-      #else
-         int Ngpus = 0;
       #endif
 
-         if( Ngpus != 0 )
-         {
-            #if defined HAVE_OPENMP_TARGET || defined GPU_NATIVE 
-               monteCarlo->processor_info->use_gpu = 1;
-               int GPUID = monteCarlo->processor_info->rank%Ngpus;
-               monteCarlo->processor_info->gpu_id = GPUID;
-            
-               #if defined HAVE_OPENMP_TARGET
-                   omp_set_default_device(GPUID);
-               #endif
+      if( Ngpus == 0 ) { return -1; }
 
-               #if defined GPU_NATIVE
-		  gpuSetDevice(GPUID);
-                  //cudaDeviceSetLimit( cudaLimitStackSize, 64*1024 );
-	       #endif
-            #endif
-         }
-         else
-         {
-            monteCarlo->processor_info->use_gpu = 0;
-            monteCarlo->processor_info->gpu_id = -1;
-         }
+      int rank = 0;
+      mpiComm_rank(MPI_COMM_WORLD, &rank);
 
-#ifdef GPU_NATIVE
-    if( monteCarlo->processor_info->use_gpu )
-        warmup_kernel();
-#endif
+      #if defined HAVE_OPENMP_TARGET
+         // Start from the default device to honor OMP_DEFAULT_DEVICE
+         int gpuId = (omp_get_default_device() + rank) % Ngpus;
+         omp_set_default_device(gpuId);
+      #else
+         int gpuId = rank % Ngpus;
+         #if defined GPU_NATIVE
+            gpuSetDevice(gpuId);
+         #endif
+      #endif
+      return gpuId;
+   }
 
-         //printf("monteCarlo->processor_info->use_gpu = %d\n", monteCarlo->processor_info->use_gpu);
-         
+   // Record the GPU usage information
+   void initGPUInfo( MonteCarlo* monteCarlo, int gpuId )
+   {
+      monteCarlo->processor_info->use_gpu = (gpuId >= 0) ? 1 : 0;
+      monteCarlo->processor_info->gpu_id  = gpuId;
+
+      #ifdef GPU_NATIVE
+         if( monteCarlo->processor_info->use_gpu )
+            warmup_kernel();
+      #endif
    }
 }
 
@@ -131,8 +132,8 @@ namespace
    {
       #if defined HAVE_UVM
          void *ptr1, *ptr2;
-         gpuMallocManaged( &ptr1, sizeof(NuclearData) );
-         gpuMallocManaged( &ptr2, sizeof(MaterialDatabase) );
+         ptr1 = MemoryControl::allocateManaged( sizeof(NuclearData) );
+         ptr2 = MemoryControl::allocateManaged( sizeof(MaterialDatabase) );
 
          monteCarlo->_nuclearData = new(ptr1) NuclearData(params.simulationParams.nGroups,
                                                           params.simulationParams.eMin,

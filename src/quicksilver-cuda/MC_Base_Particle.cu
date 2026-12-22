@@ -18,6 +18,7 @@
     else if ( mode == MC_Data_Member_Operation::Unpack ) { MC_Char8_To_Long(&member, &buffer[(index)]); (index) += 8; } \
     else if ( mode == MC_Data_Member_Operation::Reset )  { (index) += 8; member = 0; }}
 
+HOST_DEVICE
 void MC_Char8_To_Long(uint64_t *long_out, char char_in[8])
 {
     *long_out = 0 ;
@@ -48,6 +49,7 @@ void MC_Long_To_Char8(const uint64_t *long_in,
     }
 
 }
+HOST_DEVICE_END
 
 
 //----------------------------------------------------------------------------------------------------------------------

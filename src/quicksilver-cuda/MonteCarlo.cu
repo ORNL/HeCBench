@@ -12,6 +12,7 @@
 
 #include "macros.hh" // current location of openMP wrappers.
 #include "gpuPortability.hh"
+#include "MemoryControl.hh"
 
 using std::ceil;
 
@@ -28,10 +29,10 @@ MonteCarlo::MonteCarlo(const Parameters& params)
     #if defined (HAVE_UVM)
         void *ptr1, *ptr2, *ptr3, *ptr4;
 
-        gpuMallocManaged( &ptr1, sizeof(Tallies) );
-        gpuMallocManaged( &ptr2, sizeof(MC_Processor_Info) );
-        gpuMallocManaged( &ptr3, sizeof(MC_Time_Info) );
-        gpuMallocManaged( &ptr4, sizeof(MC_Fast_Timer_Container) );
+        ptr1 = MemoryControl::allocateManaged( sizeof(Tallies) );
+        ptr2 = MemoryControl::allocateManaged( sizeof(MC_Processor_Info) );
+        ptr3 = MemoryControl::allocateManaged( sizeof(MC_Time_Info) );
+        ptr4 = MemoryControl::allocateManaged( sizeof(MC_Fast_Timer_Container) );
 
         _tallies                = new(ptr1) Tallies( params.simulationParams.balanceTallyReplications, 
                                                      params.simulationParams.fluxTallyReplications,
@@ -98,8 +99,8 @@ MonteCarlo::MonteCarlo(const Parameters& params)
 
     #if defined(HAVE_UVM)
         void *ptr5, *ptr6;
-        gpuMallocManaged( &ptr5, sizeof(MC_Particle_Buffer) );
-        gpuMallocManaged( &ptr6, sizeof(ParticleVaultContainer) );
+        ptr5 = MemoryControl::allocateManaged( sizeof(MC_Particle_Buffer) );
+        ptr6 = MemoryControl::allocateManaged( sizeof(ParticleVaultContainer) );
         particle_buffer         = new(ptr5) MC_Particle_Buffer(this, batch_size);
         _particleVaultContainer = new(ptr6) ParticleVaultContainer(batch_size, num_batches, num_extra_vaults);
     #else

@@ -11,6 +11,20 @@ namespace MemoryControl
 {
    enum AllocationPolicy {HOST_MEM, UVM_MEM, UNDEFINED_POLICY};
 
+#ifdef HAVE_UVM
+   inline void* allocateManaged(const size_t bytes)
+   {
+      void *ptr = nullptr;
+      gpuMallocManaged(&ptr, bytes);
+      if (ptr == nullptr)
+      {
+         fprintf(stderr, "MemoryControl::allocateManaged: failed for %zu bytes\n", bytes);
+         exit(EXIT_FAILURE);
+      }
+      return ptr;
+   }
+#endif
+
    template <typename T>
    T* allocate(const int size, const AllocationPolicy policy)
    {
@@ -25,15 +39,7 @@ namespace MemoryControl
 #ifdef HAVE_UVM
         case AllocationPolicy::UVM_MEM:
          {
-            void *ptr = nullptr;
-            gpuMallocManaged(&ptr, static_cast<size_t>(size) * sizeof(T));
-            if (ptr == nullptr)
-            {
-               fprintf(stderr, "MemoryControl::allocate: gpuMallocManaged failed for %zu bytes\n",
-                       static_cast<size_t>(size) * sizeof(T));
-               exit(EXIT_FAILURE);
-            }
-            tmp = static_cast<T*>(ptr);
+            tmp = static_cast<T*>(allocateManaged(static_cast<size_t>(size) * sizeof(T)));
             for (int i = 0; i < size; ++i)
                new (tmp + i) T();
          }

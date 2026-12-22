@@ -302,6 +302,7 @@ class Tallies
 {
   public:
     Balance                     _balanceCumulative;
+    double                      _scalarFluxCumulative = 0.0; // summed over all cycles
     qs_vector<Balance>          _balanceTask;
     qs_vector<ScalarFluxDomain> _scalarFluxDomain;
     qs_vector<CellTallyDomain>  _cellTallyDomain;

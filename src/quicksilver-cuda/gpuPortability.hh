@@ -56,6 +56,41 @@
     inline void gpuMemPrefetchToHost(const void *, size_t)
     {
     }
+#elif defined HAVE_OPENMP_TARGET
+    // Allocate host/device shared memory explicitly rather than relying on
+    // "#pragma omp requires unified_shared_memory", which many GPUs reject.
+    #define HAVE_UVM
+    #include <omp.h>
+    #include <cstddef>
+    #include <cstdlib>
+
+    // LLVM-based OpenMP runtimes (AMD, Intel) provide these. They are weak so
+    // that they are null with other runtimes (nvc++), where malloc returns
+    // managed memory when building with -gpu=mem:managed.
+    extern "C" __attribute__((weak)) void *llvm_omp_target_alloc_shared(size_t, int);
+    extern "C" __attribute__((weak)) void llvm_omp_target_free_shared(void *, int);
+
+    inline bool useOmpSharedAlloc()
+    {
+        return llvm_omp_target_alloc_shared && llvm_omp_target_free_shared &&
+               omp_get_num_devices() > 0;
+    }
+
+    inline void gpuMallocManaged(void **ptr, size_t size)
+    {
+        *ptr = useOmpSharedAlloc()
+             ? llvm_omp_target_alloc_shared(size, omp_get_default_device())
+             : malloc(size);
+    }
+
+    inline void gpuFree(void *ptr)
+    {
+        if (ptr == nullptr) return;
+        if (useOmpSharedAlloc())
+            llvm_omp_target_free_shared(ptr, omp_get_default_device());
+        else
+            free(ptr);
+    }
 #else
 #if defined __CUDACC__ || defined TARGET_NVIDIA
     #define __DO_CUDA
