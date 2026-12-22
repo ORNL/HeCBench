@@ -2,7 +2,7 @@
 
 set(DMND_PATH "${CMAKE_CURRENT_LIST_DIR}")
 
-UNZIPFILE("${DMND_PATH}/data.tar.bz")
+FETCHDATA("${DMND_PATH}/fetch.sh")
 
 add_hecbench_benchmark(
     NAME diamond
