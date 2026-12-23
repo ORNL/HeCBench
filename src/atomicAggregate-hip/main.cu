@@ -26,7 +26,7 @@ __device__ int atomicAggInc(int* ptr) {
     res = atomicAdd(ptr, __popc(mask));
   }
   res = __shfl(res, leader);    // get leader’s old value
-  return res + __popc(mask & ((1 << lane_id) - 1)); //compute old value
+  return res + __popc(mask & ((1u << lane_id) - 1)); //compute old value
 }
 
 template<unsigned int WarpSize=64>

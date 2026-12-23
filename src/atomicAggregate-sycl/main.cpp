@@ -49,7 +49,7 @@ unsigned int match_any_over_sub_group(sycl::sub_group g, unsigned member_mask,
 
 // increment the value at ptr by 1 and return the old value
 int atomicAggInc(int* ptr, sycl::nd_item<1> &item) {
-  int mask;
+  unsigned mask;
   auto sg = item.get_sub_group();
 #ifdef DPCT
   mask = match_any_over_sub_group(sg, 0xFFFFFFFF, (unsigned long long)ptr);
@@ -63,7 +63,7 @@ int atomicAggInc(int* ptr, sycl::nd_item<1> &item) {
   }
 #endif
 
-  int leader = ffs(mask) - 1; // select a leader
+  unsigned leader = ffs(mask) - 1; // select a leader
   int res = 0;
   unsigned lane_id = item.get_local_id(0) % warpSize;
   if (lane_id == leader) {                 // leader does the update
@@ -74,7 +74,7 @@ int atomicAggInc(int* ptr, sycl::nd_item<1> &item) {
     res = ao.fetch_add(sycl::popcount(mask));
   }
   res = sycl::select_from_group(sg, res, leader); // get leader’s old value
-  return res + sycl::popcount(mask & ((1 << lane_id) - 1)); // compute old value
+  return res + sycl::popcount(mask & ((1u << lane_id) - 1)); // compute old value
 }
 
 void k(int *d, int s, sycl::nd_item<1> &item) {
