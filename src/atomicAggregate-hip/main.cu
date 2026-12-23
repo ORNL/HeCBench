@@ -10,13 +10,11 @@
 // iterations. __ballot() returns 64 bits for both wave sizes; the upper half is
 // zero for wave32.
 __device__ inline unsigned long long matchAny(unsigned long long value) {
-  const unsigned lo = (unsigned)value, hi = (unsigned)(value >> 32);
   unsigned long long mask = 0;
   unsigned long long remaining = __ballot(1);
   while (remaining) {
-    const int lane = __builtin_ctzll(remaining);
-    const bool same = __builtin_amdgcn_readlane(lo, lane) == lo &&
-                      __builtin_amdgcn_readlane(hi, lane) == hi;
+    const int lane = __ffsll(remaining) - 1;
+    const bool same = __shfl(value, lane) == value;
     const unsigned long long matched = __ballot(same);
     if (same) mask = matched;
     remaining &= ~matched;
@@ -33,7 +31,7 @@ __device__ int atomicAggInc(int* ptr) {
   if (rank == 0) {                          // leader does the update
     res = atomicAdd(ptr, __popcll(mask));
   }
-  res = __shfl(res, __builtin_ctzll(mask)); // get leader's old value
+  res = __shfl(res, __ffsll(mask) - 1);     // get leader's old value
   return res + rank;                        // compute old value
 }
 

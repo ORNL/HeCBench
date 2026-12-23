@@ -15,15 +15,22 @@ using lane_mask = std::conditional_t<(SG > 32), uint64_t, uint32_t>;
 // Return the mask of work-items for which the predicate is true.
 template <int SG>
 inline lane_mask<SG> ballot(sycl::sub_group sg, bool predicate) {
-#if defined(__SYCL_DEVICE_ONLY__) && defined(__AMDGCN__)
-  // group_ballot() was observed to return wrong upper 32 bits on AMD GPUs
-  if constexpr (SG == 64) return __builtin_amdgcn_ballot_w64(predicate);
-#endif
 #ifdef SYCL_EXT_ONEAPI_SUB_GROUP_MASK
   if constexpr (SG == 32) {
     uint32_t bits = 0;
     sycl::ext::oneapi::group_ballot(sg, predicate).extract_bits(bits);
     return bits;
+  }
+  if constexpr (SG == 64) {
+    // Only the lower 32 bits of a ballot are used, as the upper 32 bits were
+    // observed to be wrong on AMD GPUs. The upper half of the mask comes from
+    // a second ballot with the two halves of the sub-group swapped.
+    const int swapped = sycl::select_from_group(
+        sg, (int)predicate, sg.get_local_linear_id() ^ 32);
+    uint32_t lo = 0, hi = 0;
+    sycl::ext::oneapi::group_ballot(sg, predicate).extract_bits(lo);
+    sycl::ext::oneapi::group_ballot(sg, swapped != 0).extract_bits(hi);
+    return (uint64_t(hi) << 32) | lo;
   }
 #endif
   const lane_mask<SG> bit = lane_mask<SG>(1) << sg.get_local_linear_id();
