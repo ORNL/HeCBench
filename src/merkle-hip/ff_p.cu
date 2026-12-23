@@ -1,5 +1,4 @@
 #include "ff_p.hpp"
-#include <climits>
 
 __device__
 uint64_t
