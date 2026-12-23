@@ -140,8 +140,12 @@ class GpuBackend {
     };
     // The fastest-varying index follows the contiguous direction of src.
     if (trans)
-      q.parallel_for(sycl::range<2>(words, M), [=](sycl::id<2> i) {
-        body(static_cast<int>(i[1]), static_cast<int>(i[0]));
+      // One work-group handles a kTile x kTile tile.
+      q.parallel_for(sycl::nd_range<2>(sycl::range<2>(words, blocks(M, kTile) * kTile),
+                                       sycl::range<2>(kTile / kPack, kTile)),
+                     [=](sycl::nd_item<2> item) {
+        const int row = static_cast<int>(item.get_global_id(1));
+        if (row < M) body(row, static_cast<int>(item.get_global_id(0)));
       });
     else
       q.parallel_for(sycl::range<2>(M, words), [=](sycl::id<2> i) {
