@@ -148,8 +148,12 @@ class GpuBackend {
         if (row < M) body(row, static_cast<int>(item.get_global_id(0)));
       });
     else
-      q.parallel_for(sycl::range<2>(M, words), [=](sycl::id<2> i) {
-        body(static_cast<int>(i[0]), static_cast<int>(i[1]));
+      // One work-group handles 128 words of a column.
+      q.parallel_for(sycl::nd_range<2>(sycl::range<2>(M, blocks(words, 128) * 128),
+                                       sycl::range<2>(1, 128)),
+                     [=](sycl::nd_item<2> item) {
+        const int word = static_cast<int>(item.get_global_id(1));
+        if (word < words) body(static_cast<int>(item.get_global_id(0)), word);
       });
   }
 
