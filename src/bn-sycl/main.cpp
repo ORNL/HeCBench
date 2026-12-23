@@ -251,11 +251,13 @@ float findBestGraph(sycl::queue &q, float *D_localscore, int *D_resP,
 
     q.submit([&] (sycl::handler &cgh) {
       sycl::local_accessor<float, 1> sinblock(sycl::range<1>(256), cgh);
+      sycl::local_accessor<int, 1> idxinblock(sycl::range<1>(256), cgh);
       cgh.parallel_for<class compute>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
         computeKernel(WORKLOAD, sizePerNode, D_localscore,
           D_parent, node, total, D_Score, D_resP,
-          sinblock.get_multi_ptr<sycl::access::decorated::no>().get(), item);
+          sinblock.get_multi_ptr<sycl::access::decorated::no>().get(),
+          idxinblock.get_multi_ptr<sycl::access::decorated::no>().get(), item);
       });
     });
 

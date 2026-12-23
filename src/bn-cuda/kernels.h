@@ -99,10 +99,11 @@ __global__ void computeKernel(const int taskperthr,
                               int *D_resP)
 {
   extern __shared__ float lsinblock[];
+  __shared__ int idxinblock[256];
   const unsigned int id = blockIdx.x*256 + threadIdx.x;
   const unsigned int tid = threadIdx.x;
   const unsigned int bid = blockIdx.x;
-  int posN=1,i,index,t,tmp;
+  int posN=1,i,index,tmp;
   int pre[NODE_N]={0};
   int parN=0;
   int bestparent[4]={0},parent[5]={-1,-1,-1,-1,-1};
@@ -140,39 +141,27 @@ __global__ void computeKernel(const int taskperthr,
   }
 
   lsinblock[tid]=bestls;
+  idxinblock[tid]=tid;
 
   __syncthreads();
 
   for(i=128;i>=1;i/=2){
-
     if(tid<i){
-      // the losing slot records the winner's index, including on ties
-      if(lsinblock[tid+i]>lsinblock[tid]){
+      // break ties in favor of the lower original thread id
+      if(lsinblock[tid+i]>lsinblock[tid] ||
+         (lsinblock[tid+i]==lsinblock[tid] && idxinblock[tid+i]<idxinblock[tid])){
         lsinblock[tid]=lsinblock[tid+i];
-        lsinblock[tid+i]=(float)(tid+i);
+        idxinblock[tid]=idxinblock[tid+i];
       }
-      else{
-        lsinblock[tid+i]=(float)tid;
-      }
-
     }
     __syncthreads();
   }
 
   if(tid==0){
-
     D_Score[bid]=lsinblock[0];
-    t=0;
-    for(i=1;i<256;i*=2){
-      t=(int)lsinblock[i+t];
-    }
-
-    lsinblock[0]=(float)t;
   }
 
-  __syncthreads();
-
-  if(tid==(int)lsinblock[0]){
+  if(tid==(unsigned int)idxinblock[0]){
     for(i=0;i<4;i++){
       D_resP[bid*4+i]=bestparent[i];
     }
