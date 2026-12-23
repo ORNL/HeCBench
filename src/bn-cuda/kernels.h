@@ -146,18 +146,12 @@ __global__ void computeKernel(const int taskperthr,
   for(i=128;i>=1;i/=2){
 
     if(tid<i){
-      if(lsinblock[tid+i]>lsinblock[tid]&&lsinblock[tid+i]<0){
+      // the losing slot records the winner's index, including on ties
+      if(lsinblock[tid+i]>lsinblock[tid]){
         lsinblock[tid]=lsinblock[tid+i];
         lsinblock[tid+i]=(float)(tid+i);
       }
-      else if(lsinblock[tid+i]<lsinblock[tid]&&lsinblock[tid]<0){
-        lsinblock[tid+i]=(float)tid;
-      }
-      else if(lsinblock[tid]>0&&lsinblock[tid+i]<0){
-        lsinblock[tid]=lsinblock[tid+i];
-        lsinblock[tid+i]=(float)(tid+i);
-      }
-      else if(lsinblock[tid]<0&&lsinblock[tid+i]>0){
+      else{
         lsinblock[tid+i]=(float)tid;
       }
 
@@ -169,8 +163,8 @@ __global__ void computeKernel(const int taskperthr,
 
     D_Score[bid]=lsinblock[0];
     t=0;
-    for(i=0;i<7&&t<128&&t>=0;i++){
-      t=(int)lsinblock[(int)powf(2.0,i)+t];
+    for(i=1;i<256;i*=2){
+      t=(int)lsinblock[i+t];
     }
 
     lsinblock[0]=(float)t;

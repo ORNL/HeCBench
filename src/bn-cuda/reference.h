@@ -11,6 +11,7 @@ bool preOrders[NODE_N][NODE_N];
 bool preGraph[NODE_N][NODE_N];
 bool bestGraph[HIGHEST][NODE_N][NODE_N];
 bool graph[NODE_N][NODE_N];
+bool graph_ref[NODE_N][NODE_N];
 float *localscore, *scores;
 float *LG;
 int *parents;
@@ -305,7 +306,7 @@ float findBestGraph_ref(float* localscore)
 
     for (int i = 0; i < NODE_N; ++i)
         for (int j = 0; j < NODE_N; ++j)
-            graph[i][j] = 0;
+            graph_ref[i][j] = 0;
 
     for (int node = 0; node < NODE_N; ++node)
     {
@@ -348,9 +349,9 @@ float findBestGraph_ref(float* localscore)
             for (int i = 0; i < bestpN; ++i)
             {
                 if (bestParents[i] < node)
-                    graph[node][bestParents[i] - 1] = 1;
+                    graph_ref[node][bestParents[i] - 1] = 1;
                 else
-                    graph[node][bestParents[i]] = 1;
+                    graph_ref[node][bestParents[i]] = 1;
             }
 
             score += bestScore;
