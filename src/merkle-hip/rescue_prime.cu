@@ -1,3 +1,4 @@
+#include <climits>
 #include "rescue_prime.hpp"
 
 inline __device__ ulong4 mul_hi (const ulong4 &a, const ulong4 &b)
