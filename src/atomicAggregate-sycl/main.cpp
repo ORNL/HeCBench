@@ -1,85 +1,78 @@
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <stdio.h>
+#include <type_traits>
 #include <sycl/sycl.hpp>
 
 // reference
 // https://stackoverflow.com/questions/59879285/whats-the-alternative-for-match-any-sync-on-compute-capability-6
 
-#define warpSize 32
+// one bit per work-item of a sub-group
+template <int SG>
+using lane_mask = std::conditional_t<(SG > 32), uint64_t, uint32_t>;
 
-inline int ffs(int x) {
-  return (x == 0) ? 0 : sycl::ctz(x) + 1;
-}
-
-#define DPCT
-/// https://github.com/oneapi-src/SYCLomatic/
-/// The function match_any_over_sub_group conducts a comparison of values
-/// across work-items within a sub-group. match_any_over_sub_group return a mask
-/// in which some bits are set to 1, indicating that the values provided by
-/// the work-items represented by these bits are equal. The n-th bit of mask
-/// representing the work-item with id n. The parameter \p member_mask
-/// indicating the work-items participating the call.
-template <typename T>
-unsigned int match_any_over_sub_group(sycl::sub_group g, unsigned member_mask,
-                                      T value) {
-  static_assert(std::is_trivially_copyable_v<T>,
-                "Value type must be trivially copyable type.");
-  if (!member_mask) {
-    return 0;
-  }
-  unsigned int id = g.get_local_linear_id();
-  unsigned int flag = 0, result = 0, reduce_result = 0;
-  unsigned int bit_index = 0x1 << id;
-  bool is_participate = member_mask & bit_index;
-  T broadcast_value = 0;
-  bool matched = false;
-  while (flag != member_mask) {
-    broadcast_value =
-        sycl::select_from_group(g, value, sycl::ctz((~flag & member_mask)));
-    reduce_result = sycl::reduce_over_group(
-        g, is_participate ? (broadcast_value == value ? bit_index : 0) : 0,
-        sycl::plus<>());
-    flag |= reduce_result;
-    matched = reduce_result & bit_index;
-    result = matched * reduce_result + (1 - matched) * result;
-  }
-  return result;
-}
-
-
-// increment the value at ptr by 1 and return the old value
-int atomicAggInc(int* ptr, sycl::nd_item<1> &item) {
-  unsigned mask;
-  auto sg = item.get_sub_group();
-#ifdef DPCT
-  mask = match_any_over_sub_group(sg, 0xFFFFFFFF, (unsigned long long)ptr);
-#else
-  for (int i = 0; i < warpSize; i++) {
-    unsigned long long tptr = sycl::select_from_group(sg, (unsigned long long)ptr, i);
-    auto gb = sycl::ext::oneapi::group_ballot(sg, (tptr == (unsigned long long)ptr));
-    unsigned my_mask;
-    gb.extract_bits(my_mask, 0);
-    if (i == (item.get_local_id(0) & (warpSize - 1))) mask = my_mask;
+// Return the mask of work-items for which the predicate is true.
+template <int SG>
+inline lane_mask<SG> ballot(sycl::sub_group sg, bool predicate) {
+#if defined(__SYCL_DEVICE_ONLY__) && defined(__AMDGCN__)
+  // group_ballot() was observed to return wrong upper 32 bits on AMD GPUs
+  if constexpr (SG == 64) return __builtin_amdgcn_ballot_w64(predicate);
+#endif
+#ifdef SYCL_EXT_ONEAPI_SUB_GROUP_MASK
+  if constexpr (SG == 32) {
+    uint32_t bits = 0;
+    sycl::ext::oneapi::group_ballot(sg, predicate).extract_bits(bits);
+    return bits;
   }
 #endif
+  const lane_mask<SG> bit = lane_mask<SG>(1) << sg.get_local_linear_id();
+  return sycl::reduce_over_group(sg, predicate ? bit : lane_mask<SG>(0),
+                                 sycl::bit_or<lane_mask<SG>>());
+}
 
-  unsigned leader = ffs(mask) - 1; // select a leader
+// Return the mask of work-items that hold the same value as the caller.
+// The loop runs once per distinct value and every work-item takes the same
+// number of iterations.
+template <int SG, typename T>
+inline lane_mask<SG> match_any(sycl::sub_group sg, T value) {
+  lane_mask<SG> mask = 0;
+  lane_mask<SG> remaining = ballot<SG>(sg, true);
+  while (remaining) {
+    const bool same = sycl::select_from_group(sg, value, sycl::ctz(remaining)) == value;
+    const lane_mask<SG> matched = ballot<SG>(sg, same);
+    if (same) mask = matched;
+    remaining &= ~matched;
+  }
+  return mask;
+}
+
+// increment the value at ptr by 1 and return the old value
+template <int SG>
+int atomicAggInc(int* ptr, sycl::nd_item<1> &item) {
+  auto sg = item.get_sub_group();
+  const lane_mask<SG> mask = match_any<SG>(sg, reinterpret_cast<uintptr_t>(ptr));
+  const lane_mask<SG> bit = lane_mask<SG>(1) << sg.get_local_linear_id();
+  // number of work-items in the mask below the caller
+  const int rank = sycl::popcount(mask & (bit - 1));
   int res = 0;
-  unsigned lane_id = item.get_local_id(0) % warpSize;
-  if (lane_id == leader) {                 // leader does the update
+  if (rank == 0) {                         // leader does the update
     sycl::atomic_ref<int, 
        sycl::memory_order::relaxed,
        sycl::memory_scope::device,
        sycl::access::address_space::global_space> ao (*ptr);
     res = ao.fetch_add(sycl::popcount(mask));
   }
-  res = sycl::select_from_group(sg, res, leader); // get leader’s old value
-  return res + sycl::popcount(mask & ((1u << lane_id) - 1)); // compute old value
+  res = sycl::select_from_group(sg, res, sycl::ctz(mask)); // get leader's old value
+  return res + rank;                       // compute old value
 }
 
-void k(int *d, int s, sycl::nd_item<1> &item) {
-  int *ptr = d + item.get_local_id(0) % s;
-  atomicAggInc(ptr, item);
+template <int SG>
+void k(sycl::queue &q, sycl::nd_range<1> range, int *d, int s) {
+  q.parallel_for(range, [=](sycl::nd_item<1> item) [[sycl::reqd_sub_group_size(SG)]] {
+    int *ptr = d + item.get_local_id(0) % s;
+    atomicAggInc<SG>(ptr, item);
+  });
 }
 
 int main(int argc, char *argv[]) {
@@ -98,6 +91,17 @@ int main(int argc, char *argv[]) {
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
+  // use the largest supported sub-group size, 32 or 64
+  const auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
+  auto supported = [&](size_t n) {
+    return std::find(sg_sizes.begin(), sg_sizes.end(), n) != sg_sizes.end();
+  };
+  const int sg_size = supported(64) ? 64 : supported(32) ? 32 : 0;
+  if (sg_size == 0) {
+    printf("The device supports neither sub-group size 32 nor 64\n");
+    return 1;
+  }
+
   for (int ds = 32; ds >= 1; ds = ds / 2) {
 
     int *d_d, *h_d;
@@ -114,13 +118,10 @@ int main(int argc, char *argv[]) {
     auto start = std::chrono::steady_clock::now();
 
     for (int i = 0; i < repeat; i++) {
-      q.submit([&] (sycl::handler &cgh) {
-        cgh.parallel_for<class kernel>(
-          sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) 
-                         [[sycl::reqd_sub_group_size(warpSize)]] {
-          k(d_d, ds, item);
-        });
-      });
+      if (sg_size == 64)
+        k<64>(q, sycl::nd_range<1>(gws, lws), d_d, ds);
+      else
+        k<32>(q, sycl::nd_range<1>(gws, lws), d_d, ds);
     }
 
     q.wait();
