@@ -5,60 +5,39 @@
 // reference
 // https://stackoverflow.com/questions/59879285/whats-the-alternative-for-match-any-sync-on-compute-capability-6
 
-// increment the value at ptr by 1 and return the old value
-template<unsigned int WarpSize=32>
-__device__ int atomicAggInc(int* ptr) {
-  unsigned mask;
-#if __has_builtin(__match_any_sync)
-  unsigned long tmask = 0xFFFFFFFFFFFFFFFF;
-  mask = __match_any_sync(tmask, (unsigned long long)ptr);
-#else
-  for (int i = 0; i < WarpSize; i++){
-    unsigned long long tptr = __shfl((unsigned long long)ptr, i);
-    unsigned long my_mask = __ballot((tptr == (unsigned long long)ptr));
-    if (i == (threadIdx.x & (WarpSize-1))) mask = my_mask;
+// Return the mask of lanes that hold the same value as the calling lane.
+// The loop runs once per distinct value and every lane takes the same number of
+// iterations. __ballot() returns 64 bits for both wave sizes; the upper half is
+// zero for wave32.
+__device__ inline unsigned long long matchAny(unsigned long long value) {
+  unsigned long long mask = 0;
+  unsigned long long remaining = __ballot(1);
+  while (remaining) {
+    const int lane = __ffsll(remaining) - 1;
+    const bool same = __shfl(value, lane) == value;
+    const unsigned long long matched = __ballot(same);
+    if (same) mask = matched;
+    remaining &= ~matched;
   }
-#endif
-  int leader = __ffs(mask) - 1;  // select a leader
-  int res = 0;
-  unsigned lane_id = threadIdx.x % WarpSize;
-  if (lane_id == leader) {                 // leader does the update
-    res = atomicAdd(ptr, __popc(mask));
-  }
-  res = __shfl(res, leader);    // get leader’s old value
-  return res + __popc(mask & ((1 << lane_id) - 1)); //compute old value
+  return mask;
 }
 
-template<unsigned int WarpSize=64>
-__device__ int atomicAggInc2(int* ptr) {
-  unsigned long long mask;
-#if __has_builtin(__match_any_sync)
-  mask = __match_any_sync(0xFFFFFFFFFFFFFFFF, (unsigned long long)ptr);
-#else
-  for (int i = 0; i < WarpSize; i++){
-    unsigned long long tptr = __shfl((unsigned long long)ptr, i);
-    unsigned long my_mask = __ballot((tptr == (unsigned long long)ptr));
-    if (i == (threadIdx.x & (WarpSize-1))) mask = my_mask;
-  }
-#endif
-  int leader = __ffsll(mask) - 1;  // select a leader
+// increment the value at ptr by 1 and return the old value (wave32 and wave64)
+__device__ int atomicAggInc(int* ptr) {
+  const unsigned long long mask = matchAny((unsigned long long)ptr);
+  // number of lanes in the mask below the calling lane
+  const int rank = __mbcnt_hi((unsigned)(mask >> 32), __mbcnt_lo((unsigned)mask, 0));
   int res = 0;
-  unsigned lane_id = threadIdx.x % WarpSize;
-  if (lane_id == leader) {                 // leader does the update
+  if (rank == 0) {                          // leader does the update
     res = atomicAdd(ptr, __popcll(mask));
   }
-  res = __shfl(res, leader);    // get leader’s old value
-  return res + __popcll(mask & ((1UL << lane_id) - 1)); //compute old value
+  res = __shfl(res, __ffsll(mask) - 1);     // get leader's old value
+  return res + rank;                        // compute old value
 }
 
 __global__ void k(int *d, int s) {
   int *ptr = d + threadIdx.x % s;
   atomicAggInc(ptr);
-}
-
-__global__ void k2(int *d, int s) {
-  int *ptr = d + threadIdx.x % s;
-  atomicAggInc2(ptr);
 }
 
 int main(int argc, char* argv[]) {
@@ -71,9 +50,6 @@ int main(int argc, char* argv[]) {
   const int nBlocks = 65536;
   const int blockSize = 256;
 
-  int WarpSize;
-  hipDeviceGetAttribute(&WarpSize, hipDeviceAttributeWarpSize, 0);
-
   for (int ds = 32; ds >= 1; ds = ds / 2) {
     int *d_d, *h_d;
     h_d = new int[ds];
@@ -84,12 +60,8 @@ int main(int argc, char* argv[]) {
 
     auto start = std::chrono::steady_clock::now();
 
-    for (int i = 0; i < repeat; i++) {
-      if (WarpSize == 32)
-        k<<<nBlocks, blockSize>>>(d_d, ds);
-      else
-        k2<<<nBlocks, blockSize>>>(d_d, ds);
-    }
+    for (int i = 0; i < repeat; i++)
+      k<<<nBlocks, blockSize>>>(d_d, ds);
     hipDeviceSynchronize();
 
     auto end = std::chrono::steady_clock::now();
