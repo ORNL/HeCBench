@@ -265,7 +265,7 @@ static bool sym_eig(Backend& be, Mode mode, int n, Matrix& A,
   for (int j0 = ((n - 1) / nb) * nb; j0 >= 0; j0 -= nb) {
     const int b = std::min(nb, n - j0);
     Matrix Vb(V.begin() + at(0, j0), V.begin() + at(0, j0) + static_cast<size_t>(n) * b);
-    std::vector<double> T(b * b, 0.0);
+    std::vector<double> T(static_cast<size_t>(b) * b, 0.0);
     for (int k = 0; k < b; ++k) {
       T[k + k * b] = tau[j0 + k];
       std::vector<double> vtv(k, 0.0);
