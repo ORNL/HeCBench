@@ -1105,6 +1105,9 @@ Early results are shown [here](results/README.md)
 ### leukocyte  (opencl)
   Leukocyte in the Rodinia benchmark suite (http://lava.cs.virginia.edu/Rodinia/download_links.htm)
 
+### levmar (cuda, hip, omp, sycl)
+  Levenberg-Marquardt bundle adjustment with a Schur-complement reduced camera system and a blocked Cholesky solve (https://github.com/nvidia-isaac/cuVSLAM)
+
 ### lfib4 (cuda)
   Marsa-LFIB4 pseudorandom number generator (https://bitbucket.org/przemstp/gpu-marsa-lfib4/src/master/)
 
