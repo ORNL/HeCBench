@@ -460,7 +460,7 @@ __global__ void chol_diag(float* __restrict__ S, int n, int k0, int b, int* __re
   for (int k = 0; k < b; ++k) {
     if (tid == 0) {
       const float v = t[k][k];
-      if (!(v > 0.f) || !isfinite(v)) {
+      if (!(v > 0.f) || !std::isfinite(v)) {
         *chol_fail = 1;
         t[k][k] = 1.f;
       } else {
@@ -991,13 +991,14 @@ int main(int argc, char* argv[]) {
     HIP_CHECK(hipDeviceSynchronize());
     auto end = std::chrono::steady_clock::now();
 
+    HIP_CHECK(hipGetLastError());  // report failed kernel launches of this solve
+
     if (rep >= 0) {
       total_us += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-3;
       total_iters += iters_done;
       final_sq_err = cur.sq_err;
     }
   }
-  HIP_CHECK(hipGetLastError());
 
   const double avg_us = total_us / static_cast<double>(total_iters);
   const double init_rmse = std::sqrt(init_sq_err / (2.0 * nobs));
