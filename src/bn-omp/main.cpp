@@ -104,6 +104,11 @@ int main(int argc, char** argv) {
           printf("Check scores error: %f != %f (reference)\n", score, score_ref);
           break;
         }
+        if (memcmp(graph, graph_ref, sizeof(graph)) != 0) {
+          ok = false;
+          printf("Check graph error: parent sets differ from the reference\n");
+          break;
+        }
 
         ConCore();
   
@@ -158,6 +163,7 @@ int main(int argc, char** argv) {
         }
       } // endwhile
       printf("Find best graph time %lf (s)\n", findBestGraph_time * 1e-9);
+      printf("Check findBestGraph results: %s\n", ok ? "PASS" : "FAIL");
     }
   }
 
@@ -261,7 +267,7 @@ float findBestGraph(float *D_localscore,
     if (bestls > -99999999.f) {
 
       for (i = 0; i < bestpN; i++) {
-        if (bestparent[i] < node)
+        if (bestparent[i] <= node)
           graph[node][bestparent[i] - 1] = 1;
         else
           graph[node][bestparent[i]] = 1;

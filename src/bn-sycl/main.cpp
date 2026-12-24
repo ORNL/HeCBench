@@ -124,6 +124,11 @@ int main(int argc, char** argv) {
         printf("Check scores error: %f != %f (reference)\n", score, score_ref);
         break;
       }
+      if (memcmp(graph, graph_ref, sizeof(graph)) != 0) {
+        ok = false;
+        printf("Check graph error: parent sets differ from the reference\n");
+        break;
+      }
 
       ConCore();
 
@@ -179,6 +184,7 @@ int main(int argc, char** argv) {
     } // endwhile
 
     printf("Find best graph time %lf (s)\n", findBestGraph_time * 1e-9);
+    printf("Check findBestGraph results: %s\n", ok ? "PASS" : "FAIL");
   }
   free(LG);
   free(localscore);
@@ -245,11 +251,13 @@ float findBestGraph(sycl::queue &q, float *D_localscore, int *D_resP,
 
     q.submit([&] (sycl::handler &cgh) {
       sycl::local_accessor<float, 1> sinblock(sycl::range<1>(256), cgh);
+      sycl::local_accessor<int, 1> idxinblock(sycl::range<1>(256), cgh);
       cgh.parallel_for<class compute>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
         computeKernel(WORKLOAD, sizePerNode, D_localscore,
           D_parent, node, total, D_Score, D_resP,
-          sinblock.get_multi_ptr<sycl::access::decorated::no>().get(), item);
+          sinblock.get_multi_ptr<sycl::access::decorated::no>().get(),
+          idxinblock.get_multi_ptr<sycl::access::decorated::no>().get(), item);
       });
     });
 
@@ -281,7 +289,7 @@ float findBestGraph(sycl::queue &q, float *D_localscore, int *D_resP,
     if (bestls > -99999999.f) {
 
       for (i = 0; i < bestpN; i++) {
-        if (bestparent[i] < node)
+        if (bestparent[i] <= node)
           graph[node][bestparent[i] - 1] = 1;
         else
           graph[node][bestparent[i]] = 1;

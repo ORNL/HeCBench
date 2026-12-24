@@ -104,13 +104,14 @@ void computeKernel(const int taskperthr,
   #pragma omp target teams num_teams(blocknum) thread_limit(256)
   {
     float lsinblock[256];
+    int idxinblock[256];
     #pragma omp parallel 
     {
       const unsigned int tid = omp_get_thread_num();
       const unsigned int bid = omp_get_team_num();
       const unsigned int id = bid * 256 + tid;
 
-      int posN=1,i,index,t,tmp;
+      int posN=1,i,index,tmp;
       int pre[NODE_N]={0};
       int parN=0;
       int bestparent[4]={0},parent[5]={-1,-1,-1,-1,-1};
@@ -148,45 +149,27 @@ void computeKernel(const int taskperthr,
       }
 
       lsinblock[tid]=bestls;
+      idxinblock[tid]=tid;
 
       #pragma omp barrier
 
       for(i=128;i>=1;i/=2){
-
         if(tid<i){
-          if(lsinblock[tid+i]>lsinblock[tid]&&lsinblock[tid+i]<0){
+          // break ties in favor of the lower original thread id
+          if(lsinblock[tid+i]>lsinblock[tid] ||
+             (lsinblock[tid+i]==lsinblock[tid] && idxinblock[tid+i]<idxinblock[tid])){
             lsinblock[tid]=lsinblock[tid+i];
-            lsinblock[tid+i]=(float)(tid+i);
+            idxinblock[tid]=idxinblock[tid+i];
           }
-          else if(lsinblock[tid+i]<lsinblock[tid]&&lsinblock[tid]<0){
-            lsinblock[tid+i]=(float)tid;
-          }
-          else if(lsinblock[tid]>0&&lsinblock[tid+i]<0){
-            lsinblock[tid]=lsinblock[tid+i];
-            lsinblock[tid+i]=(float)(tid+i);
-          }
-          else if(lsinblock[tid]<0&&lsinblock[tid+i]>0){
-            lsinblock[tid+i]=(float)tid;
-          }
-
         }
         #pragma omp barrier
       }
 
-      #pragma omp barrier
-
       if(tid==0){
         D_Score[bid]=lsinblock[0];
-        t=0;
-        for(i=0;i<7&&t<128&&t>=0;i++){
-          t=(int)lsinblock[(int)powf(2.f,(float)i)+t];
-        }
-        lsinblock[0]=(float)t;
       }
 
-      #pragma omp barrier
-
-      if(tid==(int)lsinblock[0]){
+      if(tid==(unsigned int)idxinblock[0]){
         for(i=0;i<4;i++){
           D_resP[bid*4+i]=bestparent[i];
         }
