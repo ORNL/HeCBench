@@ -102,7 +102,10 @@ class GpuBackend {
     q.memcpy(dst, src, n * sizeof(double)).wait();
   }
   void axpby(size_t n, double a, const double* x, double b, double* y) {
-    q.parallel_for(sycl::range<1>(n), [=](sycl::id<1> i) { y[i] = a * x[i] + b * y[i]; });
+    q.parallel_for(sycl::nd_range<1>((n + 255) / 256 * 256, 256), [=](sycl::nd_item<1> item) {
+      const size_t i = item.get_global_id(0);
+      if (i < n) y[i] = a * x[i] + b * y[i];
+    });
   }
   bool has_vendor_emulation() const { return false; }
 
@@ -171,19 +174,28 @@ class GpuBackend {
     q.memset(expA, 0x80, M * sizeof(int));
     q.memset(expB, 0x80, N * sizeof(int));
     const int chunks = blocks(K, kScanChunk);
-    q.parallel_for(sycl::range<2>(chunks, M), [=](sycl::id<2> i) {
-      const int k0 = static_cast<int>(i[0]) * kScanChunk, k1 = std::min(K, k0 + kScanChunk);
+    const sycl::range<2> row_group(1, 256), chunk_group(1, 64);
+    q.parallel_for(sycl::nd_range<2>(sycl::range<2>(chunks, blocks(M, 256) * 256), row_group),
+                   [=](sycl::nd_item<2> item) {
+      const int row = static_cast<int>(item.get_global_id(1));
+      if (row >= M) return;
+      const int k0 = static_cast<int>(item.get_global_id(0)) * kScanChunk;
+      const int k1 = std::min(K, k0 + kScanChunk);
       double mx = 0.0;
       for (int k = k0; k < k1; ++k)
-        mx = sycl::fmax(mx, sycl::fabs(A[i[1] + static_cast<size_t>(k) * M]));
-      max_exponent(expA[i[1]], mx);
+        mx = sycl::fmax(mx, sycl::fabs(A[row + static_cast<size_t>(k) * M]));
+      max_exponent(expA[row], mx);
     });
-    q.parallel_for(sycl::range<2>(N, chunks), [=](sycl::id<2> i) {
-      const int k0 = static_cast<int>(i[1]) * kScanChunk, k1 = std::min(K, k0 + kScanChunk);
+    q.parallel_for(sycl::nd_range<2>(sycl::range<2>(N, blocks(chunks, 64) * 64), chunk_group),
+                   [=](sycl::nd_item<2> item) {
+      const size_t col = item.get_global_id(0);
+      const int k0 = static_cast<int>(item.get_global_id(1)) * kScanChunk;
+      if (k0 >= K) return;
+      const int k1 = std::min(K, k0 + kScanChunk);
       double mx = 0.0;
       for (int k = k0; k < k1; ++k)
-        mx = sycl::fmax(mx, sycl::fabs(B[k + i[0] * K]));
-      max_exponent(expB[i[0]], mx);
+        mx = sycl::fmax(mx, sycl::fabs(B[k + col * K]));
+      max_exponent(expB[col], mx);
     });
     split(true, M, K, ld, S, bits, A, expA, reinterpret_cast<uint64_t*>(sA));
     split(false, N, K, ld, S, bits, B, expB, reinterpret_cast<uint64_t*>(sB));
@@ -202,9 +214,13 @@ class GpuBackend {
                           sB + sizeB * (d - sa), ld, int8_t(0), beta, C32, M, offset);
         const int shift = 8 * d + 12;
         const bool init = first;
-        q.parallel_for(sycl::range<2>(N, M), [=](sycl::id<2> i) {
-          const size_t idx = i[1] + i[0] * M;
-          const int ea = expA[i[1]], eb = expB[i[0]];
+        q.parallel_for(sycl::nd_range<2>(sycl::range<2>(N, blocks(M, 256) * 256), row_group),
+                       [=](sycl::nd_item<2> item) {
+          const int row = static_cast<int>(item.get_global_id(1));
+          if (row >= M) return;
+          const size_t col = item.get_global_id(0);
+          const size_t idx = row + col * M;
+          const int ea = expA[row], eb = expB[col];
           double t = 0.0;
           if (ea != kNoExponent && eb != kNoExponent)
             t = sycl::ldexp(static_cast<double>(C32[idx]), ea + eb - shift);
