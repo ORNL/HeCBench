@@ -245,7 +245,7 @@ void computeKernel_ref(
     bestScore = -999999999999999.0f;
 
     for (int i = 0; i < 4; i++)
-        bestParents[i] = 0;
+        bestParents[i] = -1;
 
     // pre[1..posN-1] contains candidate parents.
     int pre[NODE_N] = {0};
@@ -261,30 +261,20 @@ void computeKernel_ref(
     // Enumerate all tasks.
     for (int task = 0; task < total; task++)
     {
-        int parent[5] = {-1, -1, -1, -1, -1};
+        int combination[4];
+        int encoded[5] = {0};
         int parN = 0;
 
-        H_findComb(parent, task, posN-1);
+        H_findComb(combination, task, posN-1);
 
-        // Convert combination indices into actual node ids.
-        for (parN = 0; parN < 4; parN++)
+        // Encode IDs only for indexing the score table, which omits node.
+        for (; parN < 4 && combination[parN] >= 0; ++parN)
         {
-            if (parent[parN] < 0)
-                break;
-
-            if (pre[parent[parN]] > node)
-                parent[parN] = pre[parent[parN]];
-            else
-                parent[parN] = pre[parent[parN]] + 1;
+            int parent = pre[combination[parN]];
+            encoded[parN + 1] = parent + (parent < node);
         }
 
-        // Insert leading 0 expected by D_findindex().
-        for (int t = parN; t > 0; --t)
-            parent[t] = parent[t - 1];
-
-        parent[0] = 0;
-
-        int index = H_findindex(parent, parN);
+        int index = H_findindex(encoded, parN);
         index += sizepernode * node;
 
         float score = localscore[index];
@@ -293,8 +283,9 @@ void computeKernel_ref(
         {
             bestScore = score;
 
+            // Return actual IDs so graph validation does not reuse device decoding.
             for (int t = 0; t < 4; t++)
-                bestParents[t] = parent[t + 1];
+                bestParents[t] = t < parN ? pre[combination[t]] : -1;
         }
     }
 }
@@ -332,27 +323,11 @@ float findBestGraph_ref(float* localscore)
             bestScore,
             bestParents);
 
-        // Determine number of parents selected.
-        int bestpN = 0;
-
-        for (int i = 0; i < 4; ++i)
-        {
-            if (bestParents[i] <= 0)
-                break;
-
-            ++bestpN;
-        }
-
         // Add edges to graph.
         if (bestScore > -99999999.0f)
         {
-            for (int i = 0; i < bestpN; ++i)
-            {
-                if (bestParents[i] < node)
-                    graph_ref[node][bestParents[i] - 1] = 1;
-                else
-                    graph_ref[node][bestParents[i]] = 1;
-            }
+            for (int i = 0; i < 4 && bestParents[i] >= 0; ++i)
+                graph_ref[node][bestParents[i]] = 1;
 
             score += bestScore;
         }

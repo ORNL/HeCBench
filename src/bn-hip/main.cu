@@ -260,7 +260,7 @@ float findBestGraph(float* D_localscore, int* D_resP, float* D_Score, bool *D_pa
     if (bestls > -99999999.f) {
 
       for (i = 0; i < bestpN; i++) {
-        if (bestparent[i] < node)
+        if (bestparent[i] <= node)
           graph[node][bestparent[i] - 1] = 1;
         else
           graph[node][bestparent[i]] = 1;
