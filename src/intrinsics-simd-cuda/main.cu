@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <chrono>
+#include "reference.h"
+#include "check.h"
 
 __global__
 void simd_intrinsics(const int n,
@@ -173,6 +175,16 @@ void simd_intrinsics(const int n,
   output[i] = r;
 }
 
+#define CUDA_CHECK(call)                                                       \
+  do {                                                                         \
+    cudaError_t err = (call);                                                  \
+    if (err != cudaSuccess) {                                                  \
+      fprintf(stderr, "CUDA error at %s:%d: %s\n", __FILE__, __LINE__,         \
+              cudaGetErrorString(err));                                        \
+      exit(1);                                                                 \
+    }                                                                          \
+  } while (0)
+
 int main(int argc, char* argv[])
 {
   if (argc != 3) {
@@ -193,29 +205,34 @@ int main(int argc, char* argv[])
 
   unsigned int *d_input, *d_output;
 
-  cudaMalloc((void**)&d_input, input_size_bytes);
-  cudaMemcpy(d_input, input, input_size_bytes, cudaMemcpyHostToDevice);
+  CUDA_CHECK(cudaMalloc((void**)&d_input, input_size_bytes));
+  CUDA_CHECK(cudaMemcpy(d_input, input, input_size_bytes, cudaMemcpyHostToDevice));
 
-  cudaMalloc((void**)&d_output, output_size_bytes);
-  cudaMemset(d_output, 0, output_size_bytes);
+  CUDA_CHECK(cudaMalloc((void**)&d_output, output_size_bytes));
+  CUDA_CHECK(cudaMemset(d_output, 0, output_size_bytes));
 
   const int grid = (n + 255) / 256;
   const int block = 256;
 
-  cudaDeviceSynchronize();
+  for (int i = 0; i < 100; i++) {
+    simd_intrinsics<<<grid, block>>>(n, d_input, d_output);
+  }
+  CUDA_CHECK(cudaGetLastError());
+  CUDA_CHECK(cudaDeviceSynchronize());
   auto start = std::chrono::steady_clock::now();
 
   for (int i = 0; i < repeat; i++) {
     simd_intrinsics<<<grid, block>>>(n, d_input, d_output);
   }
 
-  cudaDeviceSynchronize();
+  CUDA_CHECK(cudaGetLastError());
+  CUDA_CHECK(cudaDeviceSynchronize());
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average execution time of the SIMD intrinsics kernel: %f (us)\n",
          (time * 1e-3f) / repeat);
 
-  cudaMemcpy(output, d_output, output_size_bytes, cudaMemcpyDeviceToHost);
+  CUDA_CHECK(cudaMemcpy(output, d_output, output_size_bytes, cudaMemcpyDeviceToHost));
 
   unsigned int checksum = 0;
   for (int i = 0; i < n; i++) {
@@ -223,11 +240,40 @@ int main(int argc, char* argv[])
   }
   printf("Checksum = %x\n", checksum);
 
-  cudaFree(d_input);
-  cudaFree(d_output);
+  // check the kernel result
+  const int errors = reference::verify(n, input, output);
+
+  CUDA_CHECK(cudaFree(d_input));
+  CUDA_CHECK(cudaFree(d_output));
+
+  // check each intrinsic on boundary values and random values
+  const int check_n = 65536;
+  const size_t check_size_bytes = (size_t)check_n * reference::num_checks * sizeof(unsigned int);
+  const std::vector<unsigned int> check_input = reference::check_inputs(check_n);
+  std::vector<unsigned int> check_output((size_t)check_n * reference::num_checks);
+
+  CUDA_CHECK(cudaMalloc((void**)&d_input, check_input.size() * sizeof(unsigned int)));
+  CUDA_CHECK(cudaMemcpy(d_input, check_input.data(), check_input.size() * sizeof(unsigned int), cudaMemcpyHostToDevice));
+  CUDA_CHECK(cudaMalloc((void**)&d_output, check_size_bytes));
+  CUDA_CHECK(cudaMemset(d_output, 0, check_size_bytes));
+
+  check_intrinsics<<<(check_n + 255) / 256, 256>>>(check_n, d_input, d_output);
+  CUDA_CHECK(cudaGetLastError());
+
+  CUDA_CHECK(cudaMemcpy(check_output.data(), d_output, check_size_bytes, cudaMemcpyDeviceToHost));
+  const int wrong = reference::verify_each(check_n, check_input.data(), check_output.data());
+
+  printf("Kernel result: %d of %d elements wrong\n", errors, n);
+  printf("Intrinsics and predicates: %d of %d wrong\n", wrong, reference::num_checks);
+
+  const bool ok = (errors == 0 && wrong == 0);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  CUDA_CHECK(cudaFree(d_input));
+  CUDA_CHECK(cudaFree(d_output));
 
   free(input);
   free(output);
 
-  return 0;
+  return ok ? 0 : 1;
 }
