@@ -93,7 +93,7 @@ Each benchmark falls into a single category. While such classification is not ac
     daphne
 
 ### Bandwidth
-    allreduce, cmembench, babelstream, ccl, memcpy, memtest, p2p, pingpong, putget, randomAccess, reshapeKVCache, sdma, shmembench, storeKVCache, threadcpy, triad, vadd
+    allreduce, cmembench, babelstream, ccl, memcpy, memtest, p2p, p2p-sync, pingpong, putget, randomAccess, reshapeKVCache, sdma, shmembench, storeKVCache, threadcpy, triad, vadd
 
 ### Bioinformatics
     all-pairs-distance, bsw, ccs, cm, deredundancy, diamond, epistasis, extend2, frna, fsm, ga, gerbil, local-ht, logan, minibude, minimap2, nbnxm, nw, pcc, prna, sa, snake
@@ -1398,6 +1398,9 @@ Early results are shown [here](results/README.md)
 
 ### p2p (cuda)
   Simple peer-to-peer accesses (https://docs.nvidia.com/cuda/cuda-samples/index.html)
+
+### p2p-sync (cuda)
+  Round-trip latency of a 120-byte exchange between two GPUs using synchronization protocols (https://github.com/uccl-project/uccl)
 
 ### p4 (cuda)
   PointPillar post-processing (https://github.com/NVIDIA-AI-IOT/CUDA-PointPillars)
