@@ -1399,8 +1399,8 @@ Early results are shown [here](results/README.md)
 ### p2p (cuda)
   Simple peer-to-peer accesses (https://docs.nvidia.com/cuda/cuda-samples/index.html)
 
-### p2p-sync (cuda, hip, sycl)
-  Round-trip latency of a 120-byte exchange between two GPUs using five synchronization protocols (Counter, LL8, LL128, LL128-fenced, Sentinel), adapted from UCCL (https://github.com/uccl-project/uccl/tree/8632e80a4a70f311eabbbe0005d957fc1480fcf8/distml-course/01-gpu-communication/code)
+### p2p-sync (cuda)
+  Round-trip latency of a 120-byte exchange between two GPUs using synchronization protocols (https://github.com/uccl-project/uccl)
 
 ### p4 (cuda)
   PointPillar post-processing (https://github.com/NVIDIA-AI-IOT/CUDA-PointPillars)
