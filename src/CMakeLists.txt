@@ -41,6 +41,7 @@ set(HECBENCH_POC_BENCHMARKS
     idivide
     interleave
     inversek2j
+    inversek7j
     ising
     knn
     lebesgue

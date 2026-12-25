@@ -144,7 +144,7 @@ Each benchmark falls into a single category. While such classification is not ac
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
 
 ### Robotics
-    bha, bsc, inversek2j, rodrigues
+    bha, bsc, inversek2j, inversek7j, rodrigues
 
 
 # Run a benchmark
@@ -1011,6 +1011,9 @@ Early results are shown [here](results/README.md)
 
 ### inversek2j (cuda)
   The inverse kinematics for 2-joint arm (http://axbench.org/)
+
+### inversek7j (cuda)
+  Batched multi-seed damped-least-squares inverse kinematics for a 7-joint arm (https://github.com/nvidia-isaac/isaac-os)
 
 ### is (cuda)
   Integer sort (https://github.com/GMAP/NPB-GPU)
