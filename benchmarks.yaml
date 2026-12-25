@@ -1574,7 +1574,7 @@ intrinsics-cast:
 
 intrinsics-simd:
   categories: [algorithms]
-  models: [cuda]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 inversek2j:
