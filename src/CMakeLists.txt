@@ -320,6 +320,7 @@ set(HECBENCH_POC_BENCHMARKS
     overlap
     overlay
     p2p
+    p2p-sync
     p4
     pad
     page-rank

@@ -2380,6 +2380,14 @@ p2p:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+p2p-sync:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:LL8,120,)([0-9.]+)'
+    args: ["131072"]
+    timeout: 120
+
 p4:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
