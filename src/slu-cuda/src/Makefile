@@ -78,7 +78,7 @@ $(SLU_PATH)/nicslu/Makefile: $(SLU_PATH)/nicslu.tar.bz2
 	    [ ! -d $(SLU_PATH)/nicslu/source ]; then \
 		echo "Extracting NICSLU..."; \
 		rm -rf $(SLU_PATH)/nicslu; \
-		tar -xjf $(SLU_PATH)/nicslu.tar.bz2 -C $(SLU_PATH); \
+		tar --no-same-owner -xjf $(SLU_PATH)/nicslu.tar.bz2 -C $(SLU_PATH); \
 	fi
 
 $(SLU_PATH)/nicslu/lib/nicslu.a: $(SLU_PATH)/nicslu/Makefile

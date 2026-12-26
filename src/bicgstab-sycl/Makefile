@@ -77,7 +77,7 @@ clean:
 	rm -rf $(program) $(obj)
 
 ../data/bicgstab/TEM27623/TEM27623_M.mtx: ../data/bicgstab/TEM27623.tar.gz
-	tar -xzmf $< -C ../data/bicgstab
+	tar --no-same-owner -xzmf $< -C ../data/bicgstab
 
 run: $(program) ../data/bicgstab/TEM27623/TEM27623_M.mtx
 	$(LAUNCHER) ./$(program) ../data/bicgstab/TEM27623/TEM27623_M.mtx 100 0
