@@ -6,7 +6,9 @@
 // Double-buffering: at most two async copies are outstanding, so vmcnt(1) drains only the current tile's copy
 // while the next tile's copy keeps running during compute; vmcnt(0) handles the final tile.
 //  __builtin_amdgcn_s_barrier() replaces block.sync().
-// The async path assumes a wavefront size of 64 (checked at runtime), and tileSync is a straight port.
+// On targets with async global->LDS load instructions (e.g. gfx1250), the copy uses the compiler builtins
+// __builtin_amdgcn_global_load_async_to_lds_b32 and __builtin_amdgcn_{asyncmark,wait_asyncmark} instead.
+// tileSync is a straight port.
 //
 // Reference https://github.com/carlushuang/gcnasmhttps://github.com/carlushuang/gcnasm
 
@@ -30,7 +32,26 @@
 #define TILE 256 // elements per tile == threads per block
 #endif
 
-#define WAVE_SIZE 64
+#if __has_builtin(__builtin_amdgcn_global_load_async_to_lds_b32) && \
+    __has_builtin(__builtin_amdgcn_asyncmark) && \
+    __has_builtin(__builtin_amdgcn_wait_asyncmark)
+
+// Issue an asynchronous copy of in[tid] to lds[tid] and mark it as one group.
+__device__ __forceinline__ void async_copy(float *lds, const float *in, int tid) {
+    __builtin_amdgcn_global_load_async_to_lds_b32(
+        (__attribute__((address_space(1))) int *)(in + tid),
+        (__attribute__((address_space(3))) int *)(lds + tid),
+        0 /* offset */, 0 /* cache policy */);
+    __builtin_amdgcn_asyncmark(0 /* all stages */);
+}
+
+// Wait until at most 'cnt' async copies remain outstanding.
+template <int cnt>
+__device__ __forceinline__ void async_wait() {
+    __builtin_amdgcn_wait_asyncmark(cnt, 0 /* all stages */);
+}
+
+#else
 
 using int32x4_t = int32_t __attribute__((ext_vector_type(4)));
 using index_t = int;
@@ -70,6 +91,23 @@ __device__ __forceinline__ void vmcnt_fence() {
     asm volatile("s_waitcnt vmcnt(%0)" : : "n"(cnt) : "memory");
 }
 
+// Issue an asynchronous copy of in[tid] to lds[tid].
+__device__ __forceinline__ void async_copy(float *lds, const float *in, int tid) {
+    // LDS byte address of this wave's write region.
+    const int waveSize = __builtin_amdgcn_wavefrontsize();
+    const uint32_t ldsBase = (uint32_t)(uintptr_t)(lds + tid / waveSize * waveSize);
+    m0_set(__builtin_amdgcn_readfirstlane(ldsBase));
+    async_load_lds_dword(lds, make_buffer_resource(in), tid * (int)sizeof(float));
+}
+
+// Wait until at most 'cnt' async copies remain outstanding.
+template <int cnt>
+__device__ __forceinline__ void async_wait() {
+    vmcnt_fence<cnt>();
+}
+
+#endif
+
 // Compute-heavy transform applied to each element after it is staged in shared
 // memory. Enough work that hiding the global-load latency actually matters.
 __device__ __forceinline__ float heavy(float v, int numOps)
@@ -101,29 +139,19 @@ __global__ void tileSync(const float *in, float *out, int numTiles, int numOps)
 
 // Pipelined version: prefetch next tile with an async global->LDS copy while
 // computing the current tile. Two LDS buffers implement the double buffer, and
-// s_waitcnt vmcnt() tracks the in-flight copies: at most two copies are ever
-// outstanding, so waiting for vmcnt(1) drains only the CURRENT tile's copy
+// async_wait() tracks the in-flight copies: at most two copies are ever
+// outstanding, so async_wait<1>() drains only the CURRENT tile's copy
 // while the NEXT tile's copy keeps running during the compute.
 __global__ void tilePipelined(const float *in, float *out, int numTiles, int numOps)
 {
     __shared__ float s[2][TILE];
 
-    const int tid  = threadIdx.x;
-    const int wave = tid / WAVE_SIZE;
-
-    // LDS byte offset of the per-wave write region for each buffer.
-    const uint32_t waveOff = wave * WAVE_SIZE * (uint32_t)sizeof(float);
-    const uint32_t ldsBase[2] = {
-        (uint32_t)(uintptr_t)(&s[0][0]) + waveOff,
-        (uint32_t)(uintptr_t)(&s[1][0]) + waveOff,
-    };
+    const int tid = threadIdx.x;
 
     // Async copy for this block's first tile into buffer 0.
     int firstTile = blockIdx.x;
     if (firstTile < numTiles) {
-        m0_set(__builtin_amdgcn_readfirstlane(ldsBase[0]));
-        async_load_lds_dword(&s[0][0], make_buffer_resource(&in[firstTile * TILE]),
-                             tid * (int)sizeof(float));
+        async_copy(&s[0][0], &in[firstTile * TILE], tid);
     }
 
     int buf = 0;
@@ -133,15 +161,13 @@ __global__ void tilePipelined(const float *in, float *out, int numTiles, int num
 
         // Start loading the next tile into the other buffer.
         if (nextTile < numTiles) {
-            m0_set(__builtin_amdgcn_readfirstlane(ldsBase[nbuf]));
-            async_load_lds_dword(&s[nbuf][0], make_buffer_resource(&in[nextTile * TILE]),
-                                 tid * (int)sizeof(float));
+            async_copy(&s[nbuf][0], &in[nextTile * TILE], tid);
             // Two copies outstanding: wait until only the next one remains,
             // i.e. the current tile's copy has completed.
-            vmcnt_fence<1>();
+            async_wait<1>();
         } else {
             // Last tile for this block: only the current copy is outstanding.
-            vmcnt_fence<0>();
+            async_wait<0>();
         }
         __builtin_amdgcn_s_barrier();
 
@@ -162,14 +188,6 @@ int main(int argc, char **argv)
     const int numOps   = atoi(argv[2]); //200;
     const int iters    = atoi(argv[3]); //50;
     const int size     = numTiles * TILE;
-
-    int warpSize = 0;
-    CHECK_HIP(hipDeviceGetAttribute(&warpSize, hipDeviceAttributeWarpSize, 0));
-    if (warpSize != WAVE_SIZE) {
-        printf("This sample requires a wavefront size of %d (found %d). Exiting...\n",
-               WAVE_SIZE, warpSize);
-        return 1;
-    }
 
     int smCount = 0;
     CHECK_HIP(hipDeviceGetAttribute(&smCount, hipDeviceAttributeMultiprocessorCount, 0));
@@ -233,7 +251,7 @@ int main(int argc, char **argv)
 
     printf("Average kernel time over %d iterations:\n", iters);
     printf("  Synchronous (__syncthreads)      : %.4lf ms\n", syncTime * 1e-6);
-    printf("  Pipelined (async LDS + vmcnt)    : %.4lf ms\n", pipeTime * 1e-6);
+    printf("  Pipelined (async LDS copy)       : %.4lf ms\n", pipeTime * 1e-6);
     printf("  Speedup (sync / pipelined)       : %.3lfx\n", syncTime / pipeTime);
 
     CHECK_HIP(hipFree(d_in));
