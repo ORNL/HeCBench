@@ -1233,6 +1233,14 @@ gaussian:
     args: ["-q", "-t", "-s", "4096"]
     timeout: 300
 
+gbdt:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average split scoring time per tree: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1024", "128", "18", "250", "4", "100", "9766", "1024", "100"]
+    timeout: 300
+
 gc:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]

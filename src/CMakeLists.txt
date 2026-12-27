@@ -170,6 +170,7 @@ set(HECBENCH_POC_BENCHMARKS
     ga
     gabor
     gamma-correction
+    gbdt
     gc
     gd
     geam
