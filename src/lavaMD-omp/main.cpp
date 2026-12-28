@@ -7,6 +7,7 @@
 #include <chrono>
 #include "./util/num/num.h"
 #include "main.h"
+#include "../lavaMD-cuda/reference.h"
 
 int main(int argc, char *argv [])
 {
@@ -347,6 +348,9 @@ int main(int argc, char *argv [])
         g, fv_cpu[offset+g].v, fv_cpu[offset+g].x, fv_cpu[offset+g].y, fv_cpu[offset+g].z);
   }
 #endif
+
+  const bool ok = verify(box_cpu, rv_cpu, qv_cpu, fv_cpu, par_cpu.alpha, dim_cpu.number_boxes);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // dump results
 #ifdef OUTPUT

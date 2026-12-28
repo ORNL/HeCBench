@@ -78,7 +78,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp ../lavaMD-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 main.o:	main.cpp main.h kernel.sycl

@@ -6,6 +6,7 @@
 #include <sycl/sycl.hpp>
 #include "./util/num/num.h"
 #include "./main.h"
+#include "../lavaMD-cuda/reference.h"
 
 int main(  int argc, char *argv [])
 {
@@ -236,6 +237,9 @@ int main(  int argc, char *argv [])
 
   printf("Kernel execution time:\n"); 
   printf("%.12f s\n", ktime * 1e-9);
+
+  const bool ok = verify(box_cpu, rv_cpu, qv_cpu, fv_cpu, par_cpu.alpha, dim_cpu.number_boxes);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // dump results
 #ifdef OUTPUT
