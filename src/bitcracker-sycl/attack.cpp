@@ -830,7 +830,7 @@ void decrypt_vmk_with_mac(
     );
 
   if (condition) {
-    *found += 1;
+    *found = tid;
   }
 
 }
@@ -862,6 +862,7 @@ void attack(
     unsigned char* nonce,
     unsigned char* encryptedMAC,
     int gridBlocks,
+    const char *expected_pswd,
     sycl::queue &q)
 {
   try {
@@ -1088,6 +1089,8 @@ void attack(
       << "Total passwords evaluated: " << tot_num_read_pswd << std::endl;
     if (match == 1) std::cout << "Password found: " << printed_pswd << std::endl;
     else std::cout << "Password not found!\n";
+    if (expected_pswd != NULL)
+      std::cout << (match == 1 && strcmp(printed_pswd, expected_pswd) == 0 ? "PASS\n" : "FAIL\n");
     std::cout << "================================================\n";
 
     // close file
