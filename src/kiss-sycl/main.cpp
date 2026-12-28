@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <sycl/sycl.hpp>
 #include "kiss.h"
+#include "../kiss-cuda/reference.h"
 
 template <class T, class Rng>
 void kernel (T * const out, const std::uint64_t n, const std::uint32_t seed,
@@ -93,6 +94,11 @@ int main(int argc, char* argv[])
     {
       printf("%lu\n", data_h[i]);
     }
+
+    // the kernels use one random stream per thread
+    const std::uint64_t errors = verify(data_h, n, seed, 4096 * 256);
+    if (errors) printf("%lu of %lu values are wrong\n", errors, n);
+    printf("%s\n", errors ? "FAIL" : "PASS");
 
     sycl::free(data_h, q);
     sycl::free(data_d, q);
