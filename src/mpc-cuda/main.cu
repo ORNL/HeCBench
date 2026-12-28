@@ -424,6 +424,22 @@ int main(int argc, char *argv[])
     cudaMemcpy(output, d_out, outsize * sizeof(long), cudaMemcpyDeviceToHost);
     output[0] = (((long)insize) << 32) + (0x43504d00 - 1) + dim;
 
+    // round-trip verification via GPU decompression
+    cudaMemcpy(d_out, output, sizeof(long), cudaMemcpyHostToDevice);
+    cudaMemset(d_in, 0, insize * sizeof(long));
+    cudaMemset(d_offs, -1, blocks * sizeof(int));
+    MPCdecompress<<<blocks, TPB>>>(d_out, d_in, d_offs);
+    cudaDeviceSynchronize();
+    long* const decomp = new long[insize];
+    cudaMemcpy(decomp, d_in, insize * sizeof(long), cudaMemcpyDeviceToHost);
+    size_t errors = 0;
+    for (int i = 0; i < insize; i++) {
+      if (decomp[i] != input[i]) errors++;
+    }
+    delete [] decomp;
+    if (errors) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", errors ? "FAIL" : "PASS");
+
     name = "compression.txt";
 
   } else {

@@ -500,6 +500,50 @@ int main(int argc, char *argv[])
     q.memcpy(output, d_out, outsize * sizeof(long)).wait();
     output[0] = (((long)insize) << 32) + (0x43504d00 - 1) + dim;
 
+    // round-trip verification via GPU decompression
+    q.memcpy(d_out, output, sizeof(long));
+    q.memset(d_in, 0, insize * sizeof(long));
+    q.memset(d_offs, -1, blocks * sizeof(int)).wait();
+    if (WarpSize == 64) { 
+      q.submit([&](sycl::handler &cgh) {
+        sycl::local_accessor<int, 0> sm_start(cgh);
+        sycl::local_accessor<int, 0> sm_top(cgh);
+        sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
+        sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
+
+        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) {
+          MPCdecompress<64>(d_out, d_in, d_offs, item,
+                          sm_start, sm_top,
+                          sbuf1.get_multi_ptr<sycl::access::decorated::no>().get(),
+                          sbuf2.get_multi_ptr<sycl::access::decorated::no>().get());
+        });
+      }).wait();
+    } else {
+      q.submit([&](sycl::handler &cgh) {
+        sycl::local_accessor<int, 0> sm_start(cgh);
+        sycl::local_accessor<int, 0> sm_top(cgh);
+        sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
+        sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
+
+        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) {
+          MPCdecompress<32>(d_out, d_in, d_offs, item,
+                          sm_start, sm_top,
+                          sbuf1.get_multi_ptr<sycl::access::decorated::no>().get(),
+                          sbuf2.get_multi_ptr<sycl::access::decorated::no>().get());
+        });
+      }).wait();
+    }
+
+    long* const decomp = new long[insize];
+    q.memcpy(decomp, d_in, insize * sizeof(long)).wait();
+    size_t errors = 0;
+    for (int i = 0; i < insize; i++) {
+      if (decomp[i] != input[i]) errors++;
+    }
+    delete [] decomp;
+    if (errors) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", errors ? "FAIL" : "PASS");
+
     name = "compression.txt";
     
   } else {
