@@ -5,4 +5,5 @@ add_hecbench_benchmark(
     MODEL sycl
     SOURCES main.cpp
     CATEGORIES language
+    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../include"
 )
