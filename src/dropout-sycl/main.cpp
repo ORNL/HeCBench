@@ -11,6 +11,7 @@ namespace math_ns = oneapi::math;
 namespace math_ns = oneapi::mkl;
 #endif
 #include <sycl/sycl.hpp>
+#include "../dropout-cuda/reference.h"
 
 // philox generates 128 bits of randomness at a time.
 // Kernel uses this explicitly by putting suitably transformed result into float4
@@ -170,7 +171,7 @@ int main(int argc, char *argv[]) {
   uint8_t *mask_info = (uint8_t*) malloc (mask_size);
 
   for (int64_t i = 0; i < nelem; i++) {
-    self_info[i] = 0.1f;
+    self_info[i] = 0.1f * (i % 10 + 1);
   }
 
 #ifdef USE_GPU
@@ -202,6 +203,22 @@ int main(int argc, char *argv[]) {
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC1) %lf (s)\n", time * 1e-9f);
 
+  // verify the kernels with a probability that drops some of the elements
+  // (all elements are kept in the last iteration of the timed loops)
+  const float p_verify = 0.7f;
+  bool ok = true;
+  q.parallel_for(
+      sycl::nd_range<1>(grid_vec1 * dim_block, dim_block),
+      [=](sycl::nd_item<1> item) {
+        fused_dropout_kernel<float, float, unsigned int, uint8_t>(
+            d_self_info, d_ret_info, d_mask_info, nelem, p_verify,
+            rng_engine_inputs, item);
+      });
+  q.memcpy(ret_info, d_ret_info, ret_size);
+  q.memcpy(mask_info, d_mask_info, mask_size);
+  q.wait();
+  ok &= verify("VEC1", nelem, p_verify, self_info, ret_info, mask_info);
+
   start = std::chrono::steady_clock::now();
   for (int p = 1; p <= repeat; p++) {
     float pa = (float)p / repeat;
@@ -218,6 +235,18 @@ int main(int argc, char *argv[]) {
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC2) %lf (s)\n", time * 1e-9f);
 
+  q.parallel_for(
+      sycl::nd_range<1>(grid_vec2 * dim_block, dim_block),
+      [=](sycl::nd_item<1> item) {
+        fused_dropout_kernel_vec<float, float, unsigned int, uint8_t, 2>(
+            d_self_info, d_ret_info, d_mask_info, nelem, p_verify,
+            rng_engine_inputs, item);
+      });
+  q.memcpy(ret_info, d_ret_info, ret_size);
+  q.memcpy(mask_info, d_mask_info, mask_size);
+  q.wait();
+  ok &= verify("VEC2", nelem, p_verify, self_info, ret_info, mask_info);
+
   start = std::chrono::steady_clock::now();
   for (int p = 1; p <= repeat; p++) {
     float pa = (float)p / repeat;
@@ -233,6 +262,20 @@ int main(int argc, char *argv[]) {
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC4) %lf (s)\n", time * 1e-9f);
+
+  q.parallel_for(
+      sycl::nd_range<1>(grid_vec4 * dim_block, dim_block),
+      [=](sycl::nd_item<1> item) {
+        fused_dropout_kernel_vec<float, float, unsigned int, uint8_t, 4>(
+            d_self_info, d_ret_info, d_mask_info, nelem, p_verify,
+            rng_engine_inputs, item);
+      });
+  q.memcpy(ret_info, d_ret_info, ret_size);
+  q.memcpy(mask_info, d_mask_info, mask_size);
+  q.wait();
+  ok &= verify("VEC4", nelem, p_verify, self_info, ret_info, mask_info);
+
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   sycl::free(d_self_info, q);
   sycl::free(d_ret_info, q);

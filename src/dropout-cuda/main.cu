@@ -2,6 +2,7 @@
 #include <chrono>
 #include <utility>  // std::pair
 #include <cuda.h>
+#include "reference.h"
 #include <curand_kernel.h>
 
 // philox generates 128 bits of randomness at a time. 
@@ -168,7 +169,7 @@ int main(int argc, char* argv[]) {
   uint8_t *mask_info = (uint8_t*) malloc (mask_size);
 
   for (int64_t i = 0; i < nelem; i++) {
-    self_info[i] = 0.1f;
+    self_info[i] = 0.1f * (i % 10 + 1);
   }
 
   float *d_self_info;
@@ -192,6 +193,17 @@ int main(int argc, char* argv[]) {
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC1) %lf (s)\n", time * 1e-9f);
+
+  // verify the kernels with a probability that drops some of the elements
+  // (all elements are kept in the last iteration of the timed loops)
+  const float p_verify = 0.7f;
+  bool ok = true;
+  fused_dropout_kernel<float, float, unsigned int, uint8_t>
+    <<<grid_vec1, dim_block>>>(d_self_info, d_ret_info, d_mask_info,
+                               nelem, p_verify, rng_engine_inputs);
+  cudaMemcpy(ret_info, d_ret_info, ret_size, cudaMemcpyDeviceToHost);
+  cudaMemcpy(mask_info, d_mask_info, mask_size, cudaMemcpyDeviceToHost);
+  ok &= verify("VEC1", nelem, p_verify, self_info, ret_info, mask_info);
  
   start = std::chrono::steady_clock::now();
   for (int p = 1; p <= repeat; p++) {
@@ -205,6 +217,13 @@ int main(int argc, char* argv[]) {
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC2) %lf (s)\n", time * 1e-9f);
 
+  fused_dropout_kernel_vec<float, float, unsigned int, uint8_t, 2>
+    <<<grid_vec2, dim_block>>>(d_self_info, d_ret_info, d_mask_info,
+                               nelem, p_verify, rng_engine_inputs);
+  cudaMemcpy(ret_info, d_ret_info, ret_size, cudaMemcpyDeviceToHost);
+  cudaMemcpy(mask_info, d_mask_info, mask_size, cudaMemcpyDeviceToHost);
+  ok &= verify("VEC2", nelem, p_verify, self_info, ret_info, mask_info);
+
   start = std::chrono::steady_clock::now();
   for (int p = 1; p <= repeat; p++) {
     float pa = (float)p / repeat;
@@ -216,6 +235,15 @@ int main(int argc, char* argv[]) {
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total kernel execution time (VEC4) %lf (s)\n", time * 1e-9f);
+
+  fused_dropout_kernel_vec<float, float, unsigned int, uint8_t, 4>
+    <<<grid_vec4, dim_block>>>(d_self_info, d_ret_info, d_mask_info,
+                               nelem, p_verify, rng_engine_inputs);
+  cudaMemcpy(ret_info, d_ret_info, ret_size, cudaMemcpyDeviceToHost);
+  cudaMemcpy(mask_info, d_mask_info, mask_size, cudaMemcpyDeviceToHost);
+  ok &= verify("VEC4", nelem, p_verify, self_info, ret_info, mask_info);
+
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   cudaFree(d_self_info); 
   cudaFree(d_ret_info); 
