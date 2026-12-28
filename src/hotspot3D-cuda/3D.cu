@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cuda.h>
 #include "3D_helper.h"
+#include "reference.h"
 
 #define TOL      (0.001)
 #define STR_SIZE (256)
@@ -188,6 +189,7 @@ int main(int argc, char** argv)
   float acc = accuracy(tOut,answer,numRows*numCols*layers);
   printf("Device offloading time: %.3f (s)\n",time * 1e-9);
   printf("Root-mean-square error: %e\n",acc);
+  printf("%s\n", verify(acc) ? "PASS" : "FAIL");
 
   writeoutput(tOut,numRows,numCols,layers,ofile);
 
