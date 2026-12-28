@@ -14,7 +14,7 @@ CUDA_ARCH ?= sm_70
 HIP       = no
 HIP_ARCH  ?= gfx908
 # Use sycl_ext_oneapi_enqueue_functions (event-less kernel submission)
-ENQUEUE_FUNCTIONS = yes
+EVENTLESS_ENQUEUE = yes
 #GCC_TOOLCHAIN = "/auto/software/gcc/x86_64/gcc-9.1.0/"
 
 #===============================================================================
@@ -32,7 +32,7 @@ obj = $(source:.cpp=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -fsycl --gcc-toolchain=$(GCC_TOOLCHAIN)
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -I../include -fsycl --gcc-toolchain=$(GCC_TOOLCHAIN)
 
 ifeq ($(VENDOR), AdaptiveCpp)
     CFLAGS_TMP := $(CFLAGS)
@@ -67,8 +67,8 @@ ifeq ($(GPU),yes)
   CFLAGS +=-DUSE_GPU
 endif
 
-ifeq ($(ENQUEUE_FUNCTIONS),yes)
-  CFLAGS += -DUSE_ENQUEUE_FUNCTIONS
+ifeq ($(EVENTLESS_ENQUEUE),yes)
+  CFLAGS += -DUSE_EVENTLESS_ENQUEUE
 endif
 #===============================================================================
 # Targets to Build
@@ -77,7 +77,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp ../include/sycl_enqueue.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
