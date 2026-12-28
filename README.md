@@ -870,7 +870,7 @@ Early results are shown [here](results/README.md)
 ### gemv (cuda)
   Low-precision matrix-vector multiply functions (https://github.com/wangsiping97/FastGEMV)
 
-### gemvAWQ (cuda, hip, sycl)
+### gemvAWQ (cuda)
   Activation-aware Weight Quantization (AWQ) INT4 matrix-vector multiplication (https://github.com/NVIDIA/TensorRT-LLM)
 
 ### geodesic (opencl)
