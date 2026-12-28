@@ -177,6 +177,7 @@ set(HECBENCH_POC_BENCHMARKS
     gels
     gelu
     gemv
+    gemvAWQ
     ge-spmm
     gis
     gibbs

@@ -1279,6 +1279,14 @@ gemv:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+gemvAWQ:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average execution time of gemv kernel: )([0-9.+-e]+)(?: \(us\))'
+    args: ["16384", "16384", "1000"]
+    timeout: 300
+
 geodesic:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]

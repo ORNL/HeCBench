@@ -80,10 +80,6 @@ inline static void warp_reduce(float_t *psum,
       item.barrier(sycl::access::fence_space::local_space);
 };
 
-inline int make_divisible(int c, int divisor) {
-  return (c + divisor - 1) / divisor;
-}
-
 inline sycl::float2 half22float2(sycl::half2 val) {
     return val.convert<float, sycl::rounding_mode::automatic>();
 }
@@ -142,7 +138,6 @@ void gemv_kernel(const half_t *__restrict__ inputs,
         (item.get_local_id(2) % kThreadsNumPerTile) * kElemsPerThread;
     const int group_offset = act_k_offset / GroupSize;
 
-    // TODO: use make_divisible
     const uint32_t* blk_weight_ptr = weight + (size_t)blk_row_offset * IC / PACK_FACTOR;
     const half_t* scale_ptr = scales + blk_row_offset + thd_row_offset + group_offset * OC;
     const half_t* zeros_ptr = zeros + blk_row_offset + thd_row_offset + group_offset * OC;

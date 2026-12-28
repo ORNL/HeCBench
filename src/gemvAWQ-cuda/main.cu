@@ -80,10 +80,6 @@ __device__ __forceinline__ static void warp_reduce(float_t* psum, float (*out_sm
       __syncthreads();
 };
 
-__device__ __forceinline__ int make_divisible(int c, int divisor){
-  return (c + divisor - 1) / divisor;
-}
-
 __device__ __forceinline__
 float2 half22float2(half2 val) {
     return __half22float2(val);
@@ -144,7 +140,6 @@ __global__ void gemv_kernel(
                                + (threadIdx.x % kThreadsNumPerTile) * kElemsPerThread;
     const int group_offset = act_k_offset / GroupSize;
 
-    // TODO: use make_divisible
     const uint32_t* blk_weight_ptr = weight + (size_t)blk_row_offset * IC / PACK_FACTOR;
     const half_t* scale_ptr = scales + blk_row_offset + thd_row_offset + group_offset * OC;
     const half_t* zeros_ptr = zeros + blk_row_offset + thd_row_offset + group_offset * OC;
