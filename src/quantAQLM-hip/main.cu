@@ -20,6 +20,7 @@
 #include <iostream>
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
+#include "../quantAQLM-cuda/reference.h"
 
 inline int ceildiv(int a, int b) { return (a + b - 1) / b; }
 
@@ -145,8 +146,8 @@ int main() {
   // size of each input vector is 4096
   size_t input_size = b * 4096;
 
-  // weight matrix  X input vectors
-  size_t output_size = b * 12288 / 32;
+  // size of each output vector is 12288 (rows of the weight matrix)
+  size_t output_size = b * 12288;
 
   // weight matrix
   size_t rows = 512;  // 4096 / sizeof(int4)
@@ -210,7 +211,7 @@ int main() {
 
   for (int i = 0; i < b; ++i) {
     auto d_input_vec = d_input + 4096 * i;
-    auto d_output_vec = d_output + 12288/32 * i;
+    auto d_output_vec = d_output + 12288 * i;
     code1x16_matvec((void*)d_codes, (void*)d_input_vec,
                     (void*)d_output_vec, (void*)d_codebook,
                     prob_m, prob_k, codebook_a_sizes, codebook_stride);
@@ -220,8 +221,8 @@ int main() {
 
 #ifdef DEBUG
   for (int i = 0; i < b; ++i) {
-    auto h_output_vec = h_output + 12288/32 * i;
-    for (int j = 0; j < 12288/32; j++) {
+    auto h_output_vec = h_output + 12288 * i;
+    for (int j = 0; j < 12288; j++) {
       printf("row=%d col=%d val=%f\n", i, j, __half2float(h_output_vec[j]));
     }
   }
@@ -232,6 +233,10 @@ int main() {
   hipFree(d_codes);
   hipFree(d_codebook);
   //hipFree(d_scale);
+  const bool ok = verify(h_codes, h_codebook, h_input, h_output, b, prob_m, prob_k, 3,
+                         [](__half x) { return __half2float(x); });
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   free(h_input);
   free(h_output);
   free(h_codes);

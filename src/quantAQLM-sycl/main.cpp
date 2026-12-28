@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <sycl/sycl.hpp>
+#include "../quantAQLM-cuda/reference.h"
 
 inline int ceildiv(int a, int b) { return (a + b - 1) / b; }
 
@@ -153,8 +154,8 @@ int main() {
   // size of each input vector is 4096
   size_t input_size = b * 4096;
 
-  // weight matrix  X input vectors
-  size_t output_size = b * 12288 / 32;
+  // size of each output vector is 12288 (rows of the weight matrix)
+  size_t output_size = b * 12288;
 
   // weight matrix
   size_t rows = 512;  // 4096 / sizeof(int4)
@@ -225,7 +226,7 @@ int main() {
 
   for (int i = 0; i < b; ++i) {
     auto d_input_vec = d_input + 4096 * i;
-    auto d_output_vec = d_output + 12288/32 * i;
+    auto d_output_vec = d_output + 12288 * i;
     code1x16_matvec(q,
                     (void*)d_codes, (void*)d_input_vec,
                     (void*)d_output_vec, (void*)d_codebook,
@@ -236,8 +237,8 @@ int main() {
 
 #ifdef DEBUG
   for (int i = 0; i < b; ++i) {
-    auto h_output_vec = h_output + 12288/32 * i;
-    for (int j = 0; j < 12288/32; j++) {
+    auto h_output_vec = h_output + 12288 * i;
+    for (int j = 0; j < 12288; j++) {
       printf("row=%d col=%d val=%f\n", i, j, float(h_output_vec[j]));
     }
   }
@@ -249,6 +250,10 @@ int main() {
   sycl::free(d_codebook, q);
   //sycl::free(d_scale, q);
  
+  const bool ok = verify(h_codes, h_codebook, h_input, h_output, b, prob_m, prob_k, 3,
+                         [](sycl::half x) { return float(x); });
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   free(h_input);
   free(h_output);
   free(h_codes);
