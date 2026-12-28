@@ -5,6 +5,7 @@
 #include "OptionParser.h"
 #include <sycl/sycl.hpp>
 #include "S3D.h"
+#include "../s3d-cuda/reference.h"
 
 using namespace std;
 
@@ -401,6 +402,7 @@ void RunTest(string testName, sycl::queue &q, OptionParser &op)
           printf("\n");
   }
   printf("\n");
+  printf("%s\n", verify(host_wdot, n) ? "PASS" : "FAIL");
 
   free(host_t);
   free(host_p);

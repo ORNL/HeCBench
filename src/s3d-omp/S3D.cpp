@@ -4,6 +4,7 @@
 #include <sstream>
 #include "OptionParser.h"
 #include "S3D.h"
+#include "../s3d-cuda/reference.h"
 
 using namespace std;
 
@@ -65,7 +66,7 @@ void RunBenchmark(OptionParser &op)
   printf("Total time %lf secs \n", total_time * 1e-9);
 
   t1 = std::chrono::high_resolution_clock::now();
-  RunTest<float>("S3D-DP", op);
+  RunTest<double>("S3D-DP", op);
   t2 = std::chrono::high_resolution_clock::now();
   total_time = std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
   printf("Total time %lf secs \n", total_time * 1e-9);
@@ -153,7 +154,7 @@ void RunTest(string testName, OptionParser &op)
   {
     auto start = std::chrono::high_resolution_clock::now();
 
-    for (unsigned int i = 0; i < passes; i++)
+    for (unsigned int pass = 0; pass < passes; pass++)
     {
       //  ratt_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_t, gpu_rf, tconv);
 #pragma omp target teams distribute parallel for thread_limit(thrds2)
@@ -235,118 +236,79 @@ void RunTest(string testName, OptionParser &op)
       }
 
       //ratx2_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_c, gpu_rf, gpu_rb);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "ratx2.h"
-        }
       }
 
       //ratx4_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_c, gpu_rf, gpu_rb);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "ratx4.h"
-        }
       }
 
       //qssa_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_a);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "qssa.h"
-        }
       }
 
       //qssab_kernel <<< dim3(blks), dim3(thrds), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_a);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "qssab.h"
-        }
       }
       //qssa2_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_a);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "qssa2.h"
-        }
       }
 
       //  rdwdot_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot.h"
-        }
       }
 
       //  rdwdot2_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot2.h"
-        }
       }
 
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot3.h"
-        }
       }
 
       //rdwdot6_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot6.h"
-        }
       }
 
       //  rdwdot7_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot7.h"
-        }
       }
 
       //rdwdot8_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot8.h"
-        }
       }
 
       //  rdwdot9_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot9.h"
-        }
       }
 
       // rdwdot10_kernel <<< dim3(blks2), dim3(thrds2), 0, s1 >>> ( gpu_rf, gpu_rb, gpu_wdot, rateconv, gpu_molwt);
-#pragma omp target teams num_teams(n/thrds2) thread_limit(thrds2)
-      {
-#pragma omp parallel
-        {
+#pragma omp target teams distribute parallel for thread_limit(thrds2)
+      for (int i = 0; i < n; i++) {
 #include "rdwdot10.h"
-        }
       }
       // Approximately 10k flops per grid point (estimated by Ramanan)
     }
@@ -362,6 +324,7 @@ void RunTest(string testName, OptionParser &op)
       printf("\n");
   }
   printf("\n");
+  printf("%s\n", verify(WDOT, n) ? "PASS" : "FAIL");
 
   free(host_t);
   free(host_p);

@@ -6,6 +6,7 @@
 #include "cudacommon.h"
 #include "OptionParser.h"
 #include "S3D.h"
+#include "reference.h"
 #include "gr_base.h"
 #include "ratt.h"
 #include "ratt2.h"
@@ -291,6 +292,7 @@ void RunTest(string testName, OptionParser &op)
       printf("\n");
   }
   printf("\n");
+  printf("%s\n", verify(host_wdot, n) ? "PASS" : "FAIL");
 
   // Free host memory
   CUDA_SAFE_CALL(cudaFreeHost(host_t));
