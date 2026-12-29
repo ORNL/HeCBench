@@ -19,6 +19,7 @@
 #include <math.h>
 #include <chrono>
 #include "particles.h"
+#include "../particles-cuda/reference.h"
 
 // Simulation parameters
 const float timestep = 0.5f;                // Time slice for re-computation iteration
@@ -122,6 +123,10 @@ int main(int argc, char** argv)
 
   // configure grid 
   initGrid(hPos, hVel, params.particleRadius, params.particleRadius * 2.0f, numParticles);
+  float* initPos = (float*)malloc(numParticles * 4 * sizeof(float));
+  float* initVel = (float*)malloc(numParticles * 4 * sizeof(float));
+  memcpy(initPos, hPos, numParticles * 4 * sizeof(float));
+  memcpy(initVel, hVel, numParticles * 4 * sizeof(float));
 
   float4* dPos = (float4*)hPos;
   float4* dVel = (float4*)hVel;
@@ -191,6 +196,12 @@ int main(int argc, char** argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total execution time of %d loop iterations: %f (s)\n", iterations, time * 1e-9f);
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
+
+  #pragma omp target update from (dVel[0:numParticles], dPos[0:numParticles])
+  bool ok = verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, iterations);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
 #ifdef DEBUG
   // results should not differ much from those in CUDA SDK 5_Simulation/particles

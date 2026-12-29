@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cuda.h>
 #include "particles.h"
+#include "reference.h"
 
 #define MAX_EPSILON_ERROR 5.00f
 #define THRESHOLD         0.30f
@@ -121,6 +122,10 @@ int main(int argc, char** argv)
 
   // configure grid 
   initGrid(hPos, hVel, params.particleRadius, params.particleRadius * 2.0f, numParticles);
+  float* initPos = (float*)malloc(numParticles * 4 * sizeof(float));
+  float* initVel = (float*)malloc(numParticles * 4 * sizeof(float));
+  memcpy(initPos, hPos, numParticles * 4 * sizeof(float));
+  memcpy(initVel, hVel, numParticles * 4 * sizeof(float));
 
   float4* dPos;
   cudaMalloc((void**)&dPos, numParticles * sizeof(float4));
@@ -202,6 +207,13 @@ int main(int argc, char** argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total execution time of %d loop iterations: %f (s)\n", iterations, time * 1e-9f);
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
+
+  cudaMemcpy((float4*)hVel, dVel, numParticles * sizeof(float4), cudaMemcpyDeviceToHost);
+  cudaMemcpy((float4*)hPos, dPos, numParticles * sizeof(float4), cudaMemcpyDeviceToHost);
+  bool ok = verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, iterations);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
 #ifdef DEBUG
   // results should not differ much from those in CUDA SDK 5_Simulation/particles

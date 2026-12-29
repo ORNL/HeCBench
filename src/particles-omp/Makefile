@@ -52,7 +52,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cpp particles.h
+main.o: main.cpp particles.h ../particles-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 bitonicSort.o : bitonicSort.cpp bitonicSort_kernels.cpp particles.h

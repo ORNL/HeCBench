@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "particles.h"
+#include "../particles-cuda/reference.h"
 
 // Simulation parameters
 const float timestep = 0.5f;              // Time slice for re-computation iteration
@@ -122,6 +123,10 @@ int main(int argc, char** argv)
 
   // configure grid
   initGrid(hPos, hVel, params.particleRadius, params.particleRadius * 2.0f, numParticles);
+  float* initPos = (float*)malloc(numParticles * 4 * sizeof(float));
+  float* initVel = (float*)malloc(numParticles * 4 * sizeof(float));
+  memcpy(initPos, hPos, numParticles * 4 * sizeof(float));
+  memcpy(initVel, hVel, numParticles * 4 * sizeof(float));
 
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
@@ -199,6 +204,13 @@ int main(int argc, char** argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total execution time of %d loop iterations: %f (s)\n", iterations, time * 1e-9f);
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
+
+  q.memcpy(hVel, dVel, numParticles * sizeof(float4));
+  q.memcpy(hPos, dPos, numParticles * sizeof(float4)).wait();
+  bool ok = verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, iterations);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
 #ifdef DEBUG
   q.memcpy((float4*)hVel, dVel, numParticles * sizeof(float4));
