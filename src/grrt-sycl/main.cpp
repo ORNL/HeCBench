@@ -24,6 +24,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "constants.h"
+#include "../grrt-cuda/reference.h"
 
 #include "kernels.cpp"
 
@@ -95,6 +96,7 @@ int main()
   q.memcpy(Results, d_ResultsPixel, sizeof(double) * IMAGE_SIZE * IMAGE_SIZE * 3).wait();
 
   //save result to output
+  bool ok1 = verify_grrt(Results, VariablesIn, 1);
   fp=fopen("Output_task1.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta,  redshift)\n");
@@ -145,6 +147,8 @@ int main()
   sycl::free(d_VariablesIn, q);
   sycl::free(d_K2_tab, q);
 
+  bool ok2 = verify_grrt(Results, VariablesIn, 2);
+  printf("%s\n", (ok1 && ok2) ? "PASS" : "FAIL");
   fp=fopen("Output_task2.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta, Luminosity (erg/sec))\n");

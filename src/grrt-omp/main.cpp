@@ -25,6 +25,7 @@
 #include <chrono>
 #include <omp.h>
 #include "constants.h"
+#include "../grrt-cuda/reference.h"
 
 #include "kernels.cpp"
 
@@ -49,6 +50,7 @@ int main()
 
   // save output results in files
   double* Results;
+  bool ok1 = false;
   FILE *fp;
   Results = new double[IMAGE_SIZE * IMAGE_SIZE * 3];
 
@@ -81,6 +83,7 @@ int main()
   #pragma omp target update from (Results[0:IMAGE_SIZE* IMAGE_SIZE * 3])
 
   //save result to output
+  ok1 = verify_grrt(Results, VariablesIn, 1);
   fp=fopen("Output_task1.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta,  redshift)\n");
@@ -118,6 +121,8 @@ int main()
   #pragma omp target update from (Results[0:IMAGE_SIZE * IMAGE_SIZE * 3])
 }
 
+  bool ok2 = verify_grrt(Results, VariablesIn, 2);
+  printf("%s\n", (ok1 && ok2) ? "PASS" : "FAIL");
   fp=fopen("Output_task2.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta, Luminosity (erg/sec))\n");
