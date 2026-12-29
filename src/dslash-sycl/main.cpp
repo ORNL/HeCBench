@@ -8,7 +8,6 @@ unsigned int verbose=1;
 size_t       warmups=1;
 
 //--------------------------------------------------------------------------------
-#include <cassert>
   template<class T>
 bool almost_equal(T x, T y, double tol)
 {
@@ -112,16 +111,20 @@ int main(int argc, char **argv)
   }
   dslash_fn_field(src.data(), chkdst.data(), 1, fat.data(), lng.data(), 
       fatbck.data(), lngbck.data());
+  size_t errors = 0;
   for(size_t i = 0; i < even_sites_on_node; i++){
     for(int k = 0; k < 3; k++){
 #ifdef DEBUG
       std::cout << i << " " << k << " " << dst[i].c[k].real << " " << chkdst[i].c[k].real << " " <<
         dst[i].c[k].imag << " " << chkdst[i].c[k].imag << std::endl;
 #endif
-      assert(almost_equal<Real>(dst[i].c[k].real, chkdst[i].c[k].real, EPISON));
-      assert(almost_equal<Real>(dst[i].c[k].imag, chkdst[i].c[k].imag, EPISON));
+      if (!almost_equal<Real>(dst[i].c[k].real, chkdst[i].c[k].real, EPISON)) errors++;
+      if (!almost_equal<Real>(dst[i].c[k].imag, chkdst[i].c[k].imag, EPISON)) errors++;
     }
   }
+  if (errors > 0)
+    std::cout << errors << " values do not match the reference" << std::endl;
+  std::cout << (errors == 0 ? "PASS" : "FAIL") << std::endl;
 
   // calculate flops/s, etc.
   // each matrix vector multiply is 3*(12 mult + 12 add) = (36 mult + 36 add) = 72 ops
@@ -154,5 +157,5 @@ int main(int argc, char **argv)
   free(bck);
   free(fwd3);
   free(bck3);
-  return 0;
+  return errors == 0 ? 0 : 1;
 }
