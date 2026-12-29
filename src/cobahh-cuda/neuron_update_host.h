@@ -163,3 +163,15 @@ void neurongroup_stateupdater_host (
         _lio_33);
   }
 }
+
+// The host and device updates are both in single precision, and the update of n
+// is sensitive to rounding because terms divided by _lio_7 = -1e-6 nearly cancel.
+// The RMSE is about 1e-4 for a correct kernel.
+inline bool verify(double rmse)
+{
+  // NaN and infinity have all the exponent bits set
+  union { double d; unsigned long long u; } x;
+  x.d = rmse;
+  if (((x.u >> 52) & 0x7ff) == 0x7ff) return false;
+  return rmse <= 1e-3;
+}

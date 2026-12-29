@@ -48,7 +48,7 @@ int main(int argc, char* argv[])
   posix_memalign((void**)&not_refract, 1024,  N * sizeof(char));
 
   printf("initializing ... ");
-  for (int i = 1; i < N; i++) {
+  for (int i = 0; i < N; i++) {
     h_ge[i] = ge[i] = 0.15f + ((rand()%2 == 0) ? 0.1 : -0.1);
     h_gi[i] = gi[i] = 0.25f + ((rand()%2 == 0) ? 0.2 : -0.2);
     h_h[i]  =  h[i] = 0.35f + ((rand()%2 == 0) ? 0.3 : -0.3);
@@ -83,6 +83,7 @@ int main(int argc, char* argv[])
     rsme += (not_refract[i]-h_not_refract[i])*(not_refract[i]-h_not_refract[i]); 
   }
   printf("RSME = %lf\n", sqrt(rsme/N));
+  printf("%s\n", verify(sqrt(rsme/N)) ? "PASS" : "FAIL");
 
   free(ge);
   free(h_ge);
