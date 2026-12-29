@@ -24,6 +24,8 @@ struct StructureAtom {
   double sigma;  // units: A
 };
 
+#include "../henry-cuda/reference.h"
+
 // temperature, Kelvin
 const double T = 298.0; 
 
@@ -68,11 +70,11 @@ __device__ double compute(double x, double y, double z,
     const double boxlower = -boxupper;
 
     dx = (dx >  boxupper) ? dx-L : dx;
-    dx = (dx >  boxupper) ? dx-L : dx;
+    dx = (dx <= boxlower) ? dx+L : dx;
     dy = (dy >  boxupper) ? dy-L : dy;
-    dy = (dy <= boxlower) ? dy-L : dy;
-    dz = (dz <= boxlower) ? dz-L : dz;
-    dz = (dz <= boxlower) ? dz-L : dz;
+    dy = (dy <= boxlower) ? dy+L : dy;
+    dz = (dz >  boxupper) ? dz-L : dz;
+    dz = (dz <= boxlower) ? dz+L : dz;
 
     // compute inverse distance
     double rinv = 1.0 / sqrt(dx*dx + dy*dy + dz*dz);
@@ -246,6 +248,9 @@ int main(int argc, char *argv[]) {
   printf("Number of actual insertions: %d\n", ninsertions);
   printf("Number of times we called the device kernel: %d\n", ncycles);
   printf("Average kernel execution time %f (s)\n", (total_time * 1e-9) / ncycles);
+
+  printf("%s\n", verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
+                        L, R * T, KH) ? "PASS" : "FAIL");
 
   hipFree(d_structureAtoms);
   hipFree(d_boltzmannFactors);
