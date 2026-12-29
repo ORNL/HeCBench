@@ -73,6 +73,7 @@ $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
 %.o: %.cpp kurtosis.h \
+  ../kurtosis-cuda/reference.h \
   ../kurtosis-cuda/StoreElement.h \
   ../kurtosis-cuda/StoreTypedefs.h 
 	$(CC) $(CFLAGS) -c $< -o $@

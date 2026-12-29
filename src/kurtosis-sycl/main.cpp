@@ -12,6 +12,7 @@
 #include "StoreTypedefs.h"
 #include "StoreElement.h"
 #include "kurtosis.h"
+#include "reference.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 3) {
@@ -51,6 +52,8 @@ int main(int argc, char *argv[]) {
             << result->m2 << " "
             << result->m3 << " "
             << result->m4 << std::endl;
+
+  std::cout << (verify(elem, elemCount, *result) ? "PASS" : "FAIL") << std::endl;
 
   sycl::free(elem, q);
   delete result;
