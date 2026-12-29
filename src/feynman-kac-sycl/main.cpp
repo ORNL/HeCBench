@@ -94,6 +94,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "util.h"
+#include "../feynman-kac-cuda/reference.h"
 #include "kernel.h"
 
 int main ( int argc, char **argv )
@@ -195,6 +196,7 @@ int main ( int argc, char **argv )
   err = sqrt ( err / ( double ) ( n_inside ) );
   printf ( "\n" );
   printf ( "  RMS absolute error in solution = %e\n", err );
+  printf ( "%s\n", verify(err) ? "PASS" : "FAIL" );
   printf ( "\n" );
   printf ( "FEYNMAN_KAC_2D:\n" );
   printf ( "  Normal end of execution.\n" );
