@@ -57,7 +57,11 @@ int main(int argc, char* argv[])
   const int repeat = atoi(argv[1]);
 
   // performance evaluation after functional test is done
-  if (test()) return 1;
+  if (test()) {
+    std::cout << "FAIL" << std::endl;
+    return 1;
+  }
+  std::cout << "PASS" << std::endl;
 
   const int grids = 32 * 1024;
   const int blocks = 256;
