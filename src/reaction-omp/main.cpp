@@ -3,6 +3,7 @@
 #include <new>
 #include <omp.h>
 #include "util.h"
+#include "../reaction-cuda/reference.h"
 #include "kernels.cpp"
 
 int main(int argc, char* argv[]) {
@@ -44,6 +45,10 @@ int main(int argc, char* argv[]) {
   float* db = (float*) calloc (ncells, sizeof(float));
 
   build_input_central_cube(ncells, mx, my, mz, a, b, 1.0f, 0.0f, 0.5f, 0.25f, 0.05f);
+  float* init_a = new float[ncells];
+  float* init_b = new float[ncells];
+  memcpy(init_a, a, ncells * sizeof(float));
+  memcpy(init_b, b, ncells * sizeof(float));
 
 #pragma omp target data map (tofrom: a[0:ncells], b[0:ncells]) \
                         map (to: dx2[0:ncells], dy2[0:ncells], dz2[0:ncells], \
@@ -120,6 +125,11 @@ int main(int argc, char* argv[]) {
 }
   // output lowest and highest values
   stats(a, b, ncells);
+  bool ok = verify(a, b, init_a, init_b, mx, my, mz, timesteps, zeroflux,
+                   Da / (dx * dx), Db / (dx * dx), c1, c2, dt);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  delete [] init_a;
+  delete [] init_b;
 
   delete [] a;
   delete [] b;

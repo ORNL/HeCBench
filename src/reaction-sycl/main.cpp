@@ -3,6 +3,7 @@
 #include <new>
 #include <sycl/sycl.hpp>
 #include "util.h"
+#include "../reaction-cuda/reference.h"
 #include "kernels.cpp"
 
 int main(int argc, char* argv[]) {
@@ -37,6 +38,10 @@ int main(int argc, char* argv[]) {
   float* b = new float[ncells];
 
   build_input_central_cube(ncells, mx, my, mz, a, b, 1.0f, 0.0f, 0.5f, 0.25f, 0.05f);
+  float* init_a = new float[ncells];
+  float* init_b = new float[ncells];
+  memcpy(init_a, a, ncells * sizeof(float));
+  memcpy(init_b, b, ncells * sizeof(float));
 
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
@@ -270,6 +275,11 @@ int main(int argc, char* argv[]) {
 
   // output lowest and highest values
   stats(a, b, ncells);
+  bool ok = verify(a, b, init_a, init_b, mx, my, mz, timesteps, zeroflux,
+                   diffcon_a, diffcon_b, c1, c2, dt);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  delete [] init_a;
+  delete [] init_b;
 
   sycl::free(d_a, q);
   sycl::free(d_b, q);
