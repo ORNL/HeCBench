@@ -2,6 +2,7 @@
 //Functions for running black scholes using the analytic engine (from Quantlib) on the GPU
 
 #include <stdio.h>
+#include "../black-scholes-cuda/reference.h"
 #include <math.h>
 #include <chrono>
 #include <sycl/sycl.hpp>
@@ -333,11 +334,12 @@ void runBlackScholesAnalyticEngine(const int repeat)
     printf("Summation of output prices on GPU: %f\n", totResult);
     printf("Output price at index %d on GPU: %f\n\n", numVals/2, outputVals[numVals/2]);
 
+    float* outputValsCpu = (float*)malloc(numVals * sizeof(float));
     //run on CPU
     start = std::chrono::steady_clock::now();
     for (int numOption=0; numOption < numVals; numOption++)
     {
-      getOutValOptionCpu(values, outputVals, numOption, numVals);
+      getOutValOptionCpu(values, outputValsCpu, numOption, numVals);
     }
     end = std::chrono::steady_clock::now();
     double mtimeCpu = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
@@ -349,13 +351,16 @@ void runBlackScholesAnalyticEngine(const int repeat)
     totResult = 0.0f;
     for (int i=0; i<numVals; i++)
     {
-      totResult += outputVals[i];
+      totResult += outputValsCpu[i];
     }
 
     printf("Summation of output prices on CPU: %f\n", totResult);
-    printf("Output price at index %d on CPU: %f\n\n", numVals/2, outputVals[numVals/2]);
+    printf("Output price at index %d on CPU: %f\n\n", numVals/2, outputValsCpu[numVals/2]);
 
     printf("Speedup on GPU: %f\n", mtimeCpu / mtimeGpu);
+    bool ok = verify(outputVals, outputValsCpu, numVals);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    free(outputValsCpu);
 
     delete [] values;
     free(outputVals);
