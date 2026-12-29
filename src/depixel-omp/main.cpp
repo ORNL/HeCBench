@@ -5,6 +5,7 @@
 #include <random>
 #include <omp.h>
 #include "kernels.h"
+#include "../depixel-cuda/reference.h"
 
 int main(int argc, char** argv) {
 
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
 
   float sum = 0;
   float total_time = 0;
+  bool ok = true;
 
   #pragma omp target data map (alloc: img[0:size], tmp[0:size]) \
                           map (from: out[0:size])
@@ -66,6 +68,8 @@ int main(int argc, char** argv) {
                ((out[i] >> 24) & 0xff) / 256.f;
 
       sum += lsum / size;
+
+      ok &= verify((const float*)img, sizeof(float3) / sizeof(float), out, width, height);
     }
   }
 
@@ -73,6 +77,7 @@ int main(int argc, char** argv) {
          width, height, sum);
   printf("Average kernel time over %d iterations: %f (s)\n",
          repeat, total_time / repeat);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(out);
   free(img);
