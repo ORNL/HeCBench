@@ -86,6 +86,7 @@ gsl_rng *rnd;
 typedef struct {
   hipStream_t delete_stream;
   hipStream_t add_stream;
+  hipEvent_t delete_copy_event;
   myInt *d_in_delete;
   myInt *d_in_add;
   myInt *d_which_delete;
@@ -235,6 +236,7 @@ int main(int argc, char *argv[]) {
 
   hipStreamCreate(&(device.delete_stream));
   hipStreamCreate(&(device.add_stream));
+  hipEventCreateWithFlags(&(device.delete_copy_event), hipEventDisableTiming);
 
   size_temp = sizeof(myInt) * (3 + p + p * p + 2 * ee);
   hipMalloc((void **)&(device.d_in_delete), size_temp);
@@ -349,21 +351,16 @@ int main(int argc, char *argv[]) {
       globalMoveFlag = 0;
       modesList->UpdateList(globalBestState);
       nmodes++;
+      // Stop once every mode has been run. This check must come before the
+      // seedset lookup, and it must be identical for host and GPU builds.
+      if (nmodes > maxNmodes) {
+        break;
+      }
       gsl_rng_set(rnd, seedset[nmodes - 1]);
       k = 0;
       localBestScore = NEG_INF;
       globalBestScore = NEG_INF;
       featureList->FlushList(state);
-
-#ifndef USE_GPU
-      if (nmodes > maxNmodes) {
-        break;
-      }
-#else
-      if (nmodes > maxNmodes - 1) {
-        break;
-      }
-#endif
 
       if (nmodes <=
           TRY_EACH_INIT * N_INIT) // analyse prescribed starting points
@@ -505,6 +502,7 @@ int main(int argc, char *argv[]) {
   hipFree(device.d_in_delete);
   hipFree(device.d_which_add);
   hipFree(device.d_which_delete);
+  hipEventDestroy(device.delete_copy_event);
   hipStreamDestroy(device.delete_stream);
   hipStreamDestroy(device.add_stream);
   delete[] device.h_in_delete;
