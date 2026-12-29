@@ -45,7 +45,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cu kernel.h Makefile
+main.o: main.cu ../log2-cuda/reference.h kernel.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

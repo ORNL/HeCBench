@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <vector>
 #include <cmath>
+#include "reference.h"
 #include "kernel.h"
 
 int main(int argc, char* argv[]) {
@@ -94,6 +95,7 @@ int main(int argc, char* argv[]) {
 #endif
 
   std::cout << "-------------- SUMMARY (Device results):" << " --------------" << std::endl<<std::endl;
+  bool ok = (precision_count > 0);
   for (int i = 0; i < precision_count; ++i){
     std::cout << "----- Iterative approximation with " << precision[i] <<" bits of precision -----" << std::endl;
     float s = 0;
@@ -101,8 +103,11 @@ int main(int argc, char* argv[]) {
       s += (d_output_vals[i*inputs_size+j] - ref_vals[j]) * (d_output_vals[i*inputs_size+j] - ref_vals[j]);
     }
     s /= inputs.size();
-    std::cout << "RMSE : " << sqrtf(s) << std::endl;
+    float rmse = sqrtf(s);
+    std::cout << "RMSE : " << rmse << std::endl;
+    if (!verify_rmse(rmse, precision[i])) ok = false;
   }
+  std::cout << (ok ? "PASS" : "FAIL") << std::endl;
 
   return 0;
 }
