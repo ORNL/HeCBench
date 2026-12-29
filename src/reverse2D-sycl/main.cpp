@@ -2,9 +2,10 @@
 #include <stdlib.h>
 #include <random>
 #include "reverse.hpp"
+#include "../reverse2D-cuda/reference.h"
 
 template <typename T>
-void eval_case(sycl::queue &q, T* d_in, T* h_in, T* d_out, T* h_out, 
+bool eval_case(sycl::queue &q, T* d_in, T* h_in, T* d_out, T* h_out, 
                bool rowMajor, bool alongRows,
                int nrows, int ncols, const int repeat)
 {
@@ -21,17 +22,22 @@ void eval_case(sycl::queue &q, T* d_in, T* h_in, T* d_out, T* h_out,
     time += reverse(d_out, d_in, nrows, ncols, rowMajor, alongRows, q);
   printf("Average kernel execution time: %f (ms)\n", time * 1e-6f / repeat);
 
-#ifdef DEBUG
   q.memcpy(h_out, d_out, elem_size).wait();
+
+#ifdef DEBUG
   for (size_t i = 1; i <= matrix_size; i++) {
     printf("%d ", h_out[i-1]);
     if (i % ncols == 0) printf("\n");
   }
 #endif
+
+  const size_t errors = reverse_mismatches(h_out, h_in, nrows, ncols, rowMajor, alongRows);
+  if (errors) printf("%zu of %zu elements are wrong\n", errors, matrix_size);
+  return errors == 0;
 }
 
 template <typename T>
-void eval(sycl::queue &q, const int nrows, const int ncols, const int repeat)
+bool eval(sycl::queue &q, const int nrows, const int ncols, const int repeat)
 {
   const size_t matrix_size = (size_t)nrows * ncols;
   const size_t elem_size = sizeof(T) * matrix_size;
@@ -56,15 +62,18 @@ void eval(sycl::queue &q, const int nrows, const int ncols, const int repeat)
   }
  
   // specify the number of test cases
-  eval_case(q, d_in, h_in, d_out, h_out, true, true, nrows, ncols, repeat); 
-  eval_case(q, d_in, h_in, d_out, h_out, true, false, nrows, ncols, repeat); 
-  eval_case(q, d_in, h_in, d_out, h_out, false, true, nrows, ncols, repeat); 
-  eval_case(q, d_in, h_in, d_out, h_out, false, false, nrows, ncols, repeat); 
+  bool ok = true;
+  ok &= eval_case(q, d_in, h_in, d_out, h_out, true, true, nrows, ncols, repeat);
+  ok &= eval_case(q, d_in, h_in, d_out, h_out, true, false, nrows, ncols, repeat);
+  ok &= eval_case(q, d_in, h_in, d_out, h_out, false, true, nrows, ncols, repeat);
+  ok &= eval_case(q, d_in, h_in, d_out, h_out, false, false, nrows, ncols, repeat);
   
   free(h_in);
   free(h_out);
   sycl::free(d_in, q);
   sycl::free(d_out, q);
+
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -84,14 +93,17 @@ int main(int argc, char* argv[]) {
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
+  bool ok = true;
   printf("\nThe size of each matrix element is %zu byte\n", sizeof(unsigned char));
-  eval<unsigned char>(q, nrows, ncols, repeat);
+  ok &= eval<unsigned char>(q, nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(ushort));
-  eval<ushort>(q, nrows, ncols, repeat);
+  ok &= eval<ushort>(q, nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(uint));
-  eval<uint>(q, nrows, ncols, repeat);
+  ok &= eval<uint>(q, nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(ulong));
-  eval<ulong>(q, nrows, ncols, repeat);
+  ok &= eval<ulong>(q, nrows, ncols, repeat);
+
+  printf("\n%s\n", ok ? "PASS" : "FAIL");
 
   return 0;
 }
