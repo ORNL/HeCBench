@@ -20,6 +20,7 @@ void fire_transition(char* g_places, int* conflict_array, int tr,
 {
   int val1, val2, val3, to_update;
   int mark1, mark2;
+  int tag = (step << BLOCK_SIZE_BITS) | threadIdx.x;
 	
   to_update = 0;
   if (threadIdx.x<thd_thrd) 
@@ -33,7 +34,8 @@ void fire_transition(char* g_places, int* conflict_array, int tr,
       if ( (mark1>0) && (mark2>0) ) 
 	{
 	  to_update = 1;
-	  conflict_array[tr*N+tc] = step;
+	  // tag the transition with the step and the thread that fires it
+	  conflict_array[tr*N+tc] = tag;
 	}
     }
   __syncthreads();
@@ -42,9 +44,11 @@ void fire_transition(char* g_places, int* conflict_array, int tr,
     {
       // If there are conflicts, transitions on even/odd rows are 
       // kept when the step is even/odd
-      to_update = ((step & 0x01) == (tr & 0x01) ) || 
-	( (conflict_array[val1*N+val2]!=step) && 
-	  (conflict_array[val3*N+((val2==0)? N-1: val2-1)]!=step) );
+      // A transition selected by several threads is fired by one of them
+      to_update = (conflict_array[tr*N+tc] == tag) &&
+	( ((step & 0x01) == (tr & 0x01) ) ||
+	  ( ((conflict_array[val1*N+val2]>>BLOCK_SIZE_BITS)!=step) &&
+	    ((conflict_array[val3*N+((val2==0)? N-1: val2-1)]>>BLOCK_SIZE_BITS)!=step) ) );
     }
 
   // now update state
@@ -58,6 +62,11 @@ void fire_transition(char* g_places, int* conflict_array, int tr,
   if (to_update) 
     {
       g_places[val3*N+val2]++;  // the place below
+    }
+  __syncthreads();
+  // a separate step as two transitions may output to the same place
+  if (to_update)
+    {
       g_places[tr*N+(tc==N-1? 0: tc+1)]++; // the place on the right
     }
   __syncthreads();
@@ -81,6 +90,10 @@ void initialize_grid(int* g_places, int NSQUARE2, int seed)
       g_places[threadIdx.x+(loop_num<<BLOCK_SIZE_BITS)] = 0x01010101;
     }
 	
+  // clear the tags left by the previous trajectory
+  for (i=threadIdx.x; i<NSQUARE2; i+=BLOCK_SIZE)
+    g_places[(NSQUARE2>>2)+i] = 0;
+
   RandomInit(blockIdx.x+seed);
 }
 
@@ -154,7 +167,7 @@ void compute_reward_stat(int *__restrict__ g_places,
   i &= 0x0FF;
   loop_num *= BLOCK_SIZE; 
   // I do not know why loop_num<<=BLOCK_SIZE_BITS does not work
-  if (threadIdx.x <= i-1) 
+  if (threadIdx.x < i) // i can be zero and threadIdx.x is unsigned
     {
       data = g_places[threadIdx.x+loop_num];
 	    
