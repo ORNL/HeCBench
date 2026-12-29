@@ -31,6 +31,7 @@
 #include <chrono>
 #include <omp.h>
 #include "file.h"
+#include "../mriQ-cuda/reference.h"
 #include "computeQ.cpp"
 
 int main (int argc, char *argv[]) {
@@ -115,6 +116,9 @@ int main (int argc, char *argv[]) {
     auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
     printf("computeQ time: %f s\n", time * 1e-9f);
   }
+
+  bool ok = verify(Qr, Qi, x, y, z, kx, ky, kz, phiR, phiI, numX, numK);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   outputData(outputFileName, Qr, Qi, numX);
 

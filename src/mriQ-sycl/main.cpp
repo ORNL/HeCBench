@@ -31,6 +31,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "file.h"
+#include "../mriQ-cuda/reference.h"
 #include "computeQ.cpp"
 
 int main (int argc, char *argv[]) {
@@ -136,6 +137,9 @@ int main (int argc, char *argv[]) {
   sycl::free(z_d, q);
   sycl::free(Qr_d, q);
   sycl::free(Qi_d, q);
+
+  bool ok = verify(Qr, Qi, x, y, z, kx, ky, kz, phiR, phiI, numX, numK);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   outputData(outputFileName, Qr, Qi, numX);
 
