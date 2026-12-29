@@ -25,6 +25,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
 
   auto policy = oneapi::dpl::execution::make_device_policy(q);
 
+  bool ok = true;
+
   for (size_t segment_size = 16;
               segment_size <= 16384;
               segment_size = segment_size * 2) {
@@ -72,6 +74,7 @@ void segreduce (const size_t num_elements, const int repeat ) {
     }
 
     if (errors > 0) {
+      ok = false;
       printf("segmented reduction does not agree with the reference! %d "
              "errors!\n", errors);
     }
@@ -80,6 +83,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
     sycl::free(d_keys_out, q);
     delete[] h_out;
   }
+
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   delete[] h_in;
   delete[] h_keys;

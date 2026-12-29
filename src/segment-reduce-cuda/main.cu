@@ -17,6 +17,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
   cudaMalloc(&d_in, num_elements * sizeof(int));
   cudaMemcpy(d_in, h_in, num_elements * sizeof(int), cudaMemcpyHostToDevice);
 
+  bool ok = true;
+
   for (size_t segment_size = 16;
               segment_size <= 16384;
               segment_size = segment_size * 2) {
@@ -65,6 +67,7 @@ void segreduce (const size_t num_elements, const int repeat ) {
     }
 
     if (errors > 0) {
+      ok = false;
       printf("segmented reduction does not agree with the reference! %d "
              "errors!\n", errors);
     }
@@ -73,6 +76,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
     cudaFree(d_keys_out);
     delete[] h_out;
   }
+
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   delete[] h_in;
   delete[] h_keys;
