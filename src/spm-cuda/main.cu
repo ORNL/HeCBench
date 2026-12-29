@@ -5,6 +5,7 @@
 #include <math.h>
 #include <algorithm>
 #include <chrono>
+#include "reference.h"
 #include <cuda.h>
 
 #define NUM_THREADS 128
@@ -241,11 +242,14 @@ int main(int argc, char* argv[])
   printf("Device count: %d\n", count);
 
   count = 0;
-  spm_reference(M_h, vol_size, g_h, f_h, g_vol, f_vol, ivf_h, ivg_h, data_threshold_h);
+  unsigned char *ivf_ref = (unsigned char *)malloc(vol_size*sizeof(unsigned char));
+  unsigned char *ivg_ref = (unsigned char *)malloc(vol_size*sizeof(unsigned char));
+  bool *data_threshold_ref = (bool *)malloc(vol_size*sizeof(bool));
+  spm_reference(M_h, vol_size, g_h, f_h, g_vol, f_vol, ivf_ref, ivg_ref, data_threshold_ref);
   for(int i = 0; i < vol_size; i++)
   {
-    if (data_threshold_h[i]) {
-      hist_h[ivf_h[i]+ivg_h[i]*256] += 1;    
+    if (data_threshold_ref[i]) {
+      hist_h[ivf_ref[i]+ivg_ref[i]*256] += 1;    
       count++;
     }
   }
@@ -259,6 +263,12 @@ int main(int argc, char* argv[])
   }
   printf("Maximum difference %d\n", max_diff);
 
+  bool ok = verify(ivf_h, ivg_h, data_threshold_h, ivf_ref, ivg_ref, data_threshold_ref, vol_size);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  free(ivf_ref);
+  free(ivg_ref);
+  free(data_threshold_ref);
   free(hist_h);
   free(hist_d);
   free(ivf_h);
