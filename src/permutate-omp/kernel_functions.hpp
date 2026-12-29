@@ -97,12 +97,10 @@ void statistical_tests_kernel(
   const uint32_t num_block,
   const uint32_t num_thread)
 {
-  #pragma omp target teams num_teams(2*num_block) thread_limit(num_thread)
-  {
-    #pragma omp parallel 
-    {
-      uint32_t gid = omp_get_team_num();
-      uint32_t tid = omp_get_thread_num() + (gid % num_block) * num_thread;
+  #pragma omp target teams distribute parallel for collapse(2) thread_limit(num_thread)
+  for (uint32_t gid = 0; gid < 2*num_block; gid++) {
+    for (uint32_t lid = 0; lid < num_thread; lid++) {
+      uint32_t tid = lid + (gid % num_block) * num_thread;
 
       if ((gid / num_block) == 0) {
         double result1 = 0, result2 = 0;
@@ -435,13 +433,11 @@ void binary_statistical_tests_kernel(
   const uint32_t num_block,
   const uint32_t num_thread)
 {
-  #pragma omp target teams num_teams(4*num_block) thread_limit(num_thread)
-  {
-    #pragma omp parallel 
-    {
+  #pragma omp target teams distribute parallel for collapse(2) thread_limit(num_thread)
+  for (uint32_t gid = 0; gid < 4*num_block; gid++) {
+    for (uint32_t lid = 0; lid < num_thread; lid++) {
       double result1 = 0, result2 = 0, result3 = 0;
-      uint32_t gid = omp_get_team_num();
-      uint32_t tid = omp_get_thread_num() + (gid % num_block) * num_thread;
+      uint32_t tid = lid + (gid % num_block) * num_thread;
 
       if ((gid / num_block) == 0) {
         dev_test1(&result1, mean, Ndata, len, N, tid);

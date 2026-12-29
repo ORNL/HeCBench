@@ -18,6 +18,7 @@
  */
 
 #include "header.h"
+#include "reference.h"
 
 /**
  * @brief Identify evidence against the null hypothesis that the noise source is IID.
@@ -49,6 +50,7 @@ bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t nu
   /* perform 18 Statistical tests on the original data(input). */
   printf("Performing 19 statistical tests on the original data. \n");
   run_tests(results, dmean, dmedian, data, size, len);
+  compression(&results[18], data, len, size);
   print_original_test_statistics(results);
 
   /* perform 10,000 iterations in parallel on the GPU. */
@@ -109,6 +111,10 @@ bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t nu
   printf("End the permutation testing. \n\n");
   print_counters(counts);
   printf("Execution time of the permutation testing processed in the GPU : %.3f sec\n", gpu_runtime);
+
+  /* repeat the 18 statistical tests on the CPU for the same permutations */
+  bool ok = verify_counters(counts, results, dmean, dmedian, data, size, len, numparallel);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   return iidchk;
 }

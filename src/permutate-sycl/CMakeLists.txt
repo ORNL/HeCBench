@@ -18,6 +18,7 @@ add_hecbench_benchmark(
             ${INC_DIR}/bzip/huffman.cpp
             ${INC_DIR}/bzip/randtable.cpp
     CATEGORIES rng
+    LINK_LIBRARIES pthread
     INCLUDE_DIRS ${INC_DIR}
 
 )
