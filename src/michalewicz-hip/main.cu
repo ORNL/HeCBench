@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <random>
+#include "../michalewicz-cuda/reference.h"
 #include <hip/hip_runtime.h>
 
 __device__ __forceinline__
@@ -95,6 +96,8 @@ int main(int argc, char* argv[])
 
     hipMemcpy(&minValue, d_minValue, sizeof(float), hipMemcpyDeviceToHost);
     Error(minValue, dim);
+    double trueMin = dim == 2 ? -1.8013 : dim == 5 ? -4.687658 : dim == 10 ? -9.66015 : -1e300;
+    printf("%s\n", verify(minValue, values, n, dim, trueMin) ? "PASS" : "FAIL");
 
     hipFree(d_values);
     hipFree(d_minValue);

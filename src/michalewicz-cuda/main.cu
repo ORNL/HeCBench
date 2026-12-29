@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <random>
+#include "reference.h"
 #include <cuda.h>
 
 __device__ __forceinline__
@@ -113,6 +114,8 @@ int main(int argc, char* argv[])
 
     cudaMemcpy(&minValue, d_minValue, sizeof(float), cudaMemcpyDeviceToHost);
     Error(minValue, dim);
+    double trueMin = dim == 2 ? -1.8013 : dim == 5 ? -4.687658 : dim == 10 ? -9.66015 : -1e300;
+    printf("%s\n", verify(minValue, values, n, dim, trueMin) ? "PASS" : "FAIL");
 
     cudaFree(d_values);
     cudaFree(d_minValue);

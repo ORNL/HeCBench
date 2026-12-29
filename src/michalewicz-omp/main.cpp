@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <random>
+#include "../michalewicz-cuda/reference.h"
 #include <omp.h>
 
 #define min(a,b) (a) < (b) ? (a) : (b)
@@ -82,6 +83,8 @@ int main(int argc, char* argv[])
              dim, (time * 1e-3f) / repeat);
     }
     Error(minValue, dim);
+    double trueMin = dim == 2 ? -1.8013 : dim == 5 ? -4.687658 : dim == 10 ? -9.66015 : -1e300;
+    printf("%s\n", verify(minValue, values, n, dim, trueMin) ? "PASS" : "FAIL");
     free(values);
   }
 

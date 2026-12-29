@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <random>
+#include "../michalewicz-cuda/reference.h"
 #include <sycl/sycl.hpp>
 
 inline
@@ -99,6 +100,8 @@ int main(int argc, char* argv[])
 
     q.memcpy(&minValue, d_minValue, sizeof(float)).wait();
     Error(minValue, dim);
+    double trueMin = dim == 2 ? -1.8013 : dim == 5 ? -4.687658 : dim == 10 ? -9.66015 : -1e300;
+    printf("%s\n", verify(minValue, values, n, dim, trueMin) ? "PASS" : "FAIL");
 
     sycl::free(d_values, q);
     sycl::free(d_minValue, q);
