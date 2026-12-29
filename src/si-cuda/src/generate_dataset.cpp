@@ -145,13 +145,14 @@ boost::dynamic_bitset<> generateBitset(unsigned int universe,
 {
     boost::dynamic_bitset<> bitset(universe);
 
-    std::mt19937_64 gen(19937);
+    // keep the state between calls, or all the sets are identical
+    static std::mt19937_64 gen(19937);
 
     if (distribution == "uniform") {
         std::uniform_int_distribution<> ud(1, universe);
 
         for (unsigned int i = 0; i < iterations; ++i) {
-            bitset.set(std::round(ud(gen)));
+            bitset.set(ud(gen) - 1); // bits are numbered from zero
         }
     } else if (distribution == "normal") {
         std::normal_distribution<> nd(universe / 2, param);
@@ -170,7 +171,7 @@ boost::dynamic_bitset<> generateBitset(unsigned int universe,
         zipfian_int_distribution<unsigned int> zipf(p);
 
         for (unsigned int i = 0; i < iterations; ++i) {
-            bitset.set(zipf(gen));
+            bitset.set(zipf(gen) - 1);
         }
     }
 

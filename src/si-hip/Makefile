@@ -61,7 +61,7 @@ external/.stamp:
 	git -C external/progressbar checkout 7bfba0d22d19c41323aa35541618b6ebec9d737c
 	touch $@
 
-$(program): $(source) | external/.stamp
+$(program): $(source) ../si-cuda/include/reference.h | external/.stamp
 	$(CC) $(CFLAGS) $(source) -o $@ $(LDFLAGS)
 
 generate_dataset: src/generate_dataset.cpp | external/.stamp
