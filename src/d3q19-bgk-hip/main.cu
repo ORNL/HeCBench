@@ -100,7 +100,7 @@ void deallocate_data(lbm_vars *h_vars, lbm_vars *d_vars) {
   HANDLE_ERROR(hipFree(d_vars->r));
 }
 
-double run_benchmark(BoxCU &domain, lbm_vars h_vars, lbm_vars d_vars) {
+double run_benchmark(BoxCU &domain, lbm_vars h_vars, lbm_vars d_vars, bool &ok) {
 
   int N = domain.ny;
 
@@ -181,6 +181,7 @@ double run_benchmark(BoxCU &domain, lbm_vars h_vars, lbm_vars d_vars) {
           printf(": OK\n");
         }
         else {
+          ok = false;
           printf(": FAILED\nExpected the value %f\n", reference_energy);
         }
       }
@@ -211,12 +212,24 @@ int main(int argc, char* argv[]) {
 
   init_and_allocate_data(domain, &h_vars, &d_vars);
 
+  bool ok = true;
   double mlups[10];
   for (int i = 0; i < 10; ++i) {
-    mlups[i] = run_benchmark(domain, h_vars, d_vars);
+    mlups[i] = run_benchmark(domain, h_vars, d_vars, ok);
   }
 
   deallocate_data(&h_vars, &d_vars);
+
+  // The reference energy is only known for N = 102, so verify the kernels with that size
+  if (N != 102) {
+    printf("\nVerification with N = 102\n");
+    BoxCU ref_domain;
+    ref_domain.nx = ref_domain.ny = ref_domain.nz = 102;
+    init_and_allocate_data(ref_domain, &h_vars, &d_vars);
+    run_benchmark(ref_domain, h_vars, d_vars, ok);
+    deallocate_data(&h_vars, &d_vars);
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   printf("\nPerformance: MLUPS\n");
   for (int i = 0; i < 10; ++i) {
