@@ -22,6 +22,7 @@
 #include <string.h>
 #include <chrono>
 #include <hip/hip_runtime.h>
+#include "../nms-cuda/reference.h"
 
 #define MAX_DETECTIONS  4096
 #define N_PARTITIONS    32
@@ -268,6 +269,10 @@ int main(int argc, char *argv[])
   }
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
+
+  int errors = nms_mismatches((const float*) cpu_points, cpu_pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrongly kept or removed\n", errors);
+  printf("%s\n", errors ? "FAIL" : "PASS");
 
   hipFree(points);
   hipFree(nmsbitmap);

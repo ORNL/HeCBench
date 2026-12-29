@@ -23,6 +23,7 @@
 #include <string.h>
 #include <chrono>
 #include <omp.h>
+#include "../nms-cuda/reference.h"
 
 typedef struct { float x; float y; float z; float w; } float4 ;
 
@@ -252,6 +253,10 @@ int main(int argc, char *argv[])
   }
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
+
+  int errors = nms_mismatches((const float*) points, pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrongly kept or removed\n", errors);
+  printf("%s\n", errors ? "FAIL" : "PASS");
 
   free(points);
   free(pointsbitmap);
