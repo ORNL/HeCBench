@@ -27,6 +27,7 @@
 #include "kernel_prng.h"
 #include "kernel_metropolis.h"
 #include "kernel_reduction.h"
+#include "reference.h"
 
 int main(int argc, char **argv){
 
@@ -172,6 +173,7 @@ int main(int argc, char **argv){
   fprintf(fw, "trial  av  min max\n");
 
   long total_ktime = 0;
+  int nverify = 0;
 
   auto start = std::chrono::steady_clock::now();
 
@@ -312,6 +314,9 @@ int main(int argc, char **argv){
     printarrayfrag(aavex, ar, "aavex");
     printindexarrayfrag(aexE, arts, ar, "aexE");
 
+    // the replicas inserted below have not been simulated yet
+    nverify = ar;
+
     // update aT, R, ar after insertion
     insert_temps(aavex, aT, &R, &ar, ains);
 
@@ -329,6 +334,39 @@ int main(int argc, char **argv){
   printf("Total trial time %.2f secs\n", time * 1e-9);
 
   fclose(fw);
+
+  /* verify the energies of the replicas in the last trial, and then replay one
+     more sweep of every replica on the host */
+  bool ok = true;
+  int *hH = (int*) malloc (sizeof(int) * N);
+  int *s0 = (int*) malloc (sizeof(int) * N);
+  int *s1 = (int*) malloc (sizeof(int) * N);
+  uint64_t *r0 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  uint64_t *r1 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  uint64_t *rinc = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  cudaMemcpy(hH, dH, sizeof(int) * N, cudaMemcpyDeviceToHost);
+  for (int k = 0; k < nverify; ++k) {
+    float B = -2.0f/aT[atrs[k].i];
+    cudaMemcpy(s0, mdlat[k], sizeof(int) * N, cudaMemcpyDeviceToHost);
+    cudaMemcpy(r0, apcga[k], sizeof(uint64_t) * (N/4), cudaMemcpyDeviceToHost);
+    cudaMemcpy(rinc, apcgb[k], sizeof(uint64_t) * (N/4), cudaMemcpyDeviceToHost);
+    ok &= verify_energy(s0, hH, L, h, aexE[k]);
+    for (int alt = 0; alt < 2; ++alt) {
+      kernel_metropolis<<< mcgrid, mcblock >>>(N, L, mdlat[k], dH, h,
+          B, apcga[k], apcgb[k], alt);
+      cudaCheckErrors("verification: kernel metropolis");
+      cudaMemcpy(s1, mdlat[k], sizeof(int) * N, cudaMemcpyDeviceToHost);
+      cudaMemcpy(r1, apcga[k], sizeof(uint64_t) * (N/4), cudaMemcpyDeviceToHost);
+      ok &= verify_metropolis(s0, s1, hH, r0, r1, rinc, L, h, B, alt);
+    }
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(hH);
+  free(s0);
+  free(s1);
+  free(r0);
+  free(r1);
+  free(rinc);
   for(int i = 0; i < rpool; ++i) {
     cudaFree(mdlat[i]);
     cudaFree(apcga[i]);

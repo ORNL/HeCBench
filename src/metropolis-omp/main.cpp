@@ -27,6 +27,7 @@
 #include "kernel_prng.h"
 #include "kernel_metropolis.h"
 #include "kernel_reduction.h"
+#include "../metropolis-cuda/reference.h"
 
 int main(int argc, char **argv){
 
@@ -165,6 +166,7 @@ int main(int argc, char **argv){
   fprintf(fw, "trial  av  min max\n");
 
   long total_ktime = 0;
+  int nverify = 0;
 
   auto start = std::chrono::steady_clock::now();
 
@@ -284,6 +286,9 @@ int main(int argc, char **argv){
     printarrayfrag(aavex, ar, "aavex");
     printindexarrayfrag(aexE, arts, ar, "aexE");
 
+    // the replicas inserted below have not been simulated yet
+    nverify = ar;
+
     // update aT, R, ar after insertion
     insert_temps(aavex, aT, &R, &ar, ains);
 
@@ -301,6 +306,31 @@ int main(int argc, char **argv){
   printf("Total trial time %.2f secs\n", time * 1e-9);
 
   fclose(fw);
+
+  /* verify the energies of the replicas in the last trial, and then replay one
+     more sweep of every replica on the host */
+  bool ok = true;
+  int *s0 = (int*) malloc (sizeof(int) * N);
+  uint64_t *r0 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  #pragma omp target update from (dH[0:N])
+  for (int k = 0; k < nverify; ++k) {
+    float B = -2.0f/aT[atrs[k].i];
+    int *s1 = mdlat + k * N;
+    uint64_t *r1 = pcga + k * N/4;
+    uint64_t *rinc = pcgb + k * N/4;
+    #pragma omp target update from (s1[0:N], r1[0:N/4], rinc[0:N/4])
+    memcpy(s0, s1, sizeof(int) * N);
+    memcpy(r0, r1, sizeof(uint64_t) * (N/4));
+    ok &= verify_energy(s0, dH, L, h, aexE[k]);
+    for (int alt = 0; alt < 2; ++alt) {
+      kernel_metropolis(N, L, s1, dH, h, B, r1, rinc, alt);
+      #pragma omp target update from (s1[0:N], r1[0:N/4])
+      ok &= verify_metropolis(s0, s1, dH, r0, r1, rinc, L, h, B, alt);
+    }
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(s0);
+  free(r0);
 }
 
   free(T);

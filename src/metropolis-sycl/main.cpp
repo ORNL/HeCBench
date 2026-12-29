@@ -29,6 +29,7 @@
 #include "kernel_prng.h"
 #include "kernel_metropolis.h"
 #include "kernel_reduction.h"
+#include "../metropolis-cuda/reference.h"
 
 int main(int argc, char **argv) {
 
@@ -193,6 +194,7 @@ int main(int argc, char **argv) {
   fprintf(fw, "trial  av  min max\n");
 
   long total_ktime = 0;
+  int nverify = 0;
 
   auto start = std::chrono::steady_clock::now();
 
@@ -382,6 +384,9 @@ int main(int argc, char **argv) {
     printarrayfrag(aavex, ar, "aavex");
     printindexarrayfrag(aexE, arts, ar, "aexE");
 
+    // the replicas inserted below have not been simulated yet
+    nverify = ar;
+
     // update aT, R, ar after insertion
     insert_temps(aavex, aT, &R, &ar, ains);
 
@@ -399,6 +404,46 @@ int main(int argc, char **argv) {
   printf("Total trial time %.2f secs\n", time * 1e-9);
 
   fclose(fw);
+
+  /* verify the energies of the replicas in the last trial, and then replay one
+     more sweep of every replica on the host */
+  bool ok = true;
+  int *hH = (int*) malloc (sizeof(int) * N);
+  int *s0 = (int*) malloc (sizeof(int) * N);
+  int *s1 = (int*) malloc (sizeof(int) * N);
+  uint64_t *r0 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  uint64_t *r1 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  uint64_t *rinc = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
+  q.memcpy(hH, dH, sizeof(int) * N).wait();
+  for (int k = 0; k < nverify; ++k) {
+    float B = -2.0f/aT[atrs[k].i];
+    q.memcpy(s0, mdlat[k], sizeof(int) * N).wait();
+    q.memcpy(r0, apcga[k], sizeof(uint64_t) * (N/4)).wait();
+    q.memcpy(rinc, apcgb[k], sizeof(uint64_t) * (N/4)).wait();
+    ok &= verify_energy(s0, hH, L, h, aexE[k]);
+    for (int alt = 0; alt < 2; ++alt) {
+      q.submit([&](sycl::handler &cgh) {
+        sycl::local_accessor<site_t, 1> ss_acc(sycl::range<1>(sLx*sLy*sLz), cgh);
+        auto mdlat_k = mdlat[k];
+        auto apcga_k = apcga[k];
+        auto apcgb_k = apcgb[k];
+        cgh.parallel_for(sycl::nd_range<3>(mc_gws, mc_lws), [=](sycl::nd_item<3> item) {
+          kernel_metropolis(N, L, mdlat_k, dH, h, B, apcga_k, apcgb_k, alt, item,
+                            ss_acc.get_multi_ptr<sycl::access::decorated::no>().get());
+        });
+      }).wait();
+      q.memcpy(s1, mdlat[k], sizeof(int) * N).wait();
+      q.memcpy(r1, apcga[k], sizeof(uint64_t) * (N/4)).wait();
+      ok &= verify_metropolis(s0, s1, hH, r0, r1, rinc, L, h, B, alt);
+    }
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(hH);
+  free(s0);
+  free(s1);
+  free(r0);
+  free(r1);
+  free(rinc);
   for(int i = 0; i < rpool; ++i) {
     sycl::free(mdlat[i], q);
     sycl::free(apcga[i], q);
