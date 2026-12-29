@@ -47,7 +47,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): $(source) ../src/*.hpp Makefile
+$(obj): $(source) ../src/*.hpp ../src/reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

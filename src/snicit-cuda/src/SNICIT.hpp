@@ -4,6 +4,7 @@
 #include "cuda_error.hpp"
 #include "general.hpp"
 #include "kernel.hpp"
+#include "reference.h"
 
 namespace SNICIT_BEY{
 
@@ -635,6 +636,12 @@ void SNICIT::_infer() {
   auto _toc = std::chrono::steady_clock::now();
   auto duration = std::chrono::duration_cast<std::chrono::microseconds>(_toc - _tic).count();
   std::cout<<"[Total] finished inferring in "<<duration/1000.0<< "ms"<<std::endl;
+
+  SNICIT_Reference reference(weight_path, bias_path, num_hidden_neurons, num_layers,
+                             threshold, seed_size, num_classes, batch_size, is_cifar);
+  bool ok = verify(reference, Y_input, input_size, _dev_Y_output_whole, _dev_result_label,
+                   cnt[0], num_input, batch_size, num_classes);
+  std::cout<<(ok ? "PASS" : "FAIL")<<std::endl;
   
 }
 

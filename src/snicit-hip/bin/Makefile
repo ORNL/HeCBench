@@ -46,7 +46,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): $(source) ../src/*.hpp Makefile
+$(obj): $(source) ../src/*.hpp ../../snicit-cuda/src/reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

@@ -72,7 +72,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): $(source) ../src/*.hpp
+$(obj): $(source) ../src/*.hpp ../../snicit-cuda/src/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
