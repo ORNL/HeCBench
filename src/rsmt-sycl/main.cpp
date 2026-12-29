@@ -2,6 +2,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "utils.h"
+#include "../rsmt-cuda/reference.h"
 
 template <int WS, int WarpsPerBlock, int PinLimit>
 static 
@@ -611,6 +612,8 @@ int main(int argc, char* argv[])
   }
   printf("total wirelength: %ld\n", total_len);
   printf("total pins: %ld\n", total_pin);
+  bool ok = verify(idxin, xin, yin, idxout, xout, yout, edges, numnets);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // clean up
   free_memory(g, n);
