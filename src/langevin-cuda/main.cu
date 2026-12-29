@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include "reference.h"
 #include <chrono>
 #include <cuda.h>
 
@@ -148,6 +149,7 @@ int main(int argc, char* argv[]) {
     printf("%f ", sqrt(e[i]));
   }
   printf("\n");
+  printf("%s\n", verify(e, n) ? "PASS" : "FAIL");
 
   free(a);
   free(o);
