@@ -3,6 +3,7 @@
 //Contains main function for running bonds application on a GPU
 
 #include <stdio.h>
+#include "../bonds-cuda/reference.h"
 #include <stdlib.h>
 #include <chrono>
 #include <omp.h>
@@ -356,6 +357,8 @@ void runBoundsEngine(const int repeat)
     printf("Bond Forward Val: %f\n\n", resultsHost.bondForwardVal[numBonds/2]);
 
     printf("Speedup using GPU: %f\n", (timeCpu / 2) / (timeGpu / repeat) );
+    bool ok = verify(resultsFromGpu, resultsHost, numBonds);
+    printf("%s\n", ok ? "PASS" : "FAIL");
 
     free(resultsHost.dirtyPrice);
     free(resultsHost.accruedAmountCurrDate);
