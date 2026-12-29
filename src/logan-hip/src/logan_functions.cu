@@ -235,7 +235,13 @@ __global__ void extendSeedLGappedXDropOneDirectionGlobal(
     rows = offsetTarget[myId]-offsetTarget[myId-1]+1;
   }
 
-  if (rows == 1 || cols == 1) return;
+  if (rows == 1 || cols == 1) {
+    res[myId] = 0;
+    return;
+  }
+
+  // warpReduce() reads 2*WARP_DIM elements
+  if (n_threads == WARP_DIM) temp[myTId + WARP_DIM] = UNDEF;
 
   int minCol = 1;
   int maxCol = 2;
@@ -587,13 +593,13 @@ void extendSeedL(std::vector<SeedL> &seeds,
       dim = nSequencesLast;
 
     extendSeedLGappedXDropOneDirectionGlobal 
-      <<<dim, n_threads, n_threads*sizeof(short), stream_l[i]>>> (
+      <<<dim, n_threads, std::max(n_threads, 2*WARP_DIM)*sizeof(short), stream_l[i]>>> (
       seed_d_l[i], prefQ_d[i], prefT_d[i], EXTEND_LEFTL, XDrop,
       scoreLeft_d[i], offsetLeftQ_d[i], offsetLeftT_d[i],
       ant_len_left[i], ant_l[i], n_threads);
 
     extendSeedLGappedXDropOneDirectionGlobal
-      <<<dim, n_threads, n_threads*sizeof(short), stream_r[i]>>> (
+      <<<dim, n_threads, std::max(n_threads, 2*WARP_DIM)*sizeof(short), stream_r[i]>>> (
       seed_d_r[i], suffQ_d[i], suffT_d[i], EXTEND_RIGHTL, XDrop,
       scoreRight_d[i], offsetRightQ_d[i], offsetRightT_d[i],
       ant_len_right[i], ant_r[i], n_threads);

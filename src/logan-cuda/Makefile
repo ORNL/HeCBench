@@ -49,7 +49,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-src/main.o: src/main.cu src/logan.cuh Makefile
+src/main.o: src/main.cu src/logan.cuh src/reference.h Makefile
 	$(CC) $(CFLAGS) -c -dc $< -o $@
 
 src/seed.o: src/seed.cu src/seed.cuh Makefile
