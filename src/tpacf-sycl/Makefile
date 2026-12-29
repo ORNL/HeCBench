@@ -82,7 +82,7 @@ compute.o: compute.cpp model_io.cpp ACF_kernel.cpp histogram_kernel.cpp \
            ../tpacf-cuda/kernel.h args.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-main.o: main.cpp args.h ../tpacf-cuda/kernel.h 
+main.o: main.cpp ../tpacf-cuda/reference.h args.h ../tpacf-cuda/kernel.h 
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

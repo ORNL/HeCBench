@@ -27,6 +27,7 @@
 #include <chrono>
 #include "args.h"
 #include "kernel.h"
+#include "reference.h"
 
 #define d2r M_PI/180.0
 
@@ -98,6 +99,9 @@ int main(int argc, char* argv[])
   printf("DONE! after %f\n", timetemp);
 
   if(args.njk == 1) args.njk = 0; // # of jackknives should only be 1 if jackknife resampling is not to be used.
+
+  bool ok = verify(DD, binbs, args.data_name, args.ndpoints, tempnbins, zeroBin);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   write_results(DD, RR, DR, args.njk, tempnbins, args.bins_per_dec, args.min_angle, args.random_count, args.output_name);
 
