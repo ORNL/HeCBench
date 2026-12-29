@@ -305,14 +305,11 @@ int main(int argc, char **argv) {
       for(int k = 0; k < ar; ++k){
         /* launch reduction kernel for k-th replica */
         q.submit([&](sycl::handler &cgh) {
-          sycl::local_accessor<float, 1> shared_acc(sycl::range<1>(32), cgh);
-
           auto mdlat_k = mdlat[k];
 
           cgh.parallel_for(sycl::nd_range<3>(redenergy_gws, redenergy_lws),
-            [=](sycl::nd_item<3> item) [[sycl::reqd_sub_group_size(32)]] {
-            kernel_redenergy<float>(mdlat_k, L, dE + k, dH, h, item,
-                                    shared_acc.get_multi_ptr<sycl::access::decorated::no>().get());
+            [=](sycl::nd_item<3> item) {
+            kernel_redenergy<float>(mdlat_k, L, dE + k, dH, h, item);
           });
         });
         q.wait();

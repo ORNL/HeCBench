@@ -10,8 +10,6 @@
 
 #include "heap.h"
 
-#define WARPSIZE 32
-
 #ifndef BX
 #define BX  16
 #endif

@@ -27,7 +27,7 @@
 template < typename T >
 __inline__ __device__ float warp_reduce(T val)
 {
-  for (int offset = WARPSIZE >> 1; offset > 0; offset >>= 1)
+  for (int offset = warpSize >> 1; offset > 0; offset >>= 1)
     val += __shfl_down(val, offset);
   return val;
 }
@@ -36,10 +36,11 @@ __inline__ __device__ float warp_reduce(T val)
 template < typename T >
 __inline__ __device__ float block_reduce(T val)
 {
-  static __shared__ T shared[WARPSIZE];
+  // one element per warp; warpSize is 32 or 64 depending on the device
+  static __shared__ T shared[BX*BY*BZ/MIN_WARPSIZE];
   int tid = threadIdx.z * BY * BX + threadIdx.y * BX + threadIdx.x;
-  int lane = tid & (WARPSIZE-1);
-  int wid = tid/WARPSIZE;
+  int lane = tid & (warpSize-1);
+  int wid = tid/warpSize;
   val = warp_reduce<T>(val);
 
   if(lane == 0)
@@ -47,7 +48,7 @@ __inline__ __device__ float block_reduce(T val)
 
   __syncthreads();
 
-  val = (tid < (blockDim.x * blockDim.y * blockDim.z)/WARPSIZE) ? shared[lane] : 0;
+  val = (tid < (blockDim.x * blockDim.y * blockDim.z)/warpSize) ? shared[lane] : 0;
   if(wid == 0){
     val = warp_reduce<T>(val);
   }
