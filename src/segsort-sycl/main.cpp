@@ -184,6 +184,7 @@ int segsort(sycl::queue &q, index_t num_elements, bool keys_only = true) {
     if(key[i] != key_h[i]) cnt++;
   if(cnt != 0) printf("[NOT PASSED] checking keys: #err = %i (%4.2f%% #nnz)\n", cnt, 100.0*(double)cnt/num_elements);
   else printf("[PASSED] checking keys\n");
+  int errors = (cnt != 0);
 
   if(!keys_only)
   {
@@ -194,6 +195,7 @@ int segsort(sycl::queue &q, index_t num_elements, bool keys_only = true) {
       if(val[i] != val_h[i]) cnt++;
     if(cnt != 0) printf("[NOT PASSED] checking vals: #err = %i (%4.2f%% #nnz)\n", cnt, 100.0*(double)cnt/num_elements);
     else printf("[PASSED] checking vals\n");
+    errors += (cnt != 0);
   }
 
   sycl::free(key_d, q);
@@ -202,7 +204,7 @@ int segsort(sycl::queue &q, index_t num_elements, bool keys_only = true) {
   }
   sycl::free(seg_d, q);
 
-  return 0;
+  return errors;
 }
 
 int segsort_keys(sycl::queue &q, index_t num_elements)
@@ -228,10 +230,12 @@ int main()
 #endif
 
   printf("Running key only test\n");
-  segsort_keys(q, num_elements);
+  int errors = segsort_keys(q, num_elements);
 
   printf("\nRunning key-value test\n");
-  segsort_pairs(q, num_elements);
+  errors += segsort_pairs(q, num_elements);
+
+  printf("%s\n", errors == 0 ? "PASS" : "FAIL");
 
   return 0;
 }
