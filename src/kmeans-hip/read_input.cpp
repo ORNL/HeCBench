@@ -41,6 +41,7 @@
 #include <unistd.h>
 #include <iostream>
 #include "kmeans.h"
+#include "../kmeans-cuda/reference.h"
 
 /*---< usage() >------------------------------------------------------------*/
 void usage(char *argv0) {
@@ -192,6 +193,10 @@ int setup(int argc, char **argv) {
 	memcpy(features[0], buf, npoints*nfeatures*sizeof(float)); /* now features holds 2-dimensional array of features */
 	free(buf);
 
+	/* last memberships computed by the device and the centers used for them */
+	int   *membership   = (int*) malloc(npoints*sizeof(int));
+	float *used_centres = (float*) malloc(max_nclusters*nfeatures*sizeof(float));
+
 	/* ======================= core of the clustering ===================*/
 
 	auto start = std::chrono::steady_clock::now();
@@ -206,7 +211,9 @@ int setup(int argc, char **argv) {
 			&cluster_centres,		/* return: [best_nclusters][nfeatures] */  
 			&rmse,					/* Root Mean Squared Error */
 			isRMSE,					/* calculate RMSE */
-			nloops);				/* number of iteration for each number of clusters */		
+			nloops,					/* number of iteration for each number of clusters */
+			membership,				/* return: [npoints] */
+			used_centres);			/* return: [max_nclusters * nfeatures] */
 
 	auto end = std::chrono::steady_clock::now();
 	auto time = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
@@ -260,7 +267,19 @@ int setup(int argc, char **argv) {
 	}
 
 
+	/* =============== Verification of the last clustering =============== */
+	{
+		int k = (npoints < max_nclusters) ? npoints : max_nclusters;
+		bool ok = verify_membership(features, npoints, nfeatures, used_centres, k, membership);
+		if(isRMSE)
+			ok &= verify_rmse(features, npoints, nfeatures, cluster_centres, k,
+					rms_err(features, nfeatures, npoints, cluster_centres, k), rmse);
+		printf("%s\n", ok ? "PASS" : "FAIL");
+	}
+
 	/* free up memory */
+	free(membership);
+	free(used_centres);
 	free(features[0]);
 	free(features);    
 

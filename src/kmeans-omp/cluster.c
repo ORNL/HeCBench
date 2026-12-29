@@ -21,15 +21,14 @@ int cluster(int npoints,         /* number of data points */
             float ***cluster_centres, /* out: [best_nclusters][nfeatures] */
             float *min_rmse,     /* out: minimum RMSE */
             int	isRMSE,          /* calculate RMSE */
-            int	nloops           /* number of iteration for each number of clusters */
+            int	nloops,          /* number of iteration for each number of clusters */
+            int *membership,     /* out: [npoints] last memberships computed by the device */
+            float *used_centres  /* out: [max_nclusters * nfeatures] centers they were computed with */
            )
 {    
   int index = 0; /* number of iteration to reach the best RMSE */
-  int rmse;     /* RMSE for each clustering */
+  float rmse;   /* RMSE for each clustering */
   float delta;
-
-  /* current memberships of points  */
-  int *membership = (int*) malloc(npoints * sizeof(int));
 
   /* new memberships of points computed by the device */
   int *membership_OCL = (int*) malloc(npoints * sizeof(int));
@@ -50,7 +49,7 @@ int cluster(int npoints,         /* number of data points */
     int c = 0;  // for each cluster size, count the actual number of loop interations
 
     // copy the feature to a feature swap region
-    #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE) nowait
+    #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
     for (int tid = 0; tid < npoints; tid++) {
       for(int i = 0; i <  nfeatures; i++)
         feature_swap[i * npoints + tid] = feature[tid * nfeatures + i];
@@ -108,11 +107,13 @@ int cluster(int npoints,         /* number of data points */
       int loop = 0;
       do {
         delta = 0.0;
+        memcpy(used_centres, clusters[0], nclusters * nfeatures * sizeof(float));
 
         float* cluster = clusters[0];
         #pragma omp target data map(to: cluster[0:nclusters * nfeatures])
         #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
         for (int point_id = 0; point_id < npoints; point_id++) {
+          int index = 0;
           float min_dist=FLT_MAX;
           for (int i=0; i < nclusters; i++) {
             float dist = 0;
@@ -198,7 +199,6 @@ int cluster(int npoints,         /* number of data points */
 }
   free(membership_OCL);
   free(feature_swap);
-  free(membership);
 
   return index;
 }

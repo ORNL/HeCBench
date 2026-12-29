@@ -21,11 +21,13 @@ int cluster(int npoints,         /* number of data points */
             float ***cluster_centres, /* out: [best_nclusters][nfeatures] */
             float *min_rmse,     /* out: minimum RMSE */
             int	isRMSE,          /* calculate RMSE */
-            int	nloops           /* number of iteration for each number of clusters */
+            int	nloops,          /* number of iteration for each number of clusters */
+            int *membership,     /* out: [npoints] last memberships computed by the device */
+            float *used_centres  /* out: [max_nclusters * nfeatures] centers they were computed with */
            )
 {
   int index = 0; /* number of iteration to reach the best RMSE */
-  int rmse;     /* RMSE for each clustering */
+  float rmse;   /* RMSE for each clustering */
   float delta;
 
 #ifdef USE_GPU
@@ -33,9 +35,6 @@ int cluster(int npoints,         /* number of data points */
 #else
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
-
-  /* current memberships of points  */
-  int *membership = (int*) malloc(npoints * sizeof(int));
 
   /* new memberships of points computed by the device */
   int *membership_OCL = (int*) malloc(npoints * sizeof(int));
@@ -129,6 +128,7 @@ int cluster(int npoints,         /* number of data points */
       int loop = 0;
       do {
         delta = 0.0;
+        memcpy(used_centres, clusters[0], nclusters * nfeatures * sizeof(float));
 
         q.memcpy(d_clusters, clusters[0], nclusters * nfeatures * sizeof(float));
 
@@ -229,7 +229,6 @@ int cluster(int npoints,         /* number of data points */
   sycl::free(d_membership, q);
 
   free(membership_OCL);
-  free(membership);
 
   return index;
 }
