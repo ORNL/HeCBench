@@ -78,7 +78,8 @@ $(program): $(obj)
            kernel_normalize_weights.sycl  \
            kernel_cdf_u0.sycl  \
            kernel_fill_u.sycl  \
-           kernel_sum.sycl
+           kernel_sum.sycl  \
+           ../particlefilter-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

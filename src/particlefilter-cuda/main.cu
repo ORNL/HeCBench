@@ -6,6 +6,7 @@
 #include <math.h>
 #include <chrono>
 #include <cuda.h>
+#include "reference.h"
 
 #define BLOCK_X 16
 #define BLOCK_Y 16
@@ -295,8 +296,9 @@ int findIndex(float * CDF, int lengthCDF, float value) {
  * @param Nfr The number of frames
  * @param seed The seed array used for random number generation
  * @param Nparticles The number of particles to be used
+ * @param result The final particles and weights, for verification
  */
-int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, int Nparticles) {
+int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, int Nparticles, Particles & result) {
   int max_size = IszX * IszY*Nfr;
   //original particle centroid
   float xe = roundFloat(IszY / 2.0);
@@ -464,6 +466,7 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
   cudaMemcpy(arrayX, arrayX_GPU, Nparticles*sizeof(float), cudaMemcpyDeviceToHost);
   cudaMemcpy(arrayY, arrayY_GPU, Nparticles*sizeof(float), cudaMemcpyDeviceToHost);
   cudaMemcpy(weights, weights_GPU, Nparticles*sizeof(float), cudaMemcpyDeviceToHost);
+  cudaMemcpy(likelihood, likelihood_GPU, Nparticles*sizeof(float), cudaMemcpyDeviceToHost);
 
   cudaFree(likelihood_GPU);
   cudaFree(arrayX_GPU);
@@ -492,6 +495,11 @@ int particleFilter(unsigned char * I, int IszX, int IszY, int Nfr, int * seed, i
     ye += arrayY[x] * weights[x];
   }
   float distance = sqrt(pow((float) (xe - (int) roundFloat(IszY / 2.0)), 2) + pow((float) (ye - (int) roundFloat(IszX / 2.0)), 2));
+
+  result.x.assign(arrayX, arrayX + Nparticles);
+  result.y.assign(arrayY, arrayY + Nparticles);
+  result.l.assign(likelihood, likelihood + Nparticles);
+  result.w.assign(weights, weights + Nparticles);
 
   //Output results
   FILE *fid;
@@ -596,8 +604,11 @@ int main(int argc, char * argv[]) {
   videoSequence(I, IszX, IszY, Nfr, seed);
   auto stop = std::chrono::steady_clock::now();
 
+  const std::vector<int> seed0(seed, seed + Nparticles); // for verification
+
   //call particle filter
-  particleFilter(I, IszX, IszY, Nfr, seed, Nparticles);
+  Particles result;
+  particleFilter(I, IszX, IszY, Nfr, seed, Nparticles, result);
   auto end = std::chrono::steady_clock::now();
 
   auto vs_time = std::chrono::duration_cast<std::chrono::nanoseconds>(stop - start).count();
@@ -606,7 +617,9 @@ int main(int argc, char * argv[]) {
   printf("VIDEO SEQUENCE TOOK %f (s)\n", vs_time * 1e-9);
   printf("PARTICLE FILTER TOOK %f (s)\n", pf_time * 1e-9);
 
+  const bool ok = verify(result, I, IszX, IszY, Nfr, seed0, Nparticles);
+
   free(seed);
   free(I);
-  return 0;
+  return ok ? 0 : 1;
 }
