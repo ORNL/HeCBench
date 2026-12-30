@@ -20,6 +20,7 @@
 
 
 #define SEQ_LEN 33
+#define MATRIX_DIM 64 // rows and columns of the likelihood ratio matrix
 inline double firstRepeatOffsetProb(const double probMult, const int maxRepeatOffset) {
   if (probMult < 1 || probMult > 1)
     return (1 - probMult) / (1 - pow(probMult, (double)maxRepeatOffset));
@@ -75,7 +76,7 @@ int calcRepeatProbs(float *letterProbs,
       accu += foregroundProbs[idx1];
       foregroundProbs[idx1] = ( (f2f0 * foregroundProbs[idx1]) +
           (backgroundProb * pow_lkp[idx2]) ) *
-        likelihoodRatioMatrix[v0*size+v1];
+        likelihoodRatioMatrix[v0*MATRIX_DIM+v1];
     }
 
     backgroundProb = (backgroundProb * b2b) + (accu * f2b);
@@ -129,7 +130,7 @@ int calcRepeatProbs(float *letterProbs,
 
 
       const int v1 =  seqBeg[k-(i+1)];
-      const double f = foregroundProbs[i] * likelihoodRatioMatrix[v0*size+v1];
+      const double f = foregroundProbs[i] * likelihoodRatioMatrix[v0*MATRIX_DIM+v1];
 
       accu += pow_lkp[k_cap-(i+1)]*f;
       foregroundProbs[i] = c0 + f2f0 * f;
@@ -191,6 +192,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
     p += seqs.length(i);
   }
 
+  static_assert(size == MATRIX_DIM, "unexpected matrix size");
   double *probMat_device = NULL;
   posix_memalign((void**)&probMat_device, 1024, size*size*sizeof(double));
   for (int i = 0; i < size; i++)
@@ -224,7 +226,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   const int seqs_len = n;
 
   #pragma omp target data map(tofrom: s[0:total]) \
-                          map(to: likelihoodRatioMatrix[0:size*size], maskTable[0:size])
+                          map(to: likelihoodRatioMatrix[0:MATRIX_DIM*MATRIX_DIM], maskTable[0:size])
   {
     #pragma omp target teams distribute parallel for thread_limit(128)
     for (int gid = 0; gid < seqs_len; gid++) {
@@ -342,6 +344,9 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
   assert(hard_mask==true);
   const int n = seqs.get_length();
 
+  // on the device, before the CPU masks the sequences in place
+  unsigned char* seqs_device = masking.call_opt(seqs);
+
   printf("Timing the mask sequences on CPU...\n");
   Timer total;
   total.start();
@@ -365,14 +370,11 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
   message_stream << "Total time (maskSequences) on the CPU = " <<
     total.getElapsedTimeInMicroSec() / 1e6 << " s" << std::endl;
 
-  // on the device
-  unsigned char* seqs_device = masking.call_opt(seqs);
-
   printf("Verify the sequences...\n");
   unsigned char* p = seqs_device;
   int error = 0;
   for (int i = 0; i < n; i++) {
-    if (0 != strncmp((const char*)p, seqs.ptr(i), seqs.length(i))) {
+    if (0 != memcmp(p, seqs.ptr(i), seqs.length(i))) {
       printf("error at i=%d  length=%zu\n", i, seqs.length(i));
       printf("host=");
       char* s = seqs.ptr(i);
