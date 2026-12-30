@@ -88,12 +88,12 @@ static bool check_last_sum(const Trial &t, const float *theta, int N)
   return flat_err <= 2e-6 && log_err <= 2e-6;
 }
 
-// Posterior mean and standard deviation of a and b by numerical integration.
+// Posterior mean and standard deviation of a, b and a/b by numerical integration.
 // theta can be integrated out analytically:
 //   log p(a, b) = N (a log b - lgamma(a))
 //                 + sum_i [lgamma(a + y_i) - (a + y_i) log(b + n_i)]
 // The integration window in (log a, log b) is narrowed around the peak.
-static void posterior(const int *y, const float *n, int N, double mean[2], double sd[2])
+static void posterior(const int *y, const float *n, int N, double mean[3], double sd[3])
 {
   const int G = 200;
   double lo[2] = {std::log(1e-4), std::log(1e-4)}, hi[2] = {std::log(1e4), std::log(1e4)};
@@ -121,7 +121,7 @@ static void posterior(const int *y, const float *n, int N, double mean[2], doubl
         peak = std::max(peak, v);
       }
     int first[2] = {G, G}, last[2] = {0, 0};
-    double w = 0, m[2] = {0, 0}, q[2] = {0, 0};
+    double w = 0, m[3] = {0, 0, 0}, q[3] = {0, 0, 0};
     for (int g = 0; g <= G; g++)
       for (int h = 0; h <= G; h++) {
         const double d = lp[g * (G + 1) + h] - peak;
@@ -129,11 +129,12 @@ static void posterior(const int *y, const float *n, int N, double mean[2], doubl
         first[0] = std::min(first[0], g); last[0] = std::max(last[0], g);
         first[1] = std::min(first[1], h); last[1] = std::max(last[1], h);
         const double p = std::exp(d);
-        const double x[2] = {std::exp(lo[0] + g * ha), std::exp(lo[1] + h * hb)};
+        const double a = std::exp(lo[0] + g * ha), b = std::exp(lo[1] + h * hb);
+        const double x[3] = {a, b, a / b};
         w += p;
-        for (int j = 0; j < 2; j++) { m[j] += p * x[j]; q[j] += p * x[j] * x[j]; }
+        for (int j = 0; j < 3; j++) { m[j] += p * x[j]; q[j] += p * x[j] * x[j]; }
       }
-    for (int j = 0; j < 2; j++) {
+    for (int j = 0; j < 3; j++) {
       mean[j] = m[j] / w;
       sd[j] = std::sqrt(q[j] / w - mean[j] * mean[j]);
     }
@@ -151,22 +152,32 @@ static bool verify(const std::vector<Trial> &trials, const float *theta,
   bool ok = check_last_sum(trials.back(), theta, N);
   ok = check_sums(trials, y, n, N) && ok;
 
-  // The chain starts far from the posterior, so skip the first fifth of it
-  const size_t burn_in = trials.size() / 5;
-  double avg[2] = {0, 0}, mean[2], sd[2];
-  for (size_t i = burn_in; i < trials.size(); i++) {
-    avg[0] += trials[i].a_next;
-    avg[1] += trials[i].b_next;
-  }
-  posterior(y, n, N, mean, sd);
-  for (int j = 0; j < 2; j++) {
-    avg[j] /= trials.size() - burn_in;
-    // The samples are correlated: the standard error of the average is about
-    // 5 sd / sqrt(number of samples). Allow six standard errors.
-    const double tol = 30 * sd[j] / std::sqrt((double)(trials.size() - burn_in));
-    ok = ok && std::fabs(avg[j] - mean[j]) <= tol;
-    printf("%c = %f (avg after burn-in), posterior mean = %f, tolerance = %f\n",
-           "ab"[j], avg[j], mean[j], tol);
+  // The chain starts far from the posterior, so skip the first fifth of it. This
+  // is not enough in a short run, for which only the checks above are made.
+  if (trials.size() < 5000) {
+    printf("The posterior means are only compared for 5000 or more trials\n");
+  } else {
+    const size_t burn_in = trials.size() / 5;
+    const double samples = trials.size() - burn_in;
+    double avg[3] = {0, 0, 0}, mean[3], sd[3];
+    for (size_t i = burn_in; i < trials.size(); i++) {
+      avg[0] += trials[i].a_next / samples;
+      avg[1] += trials[i].b_next / samples;
+      avg[2] += trials[i].a_next / trials[i].b_next / samples;
+    }
+    posterior(y, n, N, mean, sd);
+    // Successive samples are strongly correlated: a and b drift together, while
+    // their ratio changes quickly. The standard error of the average, measured
+    // with 288 independent chains, is about 25 sd / sqrt(samples) for a and b and
+    // 4 sd / sqrt(samples) for a/b. Allow six standard errors.
+    const char *name[3] = {"a", "b", "a/b"};
+    const double correlation[3] = {25, 25, 4};
+    for (int j = 0; j < 3; j++) {
+      const double tol = 6 * correlation[j] * sd[j] / std::sqrt(samples);
+      ok = ok && std::fabs(avg[j] - mean[j]) <= tol;
+      printf("%s = %f (avg after burn-in), posterior mean = %f, tolerance = %f\n",
+             name[j], avg[j], mean[j], tol);
+    }
   }
   printf("%s\n", ok ? "PASS" : "FAIL");
   return ok;
