@@ -27,7 +27,7 @@ int work(int xmax, int workload)
 
   long long memory;
   int i,j;
-  int status;
+  int status = 0;
 
   //==========================================================
   //		DATA
@@ -118,18 +118,23 @@ int work(int xmax, int workload)
     read("../data/myocyte/params.txt", params[i], PARAMETERS, 1, 0);
   }
 
+  auto time3 = std::chrono::steady_clock::now();
+
+  // check one evaluation of the kernels and keep the initial values
   fp check_finavalu[EQUATIONS];
   fp check_com[3];
   master(0, y[0][0], params[0], check_finavalu, check_com, d_initvalu, d_finavalu, d_params, d_com);
   bool ok = myocyte_verify_master(check_finavalu, check_com, y[0][0], params[0], 0);
+  fp y0[EQUATIONS];
+  memcpy(y0, y[0][0], sizeof(y0));
 
-  auto time3 = std::chrono::steady_clock::now();
+  auto time3a = std::chrono::steady_clock::now();
 
   //==========================================================
   //	EXECUTION
   //==========================================================
 
-  for(i=0; i<workload; i++){
+  for(i=0; ok && i<workload; i++){
 
     status = solver(
         y[i],
@@ -145,7 +150,6 @@ int work(int xmax, int workload)
     if(status !=0){
       printf("STATUS: %d\n", status);
     }
-    ok &= myocyte_verify_solution(status, y[i][0], y[i][xmax]);
   }
 
   // print results to output.txt
@@ -158,7 +162,7 @@ int work(int xmax, int workload)
   }
 
   int k;
-  for(i=0; i<workload; i++){
+  for(i=0; ok && i<workload; i++){
     fprintf(pFile, "WORKLOAD %d:\n", i);
     for(j=0; j<(xmax+1); j++){
       fprintf(pFile, "\tTIME %d:\n", j);
@@ -171,6 +175,11 @@ int work(int xmax, int workload)
   fclose (pFile);
 
   auto time4 = std::chrono::steady_clock::now();
+
+  // all instances have the same initial values; the last one is checked
+  if (ok) ok = myocyte_verify_solution(status, y0, y[workload-1], x[workload-1], xmax, params[workload-1]);
+
+  auto time4a = std::chrono::steady_clock::now();
 
   //========================================================
   //	DEALLOCATION
@@ -213,9 +222,9 @@ int work(int xmax, int workload)
   auto etime1 = std::chrono::duration_cast<std::chrono::nanoseconds>(time1 - time0).count();
   auto etime2 = std::chrono::duration_cast<std::chrono::nanoseconds>(time2 - time1).count();
   auto etime3 = std::chrono::duration_cast<std::chrono::nanoseconds>(time3 - time2).count();
-  auto etime4 = std::chrono::duration_cast<std::chrono::nanoseconds>(time4 - time3).count();
-  auto etime5 = std::chrono::duration_cast<std::chrono::nanoseconds>(time5 - time4).count();
-  auto etime6 = std::chrono::duration_cast<std::chrono::nanoseconds>(time5 - time0).count();
+  auto etime4 = std::chrono::duration_cast<std::chrono::nanoseconds>(time4 - time3a).count();
+  auto etime5 = std::chrono::duration_cast<std::chrono::nanoseconds>(time5 - time4a).count();
+  auto etime6 = std::chrono::duration_cast<std::chrono::nanoseconds>(time5 - time0 - (time3a - time3) - (time4a - time4)).count();
 
   printf("Time spent in different stages of the application:\n");
   printf("%.12f s, %.12f %% : SETUP VARIABLES\n", 

@@ -17,9 +17,9 @@ int kernel_wrapper(
 
   //  VARIABLES
 
-  double timecopyin;
-  double timekernel;
-  double timecopyout;
+  double timecopyin = 0;
+  double timekernel = 0;
+  double timecopyout = 0;
 
   fp *check_initvalu = y[0][0];
   fp *check_params = params[0];
@@ -31,14 +31,16 @@ int kernel_wrapper(
     master(0, check_initvalu, check_params, check_finavalu, check_com, &dummy_copyin, &dummy_kernel, &dummy_copyout);
   }
   bool ok = myocyte_verify_master(check_finavalu, check_com, y[0][0], params[0], 0);
+  fp y0[EQUATIONS];
+  memcpy(y0, y[0][0], sizeof(y0));
 
   auto offload_start = std::chrono::steady_clock::now();
 
-  int status;
+  int status = 0;
   int i;
 
   // workload = 1
-  for(i=0; i<workload; i++){
+  for(i=0; ok && i<workload; i++){
 
     status = solver(
         y[i],
@@ -53,11 +55,13 @@ int kernel_wrapper(
     if(status !=0){
       printf("STATUS: %d\n", status);
     }
-    ok &= myocyte_verify_solution(status, y[i][0], y[i][xmax]);
   }
 
   auto offload_end = std::chrono::steady_clock::now();
   auto offload_time = std::chrono::duration_cast<std::chrono::nanoseconds>(offload_end - offload_start).count();
+
+  // all instances have the same initial values; the last one is checked
+  if (ok) ok = myocyte_verify_solution(status, y0, y[workload-1], x[workload-1], xmax, params[workload-1]);
 
   printf("Total kernel execution time %f (s)\n\n", timekernel * 1e-9f);
   printf("Total host to device time %f (s)\n\n", timecopyin * 1e-9f);

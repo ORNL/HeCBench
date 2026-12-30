@@ -192,7 +192,7 @@ int main(int argc, char *argv []){
     }
     // print results
     int k;
-    for(i=0; i<workload; i++){
+    for(i=0; rc==0 && i<workload; i++){
       fprintf(pFile, "WORKLOAD %d:\n", i);
       for(j=0; j<(xmax+1); j++){
         fprintf(pFile, "\tTIME %d:\n", j);

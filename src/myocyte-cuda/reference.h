@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 //=====================================================================
 //  MAIN FUNCTION                            
@@ -1425,6 +1426,16 @@ static void reference_master(
   }
 }
 
+// true if v is neither NaN nor infinite; it tests the bits because compilers may
+// remove isnan() and comparisons with NaN when fast math is enabled
+static bool myocyte_finite(const fp v)
+{
+  static_assert(sizeof(fp) == sizeof(unsigned int), "fp is expected to be float");
+  unsigned int bits;
+  memcpy(&bits, &v, sizeof(bits));
+  return (bits & 0x7f800000u) != 0x7f800000u;
+}
+
 static bool myocyte_verify_master(
     const fp* dev_finavalu,
     const fp* dev_com,
@@ -1451,7 +1462,7 @@ static bool myocyte_verify_master(
     double d = (double)dev_finavalu[i];
     double err = std::fabs(d - r);
     double tol = atol + rtol * std::fabs(r);
-    if (!(err <= tol)) ok = false;
+    if (!myocyte_finite(dev_finavalu[i]) || !(err <= tol)) ok = false;
     if (err > max_abs) max_abs = err;
     if (std::fabs(r) > max_ref) max_ref = std::fabs(r);
     double rel = err / (std::fabs(r) + 1e-12);
@@ -1463,7 +1474,7 @@ static bool myocyte_verify_master(
     double d = (double)dev_com[i];
     double err = std::fabs(d - r);
     double tol = atol + rtol * std::fabs(r);
-    if (!(err <= tol)) ok = false;
+    if (!myocyte_finite(dev_com[i]) || !(err <= tol)) ok = false;
     if (err > max_abs) max_abs = err;
     if (std::fabs(r) > max_ref) max_ref = std::fabs(r);
   }
@@ -1476,16 +1487,69 @@ static bool myocyte_verify_master(
   return ok;
 }
 
-static bool myocyte_verify_solution(int status, const fp* y0, const fp* y_end)
+// Integrate the reference right-hand side from t0 to t0 + h with the classic
+// fourth-order Runge-Kutta method. The state is kept in double precision.
+static void reference_rk4(const fp* y0, fp* parameter, double t0, double h, double* y)
 {
-  if (status != 0) return false;
-  double max_diff = 0.0;
-  for (int i = 0; i < EQUATIONS; i++) {
-    if (!std::isfinite((double)y_end[i])) return false;
-    double d = std::fabs((double)y_end[i] - (double)y0[i]);
-    if (d > max_diff) max_diff = d;
+  // The fastest rates are several hundred per ms. The result is converged to a
+  // relative error of about 1e-8 with this step
+  const int steps = (int)(h / 5e-5) + 50;
+  const double dt = h / steps;
+  const double a[4] = {0.0, 0.5, 0.5, 1.0};
+  const double b[4] = {1.0 / 6, 1.0 / 3, 1.0 / 3, 1.0 / 6};
+  fp ys[EQUATIONS], k[EQUATIONS], com[3];
+  double sum[EQUATIONS];
+
+  for (int i = 0; i < EQUATIONS; i++) y[i] = y0[i];
+  for (int n = 0; n < steps; n++) {
+    for (int i = 0; i < EQUATIONS; i++) {
+      sum[i] = 0;
+      k[i] = 0;
+    }
+    for (int s = 0; s < 4; s++) {
+      for (int i = 0; i < EQUATIONS; i++) ys[i] = y[i] + a[s] * dt * k[i];
+      reference_master(t0 + (n + a[s]) * dt, ys, parameter, k, com);
+      for (int i = 0; i < EQUATIONS; i++) sum[i] += b[s] * k[i];
+    }
+    for (int i = 0; i < EQUATIONS; i++) y[i] += dt * sum[i];
   }
-  return max_diff > 0.0;
+}
+
+// Check the time integration of every output interval.
+// In interval k the solver starts from y[k-1] at time k-1 and accepts one step, so
+// y[k] is the state at the recorded time x[k], which is usually well before k.
+// y0 is a copy of the initial values made before the solver was called.
+static bool myocyte_verify_solution(int status, const fp* y0, fp** y, const fp* x,
+                                    int xmax, fp* parameter)
+{
+  if (status != 0) {
+    printf("Solver failed with status %d\n", status);
+    return false;
+  }
+  for (int k = 1; k <= xmax; k++) {
+    const double h = (double)x[k] - (k - 1);
+    if (!myocyte_finite(x[k]) || !(h > 0 && h <= 1)) {
+      printf("Interval %d: wrong step size %e\n", k, h);
+      return false;
+    }
+    double ref[EQUATIONS];
+    reference_rk4(k == 1 ? y0 : y[k-1], parameter, k - 1, h, ref);
+
+    // The solver's own tolerance (10 / xmax, relative) is too loose to be useful.
+    // These are about 10 times the truncation error measured for the solver. It is
+    // largest in the first interval, in which a fast gate variable relaxes, and
+    // later when a longer step is accepted
+    const double tol = k == 1 ? 3e-4 : k <= 4 ? 1.5e-5 : 1e-2;
+    for (int i = 0; i < EQUATIONS; i++) {
+      const double err = std::fabs(y[k][i] - ref[i]) / (std::fabs(ref[i]) + 1e-12);
+      if (!myocyte_finite(y[k][i]) || !(err <= tol)) {
+        printf("Interval %d: y[%d] is %e, expected %e (relative error %e)\n",
+               k, i, y[k][i], ref[i], err);
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 #endif
