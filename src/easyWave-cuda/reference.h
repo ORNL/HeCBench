@@ -173,20 +173,22 @@ static bool easywave_verify(
   float max_err_hmax = 0.0f;
   float max_ref_hmax = 0.0f;
   bool ok = true;
-  const float tol = 1e-4f;
+  // about 10 times the errors measured for the default run (6.5e-6 and 2.4e-6)
+  const float tol_h = 7e-5f;
+  const float tol_hmax = 2.5e-5f;
 
   size_t total = (size_t)NLat * NLon;
   for (size_t m = 0; m < total; m++) {
     float ref_h = node[m * MAX_VARS_PER_NODE + iH];
     float dev_h = node_dev[m * MAX_VARS_PER_NODE + iH];
     float err_h = std::fabs(dev_h - ref_h);
-    if (!(err_h <= tol)) ok = false;
+    if (!(err_h <= tol_h)) ok = false;
     if (err_h > max_err_h) max_err_h = err_h;
 
     float ref_hm = node[m * MAX_VARS_PER_NODE + iHmax];
     float dev_hm = node_dev[m * MAX_VARS_PER_NODE + iHmax];
     float err_hm = std::fabs(dev_hm - ref_hm);
-    if (!(err_hm <= tol)) ok = false;
+    if (!(err_hm <= tol_hmax)) ok = false;
     if (err_hm > max_err_hmax) max_err_hmax = err_hm;
     if (std::fabs(ref_hm) > max_ref_hmax) max_ref_hmax = std::fabs(ref_hm);
   }
