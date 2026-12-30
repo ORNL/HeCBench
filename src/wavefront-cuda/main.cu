@@ -71,7 +71,7 @@ __global__ void rotate_warp(const int *input, int *output) {
   int gid = blockIdx.x * blockDim.x + threadIdx.x;
   int lane = lane_of();
   int val = input[gid];
-  for (int i = 0; i < kWarp; ++i) {
+  for (int i = 0; i < kWarp - 1; ++i) {
     val = __shfl_sync(kMask, val, (lane + kWarp - 1) % kWarp);
     val ^= i;
   }
@@ -203,11 +203,13 @@ static double time_launches(int repeat, F &&launch) {
   return std::chrono::duration<double, std::micro>(end - start).count() / repeat;
 }
 
+// One step less than the wave size. After a full turn the output would equal the
+// input, and a rotation in the wrong direction or no rotation would pass.
 static void ref_rotate(const std::vector<int> &in, std::vector<int> &out) {
   out = in;
   std::vector<int> nxt(in.size());
   int nwarps = static_cast<int>(in.size()) / kWarp;
-  for (int s = 0; s < kWarp; ++s) {
+  for (int s = 0; s < kWarp - 1; ++s) {
     for (int w = 0; w < nwarps; ++w) {
       for (int lane = 0; lane < kWarp; ++lane) {
         int src = w * kWarp + (lane - 1 + kWarp) % kWarp;

@@ -65,11 +65,13 @@ static double time_launches(sycl::queue &q, int repeat, F &&launch) {
   return std::chrono::duration<double, std::micro>(end - start).count() / repeat;
 }
 
+// One step less than the wave size. After a full turn the output would equal the
+// input, and a rotation in the wrong direction or no rotation would pass.
 static void ref_rotate(const std::vector<int> &in, std::vector<int> &out, int kWarp) {
   out = in;
   std::vector<int> nxt(in.size());
   int nwarps = static_cast<int>(in.size()) / kWarp;
-  for (int s = 0; s < kWarp; ++s) {
+  for (int s = 0; s < kWarp - 1; ++s) {
     for (int w = 0; w < nwarps; ++w) {
       for (int lane = 0; lane < kWarp; ++lane) {
         int src = w * kWarp + (lane - 1 + kWarp) % kWarp;
@@ -200,7 +202,7 @@ static int run(sycl::queue &q, int n, int repeat) {
           int lane = static_cast<int>(sg.get_local_linear_id());
           int gid = static_cast<int>(it.get_global_id(0));
           int val = d_in[gid];
-          for (int i = 0; i < Warp; ++i) {
+          for (int i = 0; i < Warp - 1; ++i) {
             int prev = sycl::shift_group_right(sg, val, 1);
             int last = from_lane(sg, val, Warp - 1);
             val = (lane == 0) ? last : prev;

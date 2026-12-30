@@ -108,7 +108,7 @@ __global__ void broadcast_readlane(const int *input, int *output) {
 __global__ void rotate_warp(const int *input, int *output) {
   int gid = blockIdx.x * blockDim.x + threadIdx.x;
   int val = input[gid];
-  for (int i = 0; i < warpSize; ++i) {
+  for (int i = 0; i < warpSize - 1; ++i) {
     val = warp_rotate_right(val);
     val ^= i;
   }
@@ -118,7 +118,7 @@ __global__ void rotate_warp(const int *input, int *output) {
 __global__ void rotate_warp_shfl(const int *input, int *output) {
   int gid = blockIdx.x * blockDim.x + threadIdx.x;
   int val = input[gid];
-  for (int i = 0; i < warpSize; ++i) {
+  for (int i = 0; i < warpSize - 1; ++i) {
     val = warp_rotate_right_shfl(val);
     val ^= i;
   }
@@ -259,11 +259,13 @@ static double time_launches(int repeat, F &&launch) {
   return std::chrono::duration<double, std::micro>(end - start).count() / repeat;
 }
 
+// One step less than the wave size. After a full turn the output would equal the
+// input, and a rotation in the wrong direction or no rotation would pass.
 static void ref_rotate(const std::vector<int> &in, std::vector<int> &out, int warp) {
   out = in;
   std::vector<int> nxt(in.size());
   int nwarps = static_cast<int>(in.size()) / warp;
-  for (int s = 0; s < warp; ++s) {
+  for (int s = 0; s < warp - 1; ++s) {
     for (int w = 0; w < nwarps; ++w) {
       for (int lane = 0; lane < warp; ++lane) {
         int src = w * warp + (lane - 1 + warp) % warp;
