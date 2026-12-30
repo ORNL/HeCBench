@@ -910,10 +910,12 @@ HD void polytope3(Polytope &pt, float dist, const mat43 &simplex, const mat43 &s
                   const vec4i &simplex_index2, const Geom &geom1, const Geom &geom2,
                   int geomtype1, int geomtype2, const MeshData &mesh) {
   vec3 n = cross(simplex[1] - simplex[0], simplex[2] - simplex[0]);
-  if (norm_l2(n) < MINVAL) {
+  float n_len = norm_l2(n);
+  if (n_len < MINVAL) {
     pt.status = 2;
     return;
   }
+  n = n * (1.0f / n_len);  // support() needs a unit vector
 
   pt.vert[0] = {simplex1[0], simplex_index1[0], simplex2[0], simplex_index2[0]};
   pt.vert[1] = {simplex1[1], simplex_index1[1], simplex2[1], simplex_index2[1]};
@@ -1701,9 +1703,18 @@ HD MultiContactResult multicontact(
   }
 
   if (is_edge_contact_geom1) {
-    vec3 approx_dir = norm_l2(dir) * n2[j];
-    return polygon_clip(plane_n, plane_d, face2, nface2, face1, nface1,
-                        n2[j], approx_dir, polygon, clipped, poly_cap);
+    // The clipped points lie on geom1, but polygon_clip returns them as the
+    // witnesses on geom2: negate the direction and swap the witnesses.
+    vec3 approx_dir = -norm_l2(dir) * n2[j];
+    MultiContactResult clip =
+        polygon_clip(plane_n, plane_d, face2, nface2, face1, nface1,
+                     n2[j], approx_dir, polygon, clipped, poly_cap);
+    for (int k = 0; k < clip.ncontact; ++k) {
+      vec3 w = clip.witness1[k];
+      clip.witness1[k] = clip.witness2[k];
+      clip.witness2[k] = w;
+    }
+    return clip;
   }
 
   if (is_edge_contact_geom2) {

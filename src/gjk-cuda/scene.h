@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <set>
 #include <utility>
@@ -422,7 +423,9 @@ inline HostScene generate_scene(int num_pairs, uint64_t seed = 42) {
 
 inline void run_host_reference(const HostScene &s, int gjk_iters, int epa_iters,
                                std::vector<float> &dist_ref,
-                               std::vector<int> &ncon_ref) {
+                               std::vector<int> &ncon_ref,
+                               std::vector<vec3> &w1_ref,
+                               std::vector<vec3> &w2_ref) {
   using namespace gjk_epa;
   const int n_vert = 5 + epa_iters;
   const int n_face = 6 + 2 * epa_iters + MJ_MAX_EPAHORIZON;
@@ -454,6 +457,8 @@ inline void run_host_reference(const HostScene &s, int gjk_iters, int epa_iters,
 
   dist_ref.resize(s.num_pairs);
   ncon_ref.resize(s.num_pairs);
+  w1_ref.assign(s.num_pairs * 4, vec3(0.0f));
+  w2_ref.assign(s.num_pairs * 4, vec3(0.0f));
 
   for (int tid = 0; tid < s.num_pairs; ++tid) {
     Geom g1 = s.geom1[tid];
@@ -467,6 +472,8 @@ inline void run_host_reference(const HostScene &s, int gjk_iters, int epa_iters,
                         epa_horizon.data(), n_horizon, mesh);
 
     int ncon = res.ncontact;
+    w1_ref[tid * 4] = res.x1;
+    w2_ref[tid * 4] = res.x2;
 
     if (res.epa_face_idx > -1) {
       MultiContactResult mc = multicontact(
@@ -477,11 +484,72 @@ inline void run_host_reference(const HostScene &s, int gjk_iters, int epa_iters,
           epa_vert.data(), epa_face[res.epa_face_idx].verts,
           res.x1, res.x2, g1, g2, t1, t2, mesh);
       ncon = mc.ncontact;
+      for (int c = 0; c < ncon; ++c) {
+        w1_ref[tid * 4 + c] = mc.witness1[c];
+        w2_ref[tid * 4 + c] = mc.witness2[c];
+      }
     }
 
     dist_ref[tid] = res.dist;
     ncon_ref[tid] = ncon;
   }
+}
+
+// Signed distance from a point to the surface of a geom, negative inside.
+// It is computed from the shape alone, independently of GJK and EPA.
+inline float surface_distance(const HostScene &s, const gjk_epa::Geom &g,
+                              int type, const vec3 &p) {
+  using namespace gjk_epa;
+  vec3 q = mat33_tmul(g.rot, p - g.pos);
+  float dist = 0.0f;
+  if (type == GEOM_SPHERE) {
+    dist = norm_l2(q) - g.size[0];
+  } else if (type == GEOM_CAPSULE) {
+    q[2] -= wp_clamp(q[2], -g.size[1], g.size[1]);
+    dist = norm_l2(q) - g.size[0];
+  } else if (type == GEOM_CYLINDER) {
+    float a = hypotf(q[0], q[1]) - g.size[0];
+    float b = fabsf(q[2]) - g.size[1];
+    dist = std::min(std::max(a, b), 0.0f) + hypotf(std::max(a, 0.0f), std::max(b, 0.0f));
+  } else if (type == GEOM_ELLIPSOID) {
+    // first-order approximation, accurate near the surface
+    vec3 a(q[0] / g.size[0], q[1] / g.size[1], q[2] / g.size[2]);
+    vec3 b(a[0] / g.size[0], a[1] / g.size[1], a[2] / g.size[2]);
+    dist = norm_l2(a) * (norm_l2(a) - 1.0f) / norm_l2(b);
+  } else if (type == GEOM_BOX) {
+    vec3 a(fabsf(q[0]) - g.size[0], fabsf(q[1]) - g.size[1], fabsf(q[2]) - g.size[2]);
+    vec3 b(std::max(a[0], 0.0f), std::max(a[1], 0.0f), std::max(a[2], 0.0f));
+    dist = std::min(std::max(a[0], std::max(a[1], a[2])), 0.0f) + norm_l2(b);
+  } else if (type == GEOM_MESH) {
+    dist = -1e30f;
+    for (int i = g.mesh_polyadr; i < g.mesh_polyadr + g.mesh_polynum; ++i) {
+      int v = s.mesh_store.polyvert[s.mesh_store.polyvertadr[i]];
+      dist = std::max(dist, dot(s.mesh_store.polynormal[i],
+                                q - s.mesh_store.vert[g.vertadr + v]));
+    }
+  }
+  return dist - 0.5f * g.margin;
+}
+
+// Test the exponent as a compiler may assume that there is no NaN.
+inline bool is_finite(float x) {
+  uint32_t bits;
+  memcpy(&bits, &x, sizeof(bits));
+  return (bits & 0x7f800000u) != 0x7f800000u;
+}
+
+// Largest distance from a contact in the first set to the closest contact in
+// the second set.
+inline float contact_distance(const vec3 *a1, const vec3 *a2,
+                              const vec3 *b1, const vec3 *b2, int n) {
+  float largest = 0.0f;
+  for (int i = 0; i < n; ++i) {
+    float closest = 1e30f;
+    for (int j = 0; j < n; ++j)
+      closest = std::min(closest, std::max(norm_l2(a1[i] - b1[j]), norm_l2(a2[i] - b2[j])));
+    largest = std::max(largest, closest);
+  }
+  return largest;
 }
 
 inline bool verify_results(const HostScene &scene, int gjk_iters, int epa_iters,
@@ -491,15 +559,22 @@ inline bool verify_results(const HostScene &scene, int gjk_iters, int epa_iters,
                            const std::vector<vec3> &h_w2) {
   std::vector<float> ref_dist;
   std::vector<int> ref_ncon;
-  run_host_reference(scene, gjk_iters, epa_iters, ref_dist, ref_ncon);
+  std::vector<vec3> ref_w1, ref_w2;
+  run_host_reference(scene, gjk_iters, epa_iters, ref_dist, ref_ncon, ref_w1, ref_w2);
 
   int num_pairs = scene.num_pairs;
   int dist_mismatch = 0;
   int ncon_mismatch = 0;
   int witness_mismatch = 0;
+  int position_mismatch = 0;
+  int surface_mismatch = 0;
   float max_dist_err = 0.0f;
   float max_witness_err = 0.0f;
   for (int i = 0; i < num_pairs; ++i) {
+    if (!is_finite(h_dist[i])) {
+      dist_mismatch++;
+      continue;
+    }
     bool gpu_inf = (h_dist[i] >= 1e29f);
     bool cpu_inf = (ref_dist[i] >= 1e29f);
     if (gpu_inf != cpu_inf) {
@@ -514,23 +589,53 @@ inline bool verify_results(const HostScene &scene, int gjk_iters, int epa_iters,
     if (h_ncon[i] != ref_ncon[i]) {
       ncon_mismatch++;
     } else if (!gpu_inf && h_ncon[i] > 0) {
-      bool pair_witness_bad = false;
-      for (int c = 0; c < h_ncon[i]; ++c) {
-        float werr = fabsf(norm_l2(h_w1[i * 4 + c] - h_w2[i * 4 + c]) - fabsf(h_dist[i]));
-        if (werr > max_witness_err) max_witness_err = werr;
-        if (werr > 1e-3f) pair_witness_bad = true;
+      const int n = h_ncon[i];
+      const vec3 *w1 = &h_w1[i * 4], *w2 = &h_w2[i * 4];
+      bool finite = true;
+      for (int c = 0; c < n; ++c)
+        for (int k = 0; k < 3; ++k)
+          finite = finite && is_finite(w1[c][k]) && is_finite(w2[c][k]);
+      if (!finite) {
+        witness_mismatch++;
+        position_mismatch++;
+        surface_mismatch++;
+        continue;
       }
-      if (pair_witness_bad) witness_mismatch++;
+      float werr = 0.0f, serr = 0.0f;
+      for (int c = 0; c < n; ++c) {
+        // the witnesses are separated by the distance
+        werr = std::max(werr, fabsf(norm_l2(w1[c] - w2[c]) - fabsf(h_dist[i])));
+        // Each clipped contact has a witness on either geom. A single contact is
+        // not tested as it is approximate when EPA runs out of iterations.
+        if (n > 1) {
+          serr = std::max(serr, fabsf(surface_distance(scene, scene.geom1[i], scene.type1[i], w1[c])));
+          serr = std::max(serr, fabsf(surface_distance(scene, scene.geom2[i], scene.type2[i], w2[c])));
+        }
+      }
+      max_witness_err = std::max(max_witness_err, werr);
+      if (werr > 1e-3f) witness_mismatch++;
+      if (serr > 1e-3f) surface_mismatch++;
+      // the contacts may be in a different order
+      const vec3 *r1 = &ref_w1[i * 4], *r2 = &ref_w2[i * 4];
+      float perr = std::max(contact_distance(w1, w2, r1, r2, n),
+                            contact_distance(r1, r2, w1, w2, n));
+      if (perr > 1e-2f) position_mismatch++;
     }
   }
 
+  // Rounding may select another feature of nearly parallel or curved surfaces,
+  // so a few pairs are allowed to differ from the reference.
   bool ok = (dist_mismatch <= num_pairs / 500) &&
             (ncon_mismatch <= num_pairs / 200) &&
-            (witness_mismatch <= num_pairs / 200);
+            (witness_mismatch <= num_pairs / 200) &&
+            (position_mismatch <= num_pairs / 100) &&
+            (surface_mismatch <= num_pairs / 1000);
   printf("Verification: max_dist_err=%.6e, dist_mismatch=%d, ncon_mismatch=%d, "
-         "max_witness_err=%.6e, witness_mismatch=%d -> %s\n",
+         "max_witness_err=%.6e, witness_mismatch=%d, position_mismatch=%d, "
+         "surface_mismatch=%d -> %s\n",
          max_dist_err, dist_mismatch, ncon_mismatch,
-         max_witness_err, witness_mismatch, ok ? "PASS" : "FAIL");
+         max_witness_err, witness_mismatch, position_mismatch,
+         surface_mismatch, ok ? "PASS" : "FAIL");
   return ok;
 }
 
