@@ -16,6 +16,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include <chrono>
 #include "particles.h"
@@ -146,51 +147,55 @@ int main(int argc, char** argv)
                                 dCellStart[0:numGridCells], \
                                 dCellEnd[0:numGridCells])
 {
+  auto simulate = [&] (int steps) {
+    for (int i = 0; i < steps; i++)
+    {
+      integrateSystem(
+          dPos,
+          dVel,
+          params,
+          timestep,
+          numParticles);
+
+      calcHash(
+          dHash,
+          dIndex,
+          dPos,
+          params,
+          numParticles);
+
+      bitonicSort(dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
+
+      //Find start and end of each cell and
+      //Reorder particle data for better cache coherency
+      findCellBoundsAndReorder(
+          dCellStart,
+          dCellEnd,
+          dReorderedPos,
+          dReorderedVel,
+          dHash,
+          dIndex,
+          dPos,
+          dVel,
+          numParticles,
+          numGridCells);
+
+      collide(
+          dVel,
+          dReorderedPos,
+          dReorderedVel,
+          dIndex,
+          dCellStart,
+          dCellEnd,
+          params,
+          numParticles,
+          numGridCells);
+    }
+  };
+
   auto start = std::chrono::steady_clock::now();
 
-  for (int i = 0; i < iterations; i++)
-  {
-    integrateSystem(
-        dPos,
-        dVel,
-        params,
-        timestep,
-        numParticles);
-
-    calcHash(
-        dHash,
-        dIndex,
-        dPos,
-        params,
-        numParticles);
-
-    bitonicSort(dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
-
-    //Find start and end of each cell and
-    //Reorder particle data for better cache coherency
-    findCellBoundsAndReorder(
-        dCellStart,
-        dCellEnd,
-        dReorderedPos,
-        dReorderedVel,
-        dHash,
-        dIndex,
-        dPos,
-        dVel,
-        numParticles,
-        numGridCells);
-
-    collide(
-        dVel,
-        dReorderedPos,
-        dReorderedVel,
-        dIndex,
-        dCellStart,
-        dCellEnd,
-        params,
-        numParticles,
-        numGridCells);
-  }
+  simulate(iterations);
 
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
@@ -198,10 +203,7 @@ int main(int argc, char** argv)
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
 
   #pragma omp target update from (dVel[0:numParticles], dPos[0:numParticles])
-  bool ok = verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, iterations);
-  printf("%s\n", ok ? "PASS" : "FAIL");
-  free(initPos);
-  free(initVel);
+  bool ok = check_state(hPos, hVel, initPos, numParticles, iterations);
 
 #ifdef DEBUG
   // results should not differ much from those in CUDA SDK 5_Simulation/particles
@@ -217,6 +219,20 @@ int main(int argc, char** argv)
         dVel[i].x, dVel[i].y, dVel[i].z, dVel[i].w);
   }
 #endif
+
+  // compare the simulation with a CPU reference over a limited number of iterations
+  const int verifyIters = iterations < max_verify_iters ? iterations : max_verify_iters;
+  if (verifyIters < iterations) {
+    memcpy(hPos, initPos, numParticles * sizeof(float4));
+    memcpy(hVel, initVel, numParticles * sizeof(float4));
+    #pragma omp target update to (dPos[0:numParticles], dVel[0:numParticles])
+    simulate(verifyIters);
+    #pragma omp target update from (dPos[0:numParticles], dVel[0:numParticles])
+  }
+  ok = ok && verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, verifyIters);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
 }
 

@@ -16,6 +16,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include "particles.h"
 #include "../particles-cuda/reference.h"
@@ -148,56 +149,60 @@ int main(int argc, char** argv)
   unsigned int *dCellStart = sycl::malloc_device<unsigned int>(numGridCells, q);
   unsigned int *dCellEnd = sycl::malloc_device<unsigned int>(numGridCells, q);
 
+  auto simulate = [&] (int steps) {
+    for (int i = 0; i < steps; i++)
+    {
+      integrateSystem(
+          q,
+          dPos,
+          dVel,
+          params,
+          timestep,
+          numParticles);
+
+      calcHash(
+          q,
+          dHash,
+          dIndex,
+          dPos,
+          params,
+          numParticles);
+
+      bitonicSort(q, dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
+
+      //Find start and end of each cell and
+      //Reorder particle data for better cache coherency
+      findCellBoundsAndReorder(
+          q,
+          dCellStart,
+          dCellEnd,
+          dReorderedPos,
+          dReorderedVel,
+          dHash,
+          dIndex,
+          dPos,
+          dVel,
+          numParticles,
+          numGridCells);
+
+      collide(
+          q,
+          dVel,
+          dReorderedPos,
+          dReorderedVel,
+          dIndex,
+          dCellStart,
+          dCellEnd,
+          params,
+          numParticles,
+          numGridCells);
+    }
+  };
+
   q.wait();
   auto start = std::chrono::steady_clock::now();
 
-  for (int i = 0; i < iterations; i++)
-  {
-    integrateSystem(
-        q,
-        dPos,
-        dVel,
-        params,
-        timestep,
-        numParticles);
-
-    calcHash(
-        q,
-        dHash,
-        dIndex,
-        dPos,
-        params,
-        numParticles);
-
-    bitonicSort(q, dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
-
-    //Find start and end of each cell and
-    //Reorder particle data for better cache coherency
-    findCellBoundsAndReorder(
-        q,
-        dCellStart,
-        dCellEnd,
-        dReorderedPos,
-        dReorderedVel,
-        dHash,
-        dIndex,
-        dPos,
-        dVel,
-        numParticles,
-        numGridCells);
-
-    collide(
-        q,
-        dVel,
-        dReorderedPos,
-        dReorderedVel,
-        dIndex,
-        dCellStart,
-        dCellEnd,
-        params,
-        numParticles,
-        numGridCells);
-  }
+  simulate(iterations);
 
   q.wait();
   auto end = std::chrono::steady_clock::now();
@@ -207,10 +212,7 @@ int main(int argc, char** argv)
 
   q.memcpy(hVel, dVel, numParticles * sizeof(float4));
   q.memcpy(hPos, dPos, numParticles * sizeof(float4)).wait();
-  bool ok = verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, iterations);
-  printf("%s\n", ok ? "PASS" : "FAIL");
-  free(initPos);
-  free(initVel);
+  bool ok = check_state(hPos, hVel, initPos, numParticles, iterations);
 
 #ifdef DEBUG
   q.memcpy((float4*)hVel, dVel, numParticles * sizeof(float4));
@@ -224,6 +226,20 @@ int main(int argc, char** argv)
         hVel[4*i], hVel[4*i+1], hVel[4*i+2], hVel[4*i+3]);
   }
 #endif
+
+  // compare the simulation with a CPU reference over a limited number of iterations
+  const int verifyIters = iterations < max_verify_iters ? iterations : max_verify_iters;
+  if (verifyIters < iterations) {
+    q.memcpy(dPos, initPos, numParticles * sizeof(float4));
+    q.memcpy(dVel, initVel, numParticles * sizeof(float4));
+    simulate(verifyIters);
+    q.memcpy(hPos, dPos, numParticles * sizeof(float4));
+    q.memcpy(hVel, dVel, numParticles * sizeof(float4)).wait();
+  }
+  ok = ok && verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, verifyIters);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
   free(hPos         );
   free(hVel         );

@@ -54,13 +54,10 @@ inline void collide_spheres(
 
 } // namespace particles_ref
 
-template <typename SimParams>
-inline bool verify(const float *gpu_pos, const float *gpu_vel,
-                   const float *init_pos, const float *init_vel,
-                   const SimParams &params, float dt,
-                   unsigned int numParticles, int iterations)
+// Check finiteness, box bounds, and non-trivial motion after any number of iterations
+inline bool check_state(const float *gpu_pos, const float *gpu_vel, const float *init_pos,
+                        unsigned int numParticles, int iterations)
 {
-  // Always check finiteness, box bounds, and non-trivial motion
   bool moved = false;
   for (unsigned int i = 0; i < numParticles; i++) {
     for (int c = 0; c < 3; c++) {
@@ -82,14 +79,19 @@ inline bool verify(const float *gpu_pos, const float *gpu_vel,
     return false;
   }
 
-  // Run full CPU reference for modest iteration counts
-  const int max_cpu_iters = 200;
-  if (iterations > max_cpu_iters) {
-    printf("Bounds and finiteness check passed (full CPU reference runs for iterations <= %d)\n",
-           max_cpu_iters);
-    return true;
-  }
+  return true;
+}
 
+// Rounding differences grow with every collision, so the simulation is compared
+// with the CPU reference over a limited number of iterations.
+const int max_verify_iters = 50;
+
+template <typename SimParams>
+inline bool verify(const float *gpu_pos, const float *gpu_vel,
+                   const float *init_pos, const float *init_vel,
+                   const SimParams &params, float dt,
+                   unsigned int numParticles, int iterations)
+{
   const float gx = particles_ref::vx(params.gravity);
   const float gy = particles_ref::vy(params.gravity);
   const float gz = particles_ref::vz(params.gravity);
@@ -204,14 +206,18 @@ inline bool verify(const float *gpu_pos, const float *gpu_vel,
     for (int c = 0; c < 3; c++) {
       float ep = fabsf(gpu_pos[4 * i + c] - pos[4 * i + c]);
       float ev = fabsf(gpu_vel[4 * i + c] - vel[4 * i + c]);
+      if (!particles_ref::is_finite(ep) || !particles_ref::is_finite(ev)) {
+        printf("Non-finite state at particle %u\n", i);
+        return false;
+      }
       if (ep > max_err) max_err = ep;
       if (ev > max_err) max_err = ev;
     }
   }
 
   const float tol = 1e-2f;
-  printf("Maximum position/velocity error over %u particles: %e (tolerance %e)\n",
-         numParticles, max_err, tol);
+  printf("Maximum position/velocity error over %u particles after %d iterations: %e (tolerance %e)\n",
+         numParticles, iterations, max_err, tol);
   return max_err <= tol;
 }
 

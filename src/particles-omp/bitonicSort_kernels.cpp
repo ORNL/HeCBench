@@ -61,14 +61,11 @@ void bitonicSortLocal(
       unsigned int tid = omp_get_team_num();
       unsigned int lid = omp_get_thread_num();
       //Offset to the beginning of subbatch and load data
-      d_SrcKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_SrcVal += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstVal += tid * LOCAL_SIZE_LIMIT + lid;
-      l_key[lid +                      0] = d_SrcKey[                     0];
-      l_val[lid +                      0] = d_SrcVal[                     0];
-      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[(LOCAL_SIZE_LIMIT / 2)];
-      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[(LOCAL_SIZE_LIMIT / 2)];
+      const unsigned int base = tid * LOCAL_SIZE_LIMIT + lid;
+      l_key[lid +                      0] = d_SrcKey[base +                      0];
+      l_val[lid +                      0] = d_SrcVal[base +                      0];
+      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[base + (LOCAL_SIZE_LIMIT / 2)];
+      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[base + (LOCAL_SIZE_LIMIT / 2)];
 
       for(unsigned int size = 2; size < arrayLength; size <<= 1){
         //Bitonic merge
@@ -96,10 +93,10 @@ void bitonicSortLocal(
       }
 
       #pragma omp barrier
-      d_DstKey[                     0] = l_key[lid +                      0];
-      d_DstVal[                     0] = l_val[lid +                      0];
-      d_DstKey[(LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
-      d_DstVal[(LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstKey[base +                      0] = l_key[lid +                      0];
+      d_DstVal[base +                      0] = l_val[lid +                      0];
+      d_DstKey[base + (LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstVal[base + (LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
     }
   }
 }
@@ -128,14 +125,11 @@ void bitonicSortLocal1(
       unsigned int tid = omp_get_team_num();
       unsigned int lid = omp_get_thread_num();
       //Offset to the beginning of subarray and load data
-      d_SrcKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_SrcVal += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstVal += tid * LOCAL_SIZE_LIMIT + lid;
-      l_key[lid +                      0] = d_SrcKey[                     0];
-      l_val[lid +                      0] = d_SrcVal[                     0];
-      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[(LOCAL_SIZE_LIMIT / 2)];
-      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[(LOCAL_SIZE_LIMIT / 2)];
+      const unsigned int base = tid * LOCAL_SIZE_LIMIT + lid;
+      l_key[lid +                      0] = d_SrcKey[base +                      0];
+      l_val[lid +                      0] = d_SrcVal[base +                      0];
+      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[base + (LOCAL_SIZE_LIMIT / 2)];
+      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[base + (LOCAL_SIZE_LIMIT / 2)];
 
       unsigned int comparatorI = (tid * threads + lid) & ((LOCAL_SIZE_LIMIT / 2) - 1);
 
@@ -167,10 +161,10 @@ void bitonicSortLocal1(
       }
 
       #pragma omp barrier
-      d_DstKey[                     0] = l_key[lid +                      0];
-      d_DstVal[                     0] = l_val[lid +                      0];
-      d_DstKey[(LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
-      d_DstVal[(LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstKey[base +                      0] = l_key[lid +                      0];
+      d_DstVal[base +                      0] = l_val[lid +                      0];
+      d_DstKey[base + (LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstVal[base + (LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
     }
   }
 }
@@ -241,32 +235,29 @@ void bitonicMergeLocal(
     {
       unsigned int tid = omp_get_team_num();
       unsigned int lid = omp_get_thread_num();
-      d_SrcKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_SrcVal += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstKey += tid * LOCAL_SIZE_LIMIT + lid;
-      d_DstVal += tid * LOCAL_SIZE_LIMIT + lid;
-      l_key[lid +                      0] = d_SrcKey[                     0];
-      l_val[lid +                      0] = d_SrcVal[                     0];
-      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[(LOCAL_SIZE_LIMIT / 2)];
-      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[(LOCAL_SIZE_LIMIT / 2)];
+      const unsigned int base = tid * LOCAL_SIZE_LIMIT + lid;
+      l_key[lid +                      0] = d_SrcKey[base +                      0];
+      l_val[lid +                      0] = d_SrcVal[base +                      0];
+      l_key[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcKey[base + (LOCAL_SIZE_LIMIT / 2)];
+      l_val[lid + (LOCAL_SIZE_LIMIT / 2)] = d_SrcVal[base + (LOCAL_SIZE_LIMIT / 2)];
 
       //Bitonic merge
       unsigned int comparatorI = (tid * threads + lid) & ((arrayLength / 2) - 1);
       unsigned int         ddd = dir ^ ( (comparatorI & (size / 2)) != 0 );
-      for(; stride > 0; stride >>= 1){
+      for(unsigned int s = stride; s > 0; s >>= 1){
         #pragma omp barrier
-        unsigned int pos = 2 * lid - (lid & (stride - 1));
+        unsigned int pos = 2 * lid - (lid & (s - 1));
         ComparatorLocal(
             &l_key[pos +      0], &l_val[pos +      0],
-            &l_key[pos + stride], &l_val[pos + stride],
+            &l_key[pos +      s], &l_val[pos +      s],
             ddd);
       }
 
       #pragma omp barrier
-      d_DstKey[                     0] = l_key[lid +                      0];
-      d_DstVal[                     0] = l_val[lid +                      0];
-      d_DstKey[(LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
-      d_DstVal[(LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstKey[base +                      0] = l_key[lid +                      0];
+      d_DstVal[base +                      0] = l_val[lid +                      0];
+      d_DstKey[base + (LOCAL_SIZE_LIMIT / 2)] = l_key[lid + (LOCAL_SIZE_LIMIT / 2)];
+      d_DstVal[base + (LOCAL_SIZE_LIMIT / 2)] = l_val[lid + (LOCAL_SIZE_LIMIT / 2)];
     }
   }
 }
