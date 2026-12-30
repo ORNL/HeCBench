@@ -55,7 +55,7 @@ $(program): $(obj) Makefile
 kernel.o: kernel.cu kernel.h
 fim.o: fim.cu fim.h kernel.h
 timer.o : timer.cpp timer.h my_exception.h
-StructuredEikonal.o : StructuredEikonal.cu StructuredEikonal.h common_def.h
+StructuredEikonal.o : StructuredEikonal.cu StructuredEikonal.h common_def.h reference.h
 main.o : main.cpp StructuredEikonal.h
 
 clean:
