@@ -94,14 +94,17 @@ struct Reference
                     const Particle* result, const double* ef)
   {
     double err = 0, max_change = 0, vmax = 0;
+    bool has_nan = false;
     for (size_t p = 0; p < part.size(); p++)
     {
       const double change = -0.5 * DT * qm * field_at(part[p].x, ef);
       const double d = std::fabs(result[p].v - part[p].v - change);
-      if (!(d <= err)) err = d; // keeps NaN
+      if (std::isnan(d)) has_nan = true;
+      err = std::max(err, d);
       max_change = std::max(max_change, std::fabs(change));
       vmax = std::max(vmax, std::fabs(part[p].v));
     }
+    if (has_nan) err = NAN;
     printf("Rewind of the %s: largest velocity change %.3g, error %.3g\n", name, max_change, err);
     // the second term is the rounding error of the velocity
     if (!(err <= 1e-6 * max_change + 1e-15 * vmax)) rewind_ok = false;
@@ -133,12 +136,15 @@ template <typename T>
 static double field_error(const char* name, const T* result, const std::vector<double> &ref)
 {
   double err = 0, norm = 0;
+  bool has_nan = false;
   for (size_t i = 0; i < ref.size(); i++)
   {
     const double d = std::fabs(result[i] - ref[i]);
-    if (!(d <= err)) err = d; // keeps NaN
+    if (std::isnan(d)) has_nan = true;
+    err = std::max(err, d);
     norm = std::max(norm, std::fabs(ref[i]));
   }
+  if (has_nan) err = NAN;
   printf("Relative error of %s: %.3g\n", name, err / norm);
   return err / norm;
 }
