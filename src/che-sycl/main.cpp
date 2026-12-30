@@ -5,6 +5,7 @@
 #include <random>
 #include <fstream>
 #include <sycl/sycl.hpp>
+#include "../che-cuda/reference.h"
 
 //define the data set size for a cubic volume
 #define DATAXSIZE 256
@@ -278,69 +279,96 @@ int main(int argc, char *argv[])
                       (DATAYSIZE+BLKYSIZE-1)/BLKYSIZE * BLKYSIZE,
                       (DATAXSIZE+BLKXSIZE-1)/BLKXSIZE * BLKXSIZE);
 
-  q.wait(); 
-  auto start = std::chrono::steady_clock::now();
-
-  for (int t = 0; t < t_f; t++) {
-
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class chemical_potential>(
-        sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
-        chemicalPotential(item, d_cold, d_muold,
-                          dx,dy,dz,gamma,e_AA,e_BB,e_AB);
-      });
+  // compare a few steps with the reference before timing, then restore the initial data
+  const int check_steps = 3;
+  for (int t = 0; t < check_steps; t++) {
+    q.parallel_for(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+      chemicalPotential(item, d_cold, d_muold, dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     });
-        
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class energy>(
-        sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
-        localFreeEnergyFunctional(item, d_cold, d_fold,
-                                  dx,dy,dz,gamma,e_AA,e_BB,e_AB);
-      });
+    q.parallel_for(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+      localFreeEnergyFunctional(item, d_cold, d_fold, dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     });
-
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class cahn_hilliard>(
-        sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
-        cahnHilliard(item, d_cnew, d_cold, d_muold,
-                     D,dt,dx,dy,dz);
-      });
+    q.parallel_for(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+      cahnHilliard(item, d_cnew, d_cold, d_muold, D,dt,dx,dy,dz);
     });
-
-    if (t > 0 && t % (t_freq - 1) == 0) {
-
-      q.memcpy(c_host, d_cnew, vol_bytes);
-
-      q.memcpy(mu_host, d_muold, vol_bytes);
-
-      q.memcpy(f_host, d_fold, vol_bytes);
-
-      q.wait();
-      integral_c = integral(c_host,nx,ny,nz);
-
-      ofile_c << t << "," << integral_c << "\n";
-
-      integral_mu = integral(mu_host,nx,ny,nz);
-
-      ofile_mu << t << "," << integral_mu << "\n";
-
-      integral_f = integral(f_host,nx,ny,nz);
-
-      ofile_f << t << "," << integral_f << "\n";
-    }
-
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class swap_grid>(
-        sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
-        Swap(item, d_cnew, d_cold);
-      });
+    q.parallel_for(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+      Swap(item, d_cnew, d_cold);
     });
   }
-
+  std::vector<double> c_check(vol);
+  q.memcpy(c_check.data(), d_cold, vol_bytes);
+  q.memcpy(mu_host, d_muold, vol_bytes);
+  q.memcpy(f_host, d_fold, vol_bytes);
   q.wait();
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  const bool ok = verify_che((double*)c_host, c_check.data(), (double*)mu_host, (double*)f_host,
+                             nx, ny, nz, check_steps, dx, dy, dz, dt, e_AA, e_BB, e_AB, gamma, D);
+  q.memcpy(d_cold, c_host, vol_bytes);
+
+  if (ok) {
+    q.wait();
+    auto start = std::chrono::steady_clock::now();
+
+    for (int t = 0; t < t_f; t++) {
+
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class chemical_potential>(
+          sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+          chemicalPotential(item, d_cold, d_muold,
+                            dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+        });
+      });
+        
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class energy>(
+          sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+          localFreeEnergyFunctional(item, d_cold, d_fold,
+                                    dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+        });
+      });
+
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class cahn_hilliard>(
+          sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+          cahnHilliard(item, d_cnew, d_cold, d_muold,
+                       D,dt,dx,dy,dz);
+        });
+      });
+
+      if (t > 0 && t % (t_freq - 1) == 0) {
+
+        q.memcpy(c_host, d_cnew, vol_bytes);
+
+        q.memcpy(mu_host, d_muold, vol_bytes);
+
+        q.memcpy(f_host, d_fold, vol_bytes);
+
+        q.wait();
+        integral_c = integral(c_host,nx,ny,nz);
+
+        ofile_c << t << "," << integral_c << "\n";
+
+        integral_mu = integral(mu_host,nx,ny,nz);
+
+        ofile_mu << t << "," << integral_mu << "\n";
+
+        integral_f = integral(f_host,nx,ny,nz);
+
+        ofile_f << t << "," << integral_f << "\n";
+      }
+
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class swap_grid>(
+          sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
+          Swap(item, d_cnew, d_cold);
+        });
+      });
+    }
+
+    q.wait();
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  }
 
   free(c_host);
   free(mu_host);
@@ -349,5 +377,5 @@ int main(int argc, char *argv[])
   sycl::free(d_cnew, q);
   sycl::free(d_muold, q);
   sycl::free(d_fold, q);
-  return 0;
+  return ok ? 0 : 1;
 }
