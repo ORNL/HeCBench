@@ -57,7 +57,8 @@ endif
 	./kernel/embedded_fehlberg_7_8.c \
 	./kernel/master.c \
 	./kernel/kernel_cam.h \
-	./kernel/kernel_ecc.h
+	./kernel/kernel_ecc.h \
+	../myocyte-cuda/reference.h
 	$(CC) $(CFLAGS)	./kernel/kernel_wrapper.c \
 		-c \
 		-o ./kernel/kernel_wrapper.o 

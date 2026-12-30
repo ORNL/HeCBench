@@ -180,7 +180,7 @@ int main(int argc, char *argv []){
 
     //	COMPUTATION
 
-    kernel_wrapper(xmax, workload, y, x, params, com);
+    int rc = kernel_wrapper(xmax, workload, y, x, params, com);
 
 
     FILE * pFile;
@@ -227,6 +227,7 @@ int main(int argc, char *argv []){
     }
     free(params);
     free(com);
+    return rc;
   }
 
   return 0;

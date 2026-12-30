@@ -4,6 +4,7 @@
 #include "../common.h"
 #include "solver.c"
 #include "kernel_wrapper.h"
+#include "../../myocyte-cuda/reference.h"
 
 int kernel_wrapper(
     int xmax,
@@ -19,6 +20,17 @@ int kernel_wrapper(
   double timecopyin;
   double timekernel;
   double timecopyout;
+
+  fp *check_initvalu = y[0][0];
+  fp *check_params = params[0];
+  fp check_finavalu[EQUATIONS];
+  fp check_com[3];
+  double dummy_copyin = 0, dummy_kernel = 0, dummy_copyout = 0;
+  #pragma omp target data map(alloc: check_initvalu[0:EQUATIONS], check_params[0:PARAMETERS], check_finavalu[0:EQUATIONS], check_com[0:3])
+  {
+    master(0, check_initvalu, check_params, check_finavalu, check_com, &dummy_copyin, &dummy_kernel, &dummy_copyout);
+  }
+  bool ok = myocyte_verify_master(check_finavalu, check_com, y[0][0], params[0], 0);
 
   auto offload_start = std::chrono::steady_clock::now();
 
@@ -41,6 +53,7 @@ int kernel_wrapper(
     if(status !=0){
       printf("STATUS: %d\n", status);
     }
+    ok &= myocyte_verify_solution(status, y[i][0], y[i][xmax]);
   }
 
   auto offload_end = std::chrono::steady_clock::now();
@@ -50,6 +63,7 @@ int kernel_wrapper(
   printf("Total host to device time %f (s)\n\n", timecopyin * 1e-9f);
   printf("Total device to host time %f (s)\n\n", timecopyout * 1e-9f);
   printf("Device offloading time: %f (s)\n", offload_time * 1e-9);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return 0;
+  return ok ? 0 : 1;
 }

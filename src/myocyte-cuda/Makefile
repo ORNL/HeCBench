@@ -58,6 +58,7 @@ $(program): $(obj) Makefile
 	kernel_fin.cu \
 	file.c \
 	define.h \
+	reference.h \
 	Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 

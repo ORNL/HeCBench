@@ -6,6 +6,7 @@
 #include "master.cpp"
 #include "embedded_fehlberg_7_8.cpp"
 #include "solver.cpp"
+#include "../myocyte-cuda/reference.h"
 
 int work(int xmax, int workload)
 {
@@ -121,6 +122,11 @@ int work(int xmax, int workload)
     read("../data/myocyte/params.txt", params[i], PARAMETERS, 1, 0);
   }
 
+  fp check_finavalu[EQUATIONS];
+  fp check_com[3];
+  master(q, 0, y[0][0], params[0], check_finavalu, check_com, d_initvalu, d_finavalu, d_params, d_com);
+  bool ok = myocyte_verify_master(check_finavalu, check_com, y[0][0], params[0], 0);
+
   auto time3 = std::chrono::steady_clock::now();
 
   //==========================================================
@@ -144,6 +150,7 @@ int work(int xmax, int workload)
     if(status !=0){
       printf("STATUS: %d\n", status);
     }
+    ok &= myocyte_verify_solution(status, y[i][0], y[i][xmax]);
   }
 
   // print results to output.txt
@@ -228,6 +235,7 @@ int work(int xmax, int workload)
       etime5 * 1e-9, (float) (etime5) / (float) (etime6) * 100);
   printf("Total time:\n");
   printf("%.12f s\n", etime6 * 1e-9);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return 0;
+  return ok ? 0 : 1;
 }
