@@ -1,90 +1,119 @@
-// CPU reference verification for Two-Point Angular Correlation Function (TPACF)
+// CPU reference verification for the Two-Point Angular Correlation Function (TPACF)
 #ifndef TPACF_REFERENCE_H
 #define TPACF_REFERENCE_H
 
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <vector>
 
-inline bool verify(long long **DD, const double *binb,
-                   const char *data_name, int ndpoints, int nbins, int zeroBin)
+// Read the points in the same way as readdatafile()
+inline bool read_points(const char *fname, int npoints, std::vector<double> &x,
+                        std::vector<double> &y, std::vector<double> &z)
 {
-  const long long max_pairs = (long long)ndpoints * (ndpoints - 1) / 2;
-  const int binoffset = 30 - nbins;
-
-  long long sum_gpu = 0;
-  for (int k = 1; k <= nbins; k++) {
-    int idx = k + binoffset;
-    if (binb[idx - 1] >= 0.0 && binb[idx] < 0.0) continue;
-    long long v = DD[0][idx];
-    if (v < 0) {
-      printf("Negative DD count at bin %d: %lld\n", k, v);
-      return false;
-    }
-    sum_gpu += v;
-  }
-  if (sum_gpu > max_pairs) {
-    printf("Total DD count %lld exceeds maximum pairs %lld\n", sum_gpu, max_pairs);
-    return false;
-  }
-
-  // Exact CPU histogram for modest point counts
-  const int max_cpu_points = 4096;
-  if (ndpoints > max_cpu_points) {
-    printf("Count bounds check passed (exact CPU DD runs for ndpoints <= %d)\n",
-           max_cpu_points);
-    return true;
-  }
-
-  FILE *fp = fopen(data_name, "r");
+  FILE *fp = fopen(fname, "r");
   if (!fp) {
-    printf("Unable to open %s for verification\n", data_name);
+    printf("Unable to open %s for verification\n", fname);
     return false;
   }
-  std::vector<float> x(ndpoints), y(ndpoints), z(ndpoints);
   char buf[256];
-  int count = 0;
-  const double deg2rad = M_PI / 180.0;
-  for (; count < ndpoints; count++) {
-    if (!fgets(buf, sizeof(buf), fp)) break;
-    float ra = 0.0f, dec = 0.0f;
-    if (sscanf(buf, "%f %f", &ra, &dec) != 2) break;
-    double rarad = ra * deg2rad;
-    double decrad = dec * deg2rad;
-    double cd = cos(decrad);
-    x[count] = (float)(cos(rarad) * cd);
-    y[count] = (float)(sin(rarad) * cd);
-    z[count] = (float)sin(decrad);
+  while ((int)x.size() < npoints && fgets(buf, sizeof(buf), fp)) {
+    if (buf[0] == '#') continue;
+    float ra = 0.f, dec = 0.f;
+    double px, py, pz;
+    if (sscanf(buf, "%f %f %lf %lf %lf", &ra, &dec, &px, &py, &pz) != 5) {
+      const double rarad = M_PI / 180.0 * ra;
+      const double decrad = M_PI / 180.0 * dec;
+      const double cd = cos(decrad);
+      px = cos(rarad) * cd;
+      py = sin(rarad) * cd;
+      pz = sin(decrad);
+    }
+    x.push_back(px);
+    y.push_back(py);
+    z.push_back(pz);
   }
   fclose(fp);
+  if ((int)x.size() != npoints) {
+    printf("%s has %zu points, expected %d\n", fname, x.size(), npoints);
+    return false;
+  }
+  return true;
+}
 
-  std::vector<long long> ref_dd(31, 0);
-  for (int i = 0; i < count; i++) {
-    for (int j = i + 1; j < count; j++) {
-      float dot = x[i] * x[j] + y[i] * y[j] + z[i] * z[j];
-      for (int k = 1; k <= nbins; k++) {
-        int idx = k + binoffset;
-        if (dot <= binb[idx - 1] && dot > binb[idx]) {
-          ref_dd[idx]++;
-          break;
-        }
+// Bin k holds the pairs with binb[k] <= dot < binb[k-1]. The first bin, binoffset,
+// holds the closest pairs and the last one, 30, all remaining pairs.
+inline void reference_dd(const std::vector<double> &x, const std::vector<double> &y,
+                         const std::vector<double> &z, const double *binb,
+                         int binoffset, long long *hist)
+{
+  const int n = (int)x.size();
+  const int block = 1024;
+  double dot[block];
+  long long below[31] = {0}; // number of pairs with dot < binb[k]
+
+  for (int i = 0; i < n; i++) {
+    const double xi = x[i], yi = y[i], zi = z[i];
+    for (int s = i + 1; s < n; s += block) {
+      const int m = n - s < block ? n - s : block;
+      const double *px = &x[s], *py = &y[s], *pz = &z[s];
+      for (int j = 0; j < m; j++)
+        dot[j] = xi * px[j] + yi * py[j] + zi * pz[j];
+      for (int k = binoffset; k < 30; k++) {
+        const double b = binb[k];
+        int c = 0;
+        for (int j = 0; j < m; j++) c += dot[j] < b;
+        below[k] += c;
       }
     }
   }
 
-  long long max_diff = 0;
-  for (int k = 1; k <= nbins; k++) {
-    int idx = k + binoffset;
-    if (binb[idx - 1] >= 0.0 && binb[idx] < 0.0) continue;
-    long long d = llabs(DD[0][idx] - ref_dd[idx]);
-    if (d > max_diff) max_diff = d;
+  const long long pairs = (long long)n * (n - 1) / 2;
+  hist[binoffset] = pairs - below[binoffset];
+  for (int k = binoffset + 1; k <= 30; k++) hist[k] = below[k - 1] - below[k];
+}
+
+// Compare the DD histogram with a CPU reference. DR and RR come from the same
+// kernels, so only their total numbers of pairs are checked.
+inline bool verify(long long **DD, long long **DR, long long **RR, const double *binb,
+                   const char *data_name, int ndpoints, int nrpoints, int random_count,
+                   int nbins)
+{
+  const int binoffset = 30 - nbins;
+
+  std::vector<double> x, y, z;
+  if (!read_points(data_name, ndpoints, x, y, z)) return false;
+
+  long long ref[31] = {0};
+  reference_dd(x, y, z, binb, binoffset, ref);
+
+  // The closest pairs are counted in bin 0 when there are unused bins
+  if (binoffset > 0) {
+    ref[0] = ref[binoffset];
+    ref[binoffset] = 0;
   }
 
-  const long long tol = max_pairs / 1000 + 2;
-  printf("Maximum DD bin difference over %d bins: %lld (tolerance %lld)\n",
-         nbins, max_diff, tol);
-  return max_diff <= tol;
+  bool ok = true;
+  long long dr = 0, rr = 0;
+  for (int k = 0; k <= 30; k++) {
+    if (DD[0][k] != ref[k]) {
+      printf("DD bin %d: %lld, expected %lld\n", k, DD[0][k], ref[k]);
+      ok = false;
+    }
+    dr += DR[0][k];
+    rr += RR[0][k];
+  }
+
+  const long long dr_pairs = (long long)random_count * ndpoints * nrpoints;
+  const long long rr_pairs = (long long)random_count * nrpoints * (nrpoints - 1) / 2;
+  if (dr != dr_pairs) {
+    printf("DR has %lld pairs, expected %lld\n", dr, dr_pairs);
+    ok = false;
+  }
+  if (rr != rr_pairs) {
+    printf("RR has %lld pairs, expected %lld\n", rr, rr_pairs);
+    ok = false;
+  }
+  return ok;
 }
 
 #endif
