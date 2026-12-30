@@ -103,7 +103,7 @@ int main(int argc, char** argv)
                                   neighborList[0:nAtom * maxNeighbors]) \
                           map(alloc: force[0:nAtom])
   {
-    // warmup
+    // warmup and result verification
     md(position,
        force,
        neighborList,
@@ -113,28 +113,30 @@ int main(int argc, char** argv)
        lj2,
        cutsq);
 
-    auto start = std::chrono::steady_clock::now();
-
-    for (int i = 0; i < iteration; i++) {
-      md(position,
-         force,
-         neighborList,
-         nAtom,
-         maxNeighbors,
-         lj1,
-         lj2,
-         cutsq);
-    }
-
-    auto end = std::chrono::steady_clock::now();
-    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-    std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
-
     #pragma omp target update from(force[0:nAtom])
 
     std::cout << "Performing Correctness Check (may take several minutes)\n";
 
     ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
+
+    if (ok) {
+      auto start = std::chrono::steady_clock::now();
+
+      for (int i = 0; i < iteration; i++) {
+        md(position,
+           force,
+           neighborList,
+           nAtom,
+           maxNeighbors,
+           lj1,
+           lj2,
+           cutsq);
+      }
+
+      auto end = std::chrono::steady_clock::now();
+      auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+      std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
+    }
   }
 
   free(position);
