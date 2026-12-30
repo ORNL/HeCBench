@@ -28,9 +28,9 @@ const int testIter   = 500;
 double totalWallTime = 0.0;
 
 // 
-void test_Matvec();
-void test_Relax();
-void test_Axpy();
+bool test_Matvec();
+bool test_Relax();
+bool test_Axpy();
 
 //
 int main(int argc, char *argv[])
@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
   // Matvec
   totalWallTime = 0.0;
  
-  test_Matvec();
+  bool ok = test_Matvec();
 
   printf("\n");
   printf("//------------ \n");
@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
   // Relax
   totalWallTime = 0.0;
 
-  test_Relax();
+  ok &= test_Relax();
 
   printf("\n");
   printf("//------------ \n");
@@ -107,7 +107,7 @@ int main(int argc, char *argv[])
   // Axpy
   totalWallTime = 0.0;
  
-  test_Axpy();
+  ok &= test_Axpy();
 
   printf("\n");
   printf("//------------ \n");
@@ -129,11 +129,12 @@ int main(int argc, char *argv[])
 
 
   printf("\nTotal Wall time = %f seconds. \n", del_wtime);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return  0;
+  return ok ? 0 : 1;
 }
 
-void test_Matvec()
+bool test_Matvec()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -185,9 +186,11 @@ void test_Matvec()
   sol_data = hypre_VectorData(sol);
 
   error = 0;
+  bool ok = true;
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(y_data[i]-sol_data[i]);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -199,9 +202,10 @@ void test_Matvec()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Relax()
+bool test_Relax()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -245,7 +249,7 @@ void test_Relax()
 
   #pragma omp target data map(to: A_diag_data[0:nonzero], \
                                   A_diag_i[0:grid_size+1], A_diag_j[0:nonzero], \
-                                  f_data[0:grid_size]) map(from: u_data[0:grid_size])
+                                  f_data[0:grid_size]) map(tofrom: u_data[0:grid_size])
   {
 
 #ifdef _OPENMP
@@ -286,9 +290,11 @@ void test_Relax()
   }
 
   error = 0;
+  bool ok = true;
   for (int i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(u_data[i]-1);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -300,9 +306,10 @@ void test_Relax()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Axpy()
+bool test_Axpy()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -345,9 +352,11 @@ void test_Axpy()
 
   y_data = hypre_VectorData(y);
   error = 0;
+  bool ok = true;
   for (i=0; i < nx; i++)
   {
     diff = fabs(y_data[i]-1-0.5*(double)testIter);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -363,5 +372,6 @@ void test_Axpy()
   hypre_SeqVectorDestroy(x);
   hypre_SeqVectorDestroy(y);
 
+  return ok;
 }
 
