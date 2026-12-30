@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
   memcpy(init_a, a, ncells * sizeof(float));
   memcpy(init_b, b, ncells * sizeof(float));
 
-#pragma omp target data map (tofrom: a[0:ncells], b[0:ncells]) \
+#pragma omp target data map (to: a[0:ncells], b[0:ncells]) \
                         map (to: dx2[0:ncells], dy2[0:ncells], dz2[0:ncells], \
                                  ra[0:ncells], rb[0:ncells], da[0:ncells], db[0:ncells])
 {
@@ -58,76 +58,94 @@ int main(int argc, char* argv[]) {
   float diffcon_a = Da / (dx * dx);
   float diffcon_b = Db / (dx * dx);
 
+  auto simulate = [&] (unsigned int steps) {
+    for(unsigned int t=0; t<steps; t++) {
+
+      // calculate laplacian for A
+      if(zeroflux) {
+        // x2 derivative
+        derivative_x2_zeroflux(a, dx2, mx, my, mz, pencils);
+
+        // y2 derivative
+        derivative_y2_zeroflux(a, dy2, mx, my, mz, pencils);
+
+        // z2 derivative
+        derivative_z2_zeroflux(a, dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        derivative_x2_pbc(a, dx2, mx, my, mz, pencils);
+
+        // y2 derivative
+        derivative_y2_pbc(a, dy2, mx, my, mz, pencils);
+
+        // z2 derivative
+        derivative_z2_pbc(a, dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      construct_laplacian(da, dx2, dy2, dz2, ncells, diffcon_a);
+
+      // calculate laplacian for B
+      if(zeroflux) {
+        // x2 derivative
+        derivative_x2_zeroflux(b, dx2, mx, my, mz, pencils);
+
+        // y2 derivative
+        derivative_y2_zeroflux(b, dy2, mx, my, mz, pencils);
+
+        // z2 derivative
+        derivative_z2_zeroflux(b, dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        derivative_x2_pbc(b, dx2, mx, my, mz, pencils);
+
+        // y2 derivative
+        derivative_y2_pbc(b, dy2, mx, my, mz, pencils);
+
+        // z2 derivative
+        derivative_z2_pbc(b, dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      construct_laplacian(db, dx2, dy2, dz2, ncells, diffcon_b);
+
+      // calculate reaction
+      reaction_gray_scott(a, b, ra, rb, ncells, c1, c2);
+
+      // update
+      update(a, b, da, db, ra, rb, ncells, dt);
+    }
+  };
+
   // keep track of time
   auto start = std::chrono::system_clock::now();
 
-  for(unsigned int t=0; t<timesteps; t++) {
-
-    // calculate laplacian for A
-    if(zeroflux) {
-      // x2 derivative
-      derivative_x2_zeroflux(a, dx2, mx, my, mz, pencils);
-
-      // y2 derivative
-      derivative_y2_zeroflux(a, dy2, mx, my, mz, pencils);
-
-      // z2 derivative
-      derivative_z2_zeroflux(a, dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      derivative_x2_pbc(a, dx2, mx, my, mz, pencils);
-
-      // y2 derivative
-      derivative_y2_pbc(a, dy2, mx, my, mz, pencils);
-
-      // z2 derivative
-      derivative_z2_pbc(a, dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    construct_laplacian(da, dx2, dy2, dz2, ncells, diffcon_a);
-
-    // calculate laplacian for B
-    if(zeroflux) {
-      // x2 derivative
-      derivative_x2_zeroflux(b, dx2, mx, my, mz, pencils);
-
-      // y2 derivative
-      derivative_y2_zeroflux(b, dy2, mx, my, mz, pencils);
-
-      // z2 derivative
-      derivative_z2_zeroflux(b, dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      derivative_x2_pbc(b, dx2, mx, my, mz, pencils);
-
-      // y2 derivative
-      derivative_y2_pbc(b, dy2, mx, my, mz, pencils);
-
-      // z2 derivative
-      derivative_z2_pbc(b, dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    construct_laplacian(db, dx2, dy2, dz2, ncells, diffcon_b);
-
-    // calculate reaction
-    reaction_gray_scott(a, b, ra, rb, ncells, c1, c2);
-
-    // update
-    update(a, b, da, db, ra, rb, ncells, dt);
-  }
+  simulate(timesteps);
 
   auto end = std::chrono::system_clock::now();
   std::chrono::duration<double> elapsed_seconds = end-start;
   printf("timesteps: %d\n", timesteps);
   printf("Total kernel execution time:     %12.3f s\n\n", elapsed_seconds.count());
-}
+
+  #pragma omp target update from (a[0:ncells], b[0:ncells])
+
   // output lowest and highest values
   stats(a, b, ncells);
-  bool ok = verify(a, b, init_a, init_b, mx, my, mz, timesteps, zeroflux,
-                   Da / (dx * dx), Db / (dx * dx), c1, c2, dt);
+  bool ok = check_state(a, b, init_a, init_b, ncells, timesteps);
+
+  // compare the simulation with a CPU reference over a limited number of timesteps
+  const unsigned int verify_steps = timesteps < max_verify_steps ? timesteps : max_verify_steps;
+  if (verify_steps < timesteps) {
+    memcpy(a, init_a, ncells * sizeof(float));
+    memcpy(b, init_b, ncells * sizeof(float));
+    #pragma omp target update to (a[0:ncells], b[0:ncells])
+    simulate(verify_steps);
+    #pragma omp target update from (a[0:ncells], b[0:ncells])
+  }
+  ok = ok && verify(a, b, init_a, init_b, mx, my, mz, verify_steps, zeroflux,
+                    Da / (dx * dx), Db / (dx * dx), c1, c2, dt);
   printf("%s\n", ok ? "PASS" : "FAIL");
+}
   delete [] init_a;
   delete [] init_b;
 

@@ -14,16 +14,11 @@ inline bool reaction_is_finite(const float x)
   return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
-inline bool verify(const float *gpu_a, const float *gpu_b,
-                   const float *init_a, const float *init_b,
-                   unsigned int mx, unsigned int my, unsigned int mz,
-                   unsigned int timesteps, bool zeroflux,
-                   float diffcon_a, float diffcon_b,
-                   float c1, float c2, float dt)
+// Check finiteness, physical bounds, and non-trivial evolution after any number of timesteps
+inline bool check_state(const float *gpu_a, const float *gpu_b,
+                        const float *init_a, const float *init_b,
+                        unsigned int ncells, unsigned int timesteps)
 {
-  const unsigned int ncells = mx * my * mz;
-
-  // Always check finiteness and physical bounds
   bool changed = false;
   for (unsigned int i = 0; i < ncells; i++) {
     if (!reaction_is_finite(gpu_a[i]) || !reaction_is_finite(gpu_b[i])) {
@@ -42,13 +37,21 @@ inline bool verify(const float *gpu_a, const float *gpu_b,
     return false;
   }
 
-  // Run full CPU reference for modest timestep counts (keeps verification under a few seconds)
-  const unsigned int max_cpu_steps = 200;
-  if (timesteps > max_cpu_steps) {
-    printf("Bounds and finiteness check passed (full CPU reference runs for timesteps <= %u)\n",
-           max_cpu_steps);
-    return true;
-  }
+  return true;
+}
+
+// The CPU reference takes much longer than the device, so the simulation is
+// compared with it over a limited number of timesteps.
+const unsigned int max_verify_steps = 200;
+
+inline bool verify(const float *gpu_a, const float *gpu_b,
+                   const float *init_a, const float *init_b,
+                   unsigned int mx, unsigned int my, unsigned int mz,
+                   unsigned int timesteps, bool zeroflux,
+                   float diffcon_a, float diffcon_b,
+                   float c1, float c2, float dt)
+{
+  const unsigned int ncells = mx * my * mz;
 
   float *ra = new float[ncells];
   float *rb = new float[ncells];
@@ -94,9 +97,11 @@ inline bool verify(const float *gpu_a, const float *gpu_b,
   }
 
   float max_err = 0.f;
+  bool finite = true;
   for (unsigned int i = 0; i < ncells; i++) {
     float ea = fabsf(gpu_a[i] - ra[i]);
     float eb = fabsf(gpu_b[i] - rb[i]);
+    if (!reaction_is_finite(ea) || !reaction_is_finite(eb)) finite = false;
     if (ea > max_err) max_err = ea;
     if (eb > max_err) max_err = eb;
   }
@@ -107,9 +112,9 @@ inline bool verify(const float *gpu_a, const float *gpu_b,
   delete[] nb;
 
   const float tol = 1e-4f;
-  printf("Maximum concentration error over %u cells: %e (tolerance %e)\n",
-         ncells, max_err, tol);
-  return max_err <= tol;
+  printf("Maximum concentration error over %u cells after %u timesteps: %e (tolerance %e)\n",
+         ncells, timesteps, max_err, tol);
+  return finite && max_err <= tol;
 }
 
 #endif

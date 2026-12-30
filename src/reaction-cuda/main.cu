@@ -88,66 +88,70 @@ int main(int argc, char* argv[]) {
     shared_mem_size = pencils * (mx + 2) * sizeof(float);
   }
 
+  auto simulate = [&] (unsigned int steps) {
+    for(unsigned int t=0; t<steps; t++) {
+
+      // calculate laplacian for A
+      if(zeroflux) {
+        // x2 derivative
+        derivative_x2_zeroflux<<<gridx,blockx,shared_mem_size>>>(d_a, d_dx2, mx, my);
+
+        // y2 derivative
+        derivative_y2_zeroflux<<<gridy,blocky,shared_mem_size>>>(d_a, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        derivative_z2_zeroflux<<<gridz,blockz,shared_mem_size>>>(d_a, d_dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        derivative_x2_pbc<<<gridx,blockx,shared_mem_size>>>(d_a, d_dx2, mx, my, pencils);
+
+        // y2 derivative
+        derivative_y2_pbc<<<gridy,blocky,shared_mem_size>>>(d_a, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        derivative_z2_pbc<<<gridz,blockz,shared_mem_size>>>(d_a, d_dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      construct_laplacian<<<grid,block>>>(d_da, d_dx2, d_dy2, d_dz2, ncells, diffcon_a);
+
+      // calculate laplacian for B
+      if(zeroflux) {
+        // x2 derivative
+        derivative_x2_zeroflux<<<gridx,blockx,shared_mem_size>>>(d_b, d_dx2, mx, my);
+
+        // y2 derivative
+        derivative_y2_zeroflux<<<gridy,blocky,shared_mem_size>>>(d_b, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        derivative_z2_zeroflux<<<gridz,blockz,shared_mem_size>>>(d_b, d_dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        derivative_x2_pbc<<<gridx,blockx,shared_mem_size>>>(d_b, d_dx2, mx, my, pencils);
+
+        // y2 derivative
+        derivative_y2_pbc<<<gridy,blocky,shared_mem_size>>>(d_b, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        derivative_z2_pbc<<<gridz,blockz,shared_mem_size>>>(d_b, d_dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      construct_laplacian<<<grid,block>>>(d_db, d_dx2, d_dy2, d_dz2, ncells, diffcon_b);
+
+      // calculate reaction
+      reaction_gray_scott<<<grid,block>>>(d_a, d_b, d_ra, d_rb, ncells, c1, c2);
+
+      // update
+      update<<<grid,block>>>(d_a, d_b, d_da, d_db, d_ra, d_rb, ncells, dt);
+    }
+  };
+
   // keep track of time
   cudaDeviceSynchronize();
   auto start = std::chrono::system_clock::now();
 
-  for(unsigned int t=0; t<timesteps; t++) {
-
-    // calculate laplacian for A
-    if(zeroflux) {
-      // x2 derivative
-      derivative_x2_zeroflux<<<gridx,blockx,shared_mem_size>>>(d_a, d_dx2, mx, my);
-
-      // y2 derivative
-      derivative_y2_zeroflux<<<gridy,blocky,shared_mem_size>>>(d_a, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      derivative_z2_zeroflux<<<gridz,blockz,shared_mem_size>>>(d_a, d_dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      derivative_x2_pbc<<<gridx,blockx,shared_mem_size>>>(d_a, d_dx2, mx, my, pencils);
-
-      // y2 derivative
-      derivative_y2_pbc<<<gridy,blocky,shared_mem_size>>>(d_a, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      derivative_z2_pbc<<<gridz,blockz,shared_mem_size>>>(d_a, d_dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    construct_laplacian<<<grid,block>>>(d_da, d_dx2, d_dy2, d_dz2, ncells, diffcon_a);
-
-    // calculate laplacian for B
-    if(zeroflux) {
-      // x2 derivative
-      derivative_x2_zeroflux<<<gridx,blockx,shared_mem_size>>>(d_b, d_dx2, mx, my);
-
-      // y2 derivative
-      derivative_y2_zeroflux<<<gridy,blocky,shared_mem_size>>>(d_b, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      derivative_z2_zeroflux<<<gridz,blockz,shared_mem_size>>>(d_b, d_dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      derivative_x2_pbc<<<gridx,blockx,shared_mem_size>>>(d_b, d_dx2, mx, my, pencils);
-
-      // y2 derivative
-      derivative_y2_pbc<<<gridy,blocky,shared_mem_size>>>(d_b, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      derivative_z2_pbc<<<gridz,blockz,shared_mem_size>>>(d_b, d_dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    construct_laplacian<<<grid,block>>>(d_db, d_dx2, d_dy2, d_dz2, ncells, diffcon_b);
-
-    // calculate reaction
-    reaction_gray_scott<<<grid,block>>>(d_a, d_b, d_ra, d_rb, ncells, c1, c2);
-
-    // update
-    update<<<grid,block>>>(d_a, d_b, d_da, d_db, d_ra, d_rb, ncells, dt);
-  }
+  simulate(timesteps);
 
   cudaDeviceSynchronize();
   auto end = std::chrono::system_clock::now();
@@ -161,8 +165,19 @@ int main(int argc, char* argv[]) {
 
   // output lowest and highest values
   stats(a, b, ncells);
-  bool ok = verify(a, b, init_a, init_b, mx, my, mz, timesteps, zeroflux,
-                   diffcon_a, diffcon_b, c1, c2, dt);
+  bool ok = check_state(a, b, init_a, init_b, ncells, timesteps);
+
+  // compare the simulation with a CPU reference over a limited number of timesteps
+  const unsigned int verify_steps = timesteps < max_verify_steps ? timesteps : max_verify_steps;
+  if (verify_steps < timesteps) {
+    cudaMemcpy(d_a, init_a, bytes, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_b, init_b, bytes, cudaMemcpyHostToDevice);
+    simulate(verify_steps);
+    cudaMemcpy(a, d_a, bytes, cudaMemcpyDeviceToHost);
+    cudaMemcpy(b, d_b, bytes, cudaMemcpyDeviceToHost);
+  }
+  ok = ok && verify(a, b, init_a, init_b, mx, my, mz, verify_steps, zeroflux,
+                    diffcon_a, diffcon_b, c1, c2, dt);
   printf("%s\n", ok ? "PASS" : "FAIL");
   delete [] init_a;
   delete [] init_b;
