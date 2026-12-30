@@ -60,4 +60,7 @@ $(CIFAR_FILES):
 	sh $(CIFAR_DIR)/fetch.sh
 
 run: $(program) $(CIFAR_FILES)
-	$(LAUNCHER) ./run.sh
+	$(LAUNCHER) ./$(program) -k A
+	$(LAUNCHER) ./$(program) -k B
+	$(LAUNCHER) ./$(program) -k C
+	$(LAUNCHER) ./$(program) -k D

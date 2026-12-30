@@ -59,4 +59,7 @@ $(CIFAR_FILES):
 	sh $(CIFAR_DIR)/fetch.sh
 
 run: $(program) $(CIFAR_FILES)
-	$(LAUNCHER) ./run.sh
+	$(LAUNCHER) ./$(program) -k A -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k B -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k C -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k D -p ../../snicit-cuda/dataset
