@@ -52,5 +52,13 @@ $(obj): $(source) ../src/*.hpp ../../snicit-cuda/src/reference.h Makefile
 clean:
 	rm -rf $(program) $(obj) *.txt
 
-run: $(program)
+CIFAR_DIR = ../../snicit-cuda/dataset/beyond/CIFAR-10
+CIFAR_FILES = $(CIFAR_DIR)/cifar-input.txt $(CIFAR_DIR)/cifar-label.bin
+CIFAR_URL = https://raw.githubusercontent.com/IDEA-CUHK/SNICIT/main/dataset/beyond/CIFAR-10
+
+$(CIFAR_DIR)/%:
+	mkdir -p $(CIFAR_DIR)
+	curl -fsSL $(CIFAR_URL)/$* -o $@ || rm -f $@
+
+run: $(program) $(CIFAR_FILES)
 	$(LAUNCHER) ./run.sh

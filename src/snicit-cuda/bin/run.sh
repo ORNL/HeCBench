@@ -22,8 +22,13 @@ echo == SNICIT on C ==, $info >> $log
 # ///////////////////////////////////////////////////////////////////
 
 
-echo "Running SNICIT on benchmark D..."
-info=`./main -k D | grep -oP '(?<=SNICIT info:).*|PASS|FAIL'`
-echo == SNICIT on D ==, $info >> $log
+if [ -f ../dataset/beyond/CIFAR-10/cifar-input.txt ] && [ -f ../dataset/beyond/CIFAR-10/cifar-label.bin ]; then
+  echo "Running SNICIT on benchmark D..."
+  info=`./main -k D | grep -oP '(?<=SNICIT info:).*|PASS|FAIL'`
+  echo == SNICIT on D ==, $info >> $log
+else
+  echo "Skipping benchmark D: CIFAR-10 files not found in ../dataset/beyond/CIFAR-10"
+  echo "== SNICIT on D ==, SKIPPED (missing CIFAR-10 files)" >> $log
+fi
 
 cat $log
