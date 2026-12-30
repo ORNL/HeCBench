@@ -281,7 +281,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   sycl::range<1> gws ((n+BLOCK_SIZE-1)/BLOCK_SIZE*BLOCK_SIZE);
   sycl::range<1> lws (BLOCK_SIZE);
 
-  const int size = len;
+  const int seq_len = len;
   const int maxRepeatOffset = 50;
   const double repeatProb = 0.005;
   const double repeatEndProb = 0.05;
@@ -297,8 +297,8 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   unsigned char *d_maskTable = sycl::malloc_device<unsigned char>(size, q);
   q.memcpy(d_maskTable, mask_table_device, size);
 
-  double *d_probMat = sycl::malloc_device<double>(MATRIX_DIM*MATRIX_DIM, q);
-  q.memcpy(d_probMat, probMat_device, sizeof(double)*MATRIX_DIM*MATRIX_DIM);
+  double *d_probMat = sycl::malloc_device<double>(size*size, q);
+  q.memcpy(d_probMat, probMat_device, sizeof(double)*size*size);
 
   q.submit([&](sycl::handler &h) {
     h.parallel_for(sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) {
@@ -306,7 +306,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
          d_seqs,
          d_probMat,
          d_maskTable,
-         size,
+         seq_len,
          maxRepeatOffset,
          repeatProb,
          repeatEndProb,

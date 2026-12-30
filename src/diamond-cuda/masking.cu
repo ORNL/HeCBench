@@ -273,7 +273,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   Timer t;
   t.start();
 
-  const int size = len;
+  const int seq_len = len;
   const int maxRepeatOffset = 50;
   const double repeatProb = 0.005;
   const double repeatEndProb = 0.05;
@@ -292,8 +292,8 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   cudaMemcpy(d_maskTable, mask_table_device, size, cudaMemcpyHostToDevice);
 
   double* d_probMat;
-  cudaMalloc((void **)&d_probMat, sizeof(double) * MATRIX_DIM * MATRIX_DIM);
-  cudaMemcpy(d_probMat, probMat_device, sizeof(double)*MATRIX_DIM*MATRIX_DIM, cudaMemcpyHostToDevice);
+  cudaMalloc((void **)&d_probMat, sizeof(double) * size * size);
+  cudaMemcpy(d_probMat, probMat_device, sizeof(double)*size*size, cudaMemcpyHostToDevice);
 
   dim3 grids ((seqs_len+128)/128);
   dim3 threads (128);
@@ -302,7 +302,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
       d_seqs,
       d_probMat,
       d_maskTable,
-      size,
+      seq_len,
       maxRepeatOffset,
       repeatProb,
       repeatEndProb,

@@ -273,7 +273,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   Timer t;
   t.start();
 
-  const int size = len;
+  const int seq_len = len;
   const int maxRepeatOffset = 50;
   const double repeatProb = 0.005;
   const double repeatEndProb = 0.05;
@@ -292,8 +292,8 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   hipMemcpy(d_maskTable, mask_table_device, size, hipMemcpyHostToDevice);
 
   double* d_probMat;
-  hipMalloc((void **)&d_probMat, sizeof(double) * MATRIX_DIM * MATRIX_DIM);
-  hipMemcpy(d_probMat, probMat_device, sizeof(double)*MATRIX_DIM*MATRIX_DIM, hipMemcpyHostToDevice);
+  hipMalloc((void **)&d_probMat, sizeof(double) * size * size);
+  hipMemcpy(d_probMat, probMat_device, sizeof(double)*size*size, hipMemcpyHostToDevice);
 
   dim3 grids ((seqs_len+128)/128);
   dim3 threads (128);
@@ -301,7 +301,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   hipLaunchKernelGGL(maskSequences, grids, threads, 0, 0, d_seqs,
       d_probMat,
       d_maskTable,
-      size,
+      seq_len,
       maxRepeatOffset,
       repeatProb,
       repeatEndProb,

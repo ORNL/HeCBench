@@ -216,7 +216,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   const double *likelihoodRatioMatrix = probMat_device;
 
 
-  const int size = len;
+  const int seq_len = len;
   const int maxRepeatOffset = 50;
   const double repeatProb = 0.005;
   const double repeatEndProb = 0.05;
@@ -227,7 +227,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   const int seqs_len = n;
 
   #pragma omp target data map(tofrom: s[0:total]) \
-                          map(to: likelihoodRatioMatrix[0:MATRIX_DIM*MATRIX_DIM], maskTable[0:size])
+                          map(to: likelihoodRatioMatrix[0:size*size], maskTable[0:size])
   {
     #pragma omp target teams distribute parallel for thread_limit(128)
     for (int gid = 0; gid < seqs_len; gid++) {
@@ -263,14 +263,14 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
         foregroundProbs[i] = 0;
       };
 
-      const int err  = calcRepeatProbs(probabilities,seqBeg, size,
+      const int err  = calcRepeatProbs(probabilities,seqBeg, seq_len,
           maxRepeatOffset, likelihoodRatioMatrix,
           b2b, f2f0, f2b,
           b2fLast_inv,ar_1,foregroundProbs,scaleStepSize, scaleFactors);
 
       //if (err)  printf("tantan: warning: possible numeric inaccuracy\n");
 
-      maskProbableLetters(size,seqBeg, probabilities, maskTable);
+      maskProbableLetters(seq_len,seqBeg, probabilities, maskTable);
     }
   }
 
