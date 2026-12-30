@@ -110,15 +110,9 @@ int main(int argc, char** argv)
   dim3 grids ((nAtom+255) / 256);
   dim3 block (256);
 
-  // warmup and result verification
+  // warmup
   md <<< grids, block >>> (d_position, d_force, d_neighborList,
       nAtom, maxNeighbors, lj1, lj2, cutsq);
-
-  cudaMemcpy(h_force, d_force, nAtom * sizeof(FORCEVECTYPE), cudaMemcpyDeviceToHost);
-
-  std::cout << "Performing Correctness Check (may take several minutes)\n";
-
-  checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(h_force, position, neighborList, nAtom);
 
   auto start = std::chrono::steady_clock::now();
 
@@ -133,6 +127,12 @@ int main(int argc, char** argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
 
+  cudaMemcpy(h_force, d_force, nAtom * sizeof(FORCEVECTYPE), cudaMemcpyDeviceToHost);
+
+  std::cout << "Performing Correctness Check (may take several minutes)\n";
+
+  const bool ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(h_force, position, neighborList, nAtom);
+
   cudaFree(d_position);
   cudaFree(d_force);
   cudaFree(d_neighborList);
@@ -141,5 +141,5 @@ int main(int argc, char** argv)
   free(h_force);
   free(neighborList);
 
-  return 0;
+  return ok ? 0 : 1;
 }

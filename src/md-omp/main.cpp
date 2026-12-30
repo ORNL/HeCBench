@@ -98,11 +98,12 @@ int main(int argc, char** argv)
             << " pairs within cutoff distance = "
             << 100.0 * ((double)totalPairs / (nAtom*maxNeighbors)) << " %\n";
 
+  bool ok = false;
   #pragma omp target data map(to: position[0:nAtom], \
                                   neighborList[0:nAtom * maxNeighbors]) \
                           map(alloc: force[0:nAtom])
   {
-    // warmup and result verification
+    // warmup
     md(position,
        force,
        neighborList,
@@ -111,12 +112,6 @@ int main(int argc, char** argv)
        lj1,
        lj2,
        cutsq);
-
-    #pragma omp target update from(force[0:nAtom])
-
-    std::cout << "Performing Correctness Check (may take several minutes)\n";
-
-    checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
 
     auto start = std::chrono::steady_clock::now();
 
@@ -134,11 +129,17 @@ int main(int argc, char** argv)
     auto end = std::chrono::steady_clock::now();
     auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
     std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
+
+    #pragma omp target update from(force[0:nAtom])
+
+    std::cout << "Performing Correctness Check (may take several minutes)\n";
+
+    ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
   }
 
   free(position);
   free(force);
   free(neighborList);
 
-  return 0;
+  return ok ? 0 : 1;
 }

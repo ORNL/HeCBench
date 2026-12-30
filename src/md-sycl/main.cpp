@@ -128,16 +128,10 @@ int main(int argc, char** argv)
        cutsq);
   };
 
-  // warmup and result verification
+  // warmup
   q.submit([&](sycl::handler& cgh) {
     cgh.parallel_for(sycl::nd_range<1>(gws, lws), kFn);
   });
-
-  q.memcpy(force, d_force, nAtom * sizeof(FORCEVECTYPE)).wait();
-
-  std::cout << "Performing Correctness Check (may take several minutes)\n";
-
-  checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
 
   auto start = std::chrono::steady_clock::now();
 
@@ -153,6 +147,12 @@ int main(int argc, char** argv)
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
 
+  q.memcpy(force, d_force, nAtom * sizeof(FORCEVECTYPE)).wait();
+
+  std::cout << "Performing Correctness Check (may take several minutes)\n";
+
+  const bool ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
+
   sycl::free(d_position, q);
   sycl::free(d_force, q);
   sycl::free(d_neighborList, q);
@@ -161,5 +161,5 @@ int main(int argc, char** argv)
   free(force);
   free(neighborList);
 
-  return 0;
+  return ok ? 0 : 1;
 }
