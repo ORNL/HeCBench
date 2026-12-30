@@ -298,6 +298,18 @@ inline gjk_epa::Geom make_geom(int type, int mesh_id, const HostMeshStore &store
   return g;
 }
 
+// Rotation matrix that maps unit vector `from` to unit vector `to`.
+inline mat33 align_axis_mat33(const vec3 &from, const vec3 &to) {
+  float c = dot(from, to);
+  if (c > 0.999999f) return mat33(1, 0, 0, 0, 1, 0, 0, 0, 1);
+  if (c < -0.999999f) {
+    vec3 ortho = (fabsf(from[0]) < 0.9f) ? vec3(1.0f, 0.0f, 0.0f) : vec3(0.0f, 1.0f, 0.0f);
+    return axis_angle_mat33(wp_normalize(cross(from, ortho)), 3.14159265f);
+  }
+  vec3 axis = wp_normalize(cross(from, to));
+  return axis_angle_mat33(axis, acosf(wp_clamp(c, -1.0f, 1.0f)));
+}
+
 }  // namespace scene_detail
 
 inline HostScene generate_scene(int num_pairs, uint64_t seed = 42) {
@@ -400,6 +412,15 @@ inline HostScene generate_scene(int num_pairs, uint64_t seed = 42) {
       float lat_y = rng.uniform(-0.08f, 0.08f);
       float dz = rng.uniform(0.18f, 0.28f);
       vec3 p2 = p1 + z_axis * dz + x_axis * lat_x + y_axis * lat_y;
+      // Align a real face normal of each mesh with +/-z_axis (boxes already have +/-Z faces).
+      if (t1 == GEOM_MESH) {
+        vec3 fn1 = s.mesh_store.polynormal[s.mesh_store.meshes[m1].polyadr];
+        r1 = mat33_mul_mat(r1, align_axis_mat33(fn1, vec3(0.0f, 0.0f, 1.0f)));
+      }
+      if (t2 == GEOM_MESH) {
+        vec3 fn2 = s.mesh_store.polynormal[s.mesh_store.meshes[m2].polyadr];
+        r2 = mat33_mul_mat(r2, align_axis_mat33(fn2, vec3(0.0f, 0.0f, -1.0f)));
+      }
 
       float margin = 0.0f;
       s.geom1[k] = make_geom(t1, m1, s.mesh_store, p1, r1, sz1, margin);
