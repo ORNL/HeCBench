@@ -18,6 +18,7 @@ class SNICIT_Reference {
   std::vector<std::vector<float>> w, b;
   std::vector<int> centroid; // of each row; -1: the row is a centroid
   std::vector<char> uncertain; // rows whose result depends on rounding
+  std::vector<char> maybe_centroid; // rows that rounding may turn into a centroid
 
   typedef std::vector<float> Matrix;
 
@@ -52,19 +53,30 @@ class SNICIT_Reference {
     return z;
   }
 
-  // Set small differences to zero. The rounding error of the activations, which
-  // are in [0, 1], is about 1e-6. When a difference is that close to the
-  // threshold, the device may take the other decision.
+  // The rounding error of the activations, which are in [0, 1], is about 1e-6.
+  // When a difference is this close to a threshold, the device may take the
+  // other decision.
+  static constexpr float margin = 2e-6f;
+
+  // set small differences to zero
   float cutoff(float d, float tolerance, int row) {
-    if (std::fabs(std::fabs(d) - tolerance) < 2e-6f) uncertain[row] = 1;
+    if (std::fabs(std::fabs(d) - tolerance) < margin) uncertain[row] = 1;
     return std::fabs(d) > tolerance ? d : 0;
   }
 
-  // number of elements that differ by more than a tolerance
-  int distance(const float* a, const float* b, float tolerance) const {
-    int count = 0;
-    for (int k = 0; k < n; k++) count += std::fabs(a[k] - b[k]) > tolerance;
-    return count;
+  // number of elements that differ by more than a tolerance, and the lowest and
+  // highest numbers that the device may count
+  struct Distance { int count, low, high; };
+
+  Distance distance(const float* a, const float* b, float tolerance) const {
+    Distance d = {0, 0, 0};
+    for (int k = 0; k < n; k++) {
+      float diff = std::fabs(a[k] - b[k]);
+      d.count += diff > tolerance;
+      d.low += diff > tolerance + margin;
+      d.high += diff > tolerance - margin;
+    }
+    return d;
   }
 
 public:
@@ -73,7 +85,7 @@ public:
                    int num_classes, int batch, bool cifar)
     : n(neurons), layers(num_layers), threshold(layer_threshold), seeds(seed_size),
       classes(num_classes), is_cifar(cifar), centroid(batch, 0),
-      uncertain(batch, 0)
+      uncertain(batch, 0), maybe_centroid(batch, 0)
   {
     int offset = is_cifar ? 1 : 2;
     if (!is_cifar) {
@@ -98,7 +110,6 @@ public:
   bool is_uncertain(int row) const { return uncertain[row]; }
 
   Matrix infer(const float* input, int input_size, int batch) {
-    std::fill(uncertain.begin(), uncertain.end(), 0);
     Matrix y = is_cifar ? Matrix(input, input + batch * n)
                         : forward(input, batch, in_w, in_b, input_size, n, true);
 
@@ -106,36 +117,47 @@ public:
       y = forward(y.data(), batch, w[l], b[l], n, n, true);
 
     // select the centroids from evenly spaced rows: a candidate that is close
-    // to an earlier one is removed
+    // to an earlier one is removed. 'possible' and 'certain' are the candidates
+    // that the device may keep and those that it keeps whatever the rounding.
     std::vector<int> candidates;
     for (int i = 0; i < seeds; i++) candidates.push_back(i * batch / seeds);
+    std::vector<char> kept(seeds, 1), possible(seeds, 1), certain(seeds, 1);
     for (int i = 0; i < seeds; i++) {
-      if (candidates[i] == -1) continue;
-      for (int j = 0; j < seeds; j++)
-        if (j != i && candidates[j] != -1 &&
-            distance(&y[candidates[j] * n], &y[candidates[i] * n], 0.03f) < n * 0.03f)
-          candidates[j] = -1;
-    }
-    std::vector<int> centroids;
-    for (int row : candidates)
-      if (row != -1) {
-        centroids.push_back(row);
-        centroid[row] = -1;
+      if (!possible[i]) continue;
+      const bool i_kept = kept[i], i_certain = certain[i];
+      for (int j = 0; j < seeds; j++) {
+        if (j == i || !possible[j]) continue;
+        Distance d = distance(&y[candidates[j] * n], &y[candidates[i] * n], 0.03f);
+        if (i_kept && d.count < n * 0.03f) kept[j] = 0;
+        if (d.low < n * 0.03f) certain[j] = 0;
+        if (i_certain && d.high < n * 0.03f) possible[j] = 0;
       }
+    }
+    for (int i = 0; i < seeds; i++) {
+      if (kept[i]) centroid[candidates[i]] = -1;
+      if (possible[i] && !certain[i]) maybe_centroid[candidates[i]] = 1;
+    }
+    // the device does not reset the centroids between the batches
+    uncertain = maybe_centroid;
 
     // the other rows are replaced with the difference from the nearest centroid
     std::vector<char> active(batch, 1);
     Matrix delta = y;
+    std::vector<Distance> dist(seeds);
     for (int i = 0; i < batch; i++) {
       if (centroid[i] == -1) continue;
-      int nearest = n + 1;
-      for (int row : centroids) {
-        int d = distance(&y[row * n], &y[i * n], 0.04f);
-        if (d < nearest) {
-          nearest = d;
-          centroid[i] = row;
-        }
+      int nearest = -1;
+      for (int c = 0; c < seeds; c++) {
+        if (!possible[c]) continue;
+        dist[c] = distance(&y[candidates[c] * n], &y[i * n], 0.04f);
+        if (kept[c] && (nearest == -1 || dist[c].count < dist[nearest].count)) nearest = c;
       }
+      centroid[i] = candidates[nearest];
+      // may the device select another centroid ? The first one wins a tie.
+      if (!certain[nearest]) uncertain[i] = 1;
+      for (int c = 0; c < seeds; c++)
+        if (possible[c] && c != nearest &&
+            dist[c].low < dist[nearest].high + (c < nearest)) uncertain[i] = 1;
       active[i] = 0;
       for (int k = 0; k < n; k++) {
         delta[i * n + k] = cutoff(y[i * n + k] - y[centroid[i] * n + k], 0.04f, i);
