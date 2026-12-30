@@ -64,7 +64,7 @@ cOgrd.o: cOgrd.cpp  cOgrd.h utilits.h
 cOkadaEarthquake.o: cOkadaEarthquake.cpp  cOkadaEarthquake.h utilits.h
 cOkadaFault.o: cOkadaFault.cpp  cOkadaFault.h utilits.h
 cSphere.o: cSphere.cpp cSphere.h utilits.h
-main.o : main.cpp easywave.h utilits.h
+main.o : main.cpp easywave.h utilits.h ../easyWave-cuda/reference.h
 utilits.o: utilits.cpp utilits.h
 
 clean:
