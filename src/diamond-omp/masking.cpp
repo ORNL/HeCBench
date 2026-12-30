@@ -136,7 +136,8 @@ int calcRepeatProbs(float *letterProbs,
       foregroundProbs[i] = c0 + f2f0 * f;
     }
 
-    const double p = k > maxRepeatOffset ? 1. : pow_lkp[maxRepeatOffset - k]*b2fLast_inv;
+    // accu is zero when k is zero; pow_lkp has maxRepeatOffset elements
+    const double p = (k == 0 || k > maxRepeatOffset) ? 1. : pow_lkp[maxRepeatOffset - k]*b2fLast_inv;
     backgroundProb = (b2b * backgroundProb) + accu*p;
   }
 
