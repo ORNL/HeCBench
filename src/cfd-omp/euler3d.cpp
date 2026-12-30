@@ -16,6 +16,7 @@
 #include <fstream>
 #include <math.h>
 #include "util.h"
+#include "../cfd-cuda/reference.h"
 
 /*
  * Options 
@@ -470,11 +471,12 @@ int main(int argc, char** argv){
     {
       // duplicate the last element
       h_elements_surrounding_elements[i + j*nelr] = h_elements_surrounding_elements[last + j*nelr];  
-      for(int k = 0; k < NDIM; k++) h_normals[last + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
+      for(int k = 0; k < NDIM; k++) h_normals[i + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
     }
   }
 
   std::chrono::steady_clock::time_point kernel_start, kernel_end;
+  bool ok = false;
   auto offload_start = std::chrono::steady_clock::now();
 
   // copy far field conditions to the device
@@ -487,39 +489,51 @@ int main(int argc, char** argv){
                                    h_step_factors [0:nelr] ) \
                         map(from: h_variables[0:nelr*NVAR])
   {
-    kernel_start = std::chrono::steady_clock::now();
+    auto solve = [&](const int steps) {
+      initialize_variables(nelr, h_variables, h_ff_variable);
+      initialize_variables(nelr, h_old_variables, h_ff_variable);
+      initialize_variables(nelr, h_fluxes, h_ff_variable);
+      initialize_buffer(h_step_factors, 0, nelr);
 
-    initialize_variables(nelr, h_variables, h_ff_variable);
-    initialize_variables(nelr, h_old_variables, h_ff_variable);  
-    initialize_variables(nelr, h_fluxes, h_ff_variable);    
-    initialize_buffer(h_step_factors, 0, nelr);
+      // Begin iterations
+      for(int n = 0; n < steps; n++){
+        copy(h_old_variables, h_variables, nelr*NVAR);
 
-    // Begin iterations
-    for(int n = 0; n < iterations; n++){
-      copy(h_old_variables, h_variables, nelr*NVAR);
-
-      // for the first iteration we compute the time step
+        // for the first iteration we compute the time step
 #ifdef DEBUG
 #pragma omp target update from(h_old_variables[0:nelr*NVAR]) 
 #pragma omp target update from(h_variables[0:nelr*NVAR]) 
-      for (int i = 0; i < 16; i++) printf("copy: i=%d %f %f\n", 
-          i, h_old_variables[i], h_variables[i]);
+        for (int i = 0; i < 16; i++) printf("copy: i=%d %f %f\n",
+            i, h_old_variables[i], h_variables[i]);
 #endif
 
-      compute_step_factor(nelr, h_variables, h_areas, h_step_factors);
+        compute_step_factor(nelr, h_variables, h_areas, h_step_factors);
 
 #ifdef DEBUG
 #pragma omp target update from(h_step_factors[0:nelr]) 
-      for (int i = 0; i < 16; i++) printf("step factor: i=%d %f\n", i, h_step_factors[i]);
+        for (int i = 0; i < 16; i++) printf("step factor: i=%d %f\n", i, h_step_factors[i]);
 #endif
-      for(int j = 0; j < RK; j++){
-        compute_flux(nelr, h_elements_surrounding_elements, h_normals, 
-            h_variables, h_ff_variable, h_fluxes, h_ff_flux_contribution_density_energy, \
-            h_ff_flux_contribution_momentum_x, h_ff_flux_contribution_momentum_y, 
-            h_ff_flux_contribution_momentum_z);
-        time_step(j, nelr, h_old_variables, h_variables, h_step_factors, h_fluxes);
+        for(int j = 0; j < RK; j++){
+          compute_flux(nelr, h_elements_surrounding_elements, h_normals,
+              h_variables, h_ff_variable, h_fluxes, h_ff_flux_contribution_density_energy, \
+              h_ff_flux_contribution_momentum_x, h_ff_flux_contribution_momentum_y,
+              h_ff_flux_contribution_momentum_z);
+          time_step(j, nelr, h_old_variables, h_variables, h_step_factors, h_fluxes);
+        }
       }
-    }
+    };
+
+    // check the first steps; this is excluded from the offloading time
+    auto check_start = std::chrono::steady_clock::now();
+    solve(CHECK_STEPS);
+    #pragma omp target update from(h_variables[0:nelr*NVAR])
+    ok = verify_euler(nel, nelr, h_areas, h_elements_surrounding_elements,
+                      h_normals, h_ff_variable, h_variables);
+    offload_start += std::chrono::steady_clock::now() - check_start;
+
+    kernel_start = std::chrono::steady_clock::now();
+
+    if (ok) solve(iterations);
 
     kernel_end = std::chrono::steady_clock::now();
   }
@@ -545,5 +559,5 @@ int main(int argc, char** argv){
   delete[] h_step_factors;
   
   std::cout << "Done..." << std::endl;
-  return 0;
+  return ok ? 0 : 1;
 }

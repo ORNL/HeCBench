@@ -82,7 +82,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp kernel_compute_flux.sycl  \
+%.o: %.cpp ../cfd-cuda/reference.h kernel_compute_flux.sycl  \
            kernel_compute_step_factor.sycl  \
 	   kernel_initialize_variables.sycl \
 	   kernel_memset.sycl \
