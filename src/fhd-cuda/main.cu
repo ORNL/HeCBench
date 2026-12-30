@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cuda.h>
 
+#include "reference.h"
+
 #define CHUNK_S 4096
 
 typedef struct {
@@ -144,33 +146,10 @@ int main(int argc, char* argv[]) {
   cudaMemcpy(rfhd, d_rfhd, sampleSize, cudaMemcpyDeviceToHost);
   cudaMemcpy(ifhd, d_ifhd, sampleSize, cudaMemcpyDeviceToHost);
 
+  bool ok = true;
   if (verify) {
-    printf("Computing root mean square error between host and device results.\n");
-    printf("This will take a while..\n");
-
-    #pragma omp parallel for 
-    for (int n = 0; n < samples; n++) {
-      float r = h_rfhd[n];
-      float i = h_ifhd[n];
-      #pragma omp parallel for simd reduction(+:r,i)
-      for (int m = 0; m < voxels; m++) {
-        float e = 2.f * (float)M_PI * 
-                  (h_kx[m] * h_x[n] + h_ky[m] * h_y[n] + h_kz[m] * h_z[n]);
-        float c = cosf(e);
-        float s = sinf(e);
-        r += h_rmu[m] * c - h_imu[m] * s;
-        i += h_imu[m] * c + h_rmu[m] * s;
-      }
-      h_rfhd[n] = r;
-      h_ifhd[n] = i;   
-    }
-
-    float err = 0.f;
-    for (int i = 0; i < samples; i++) {
-      err += (h_rfhd[i] - rfhd[i]) * (h_rfhd[i] - rfhd[i]) +
-             (h_ifhd[i] - ifhd[i]) * (h_ifhd[i] - ifhd[i]) ;
-    }
-    printf("RMSE = %f\n", sqrtf(err / (2*samples)));
+    ok = verify_fhd(samples, voxels, h_rmu, h_imu, h_kx, h_ky, h_kz,
+                    h_x, h_y, h_z, rfhd, ifhd);
   }
  
   cudaFree(d_rmu);
@@ -194,5 +173,5 @@ int main(int argc, char* argv[]) {
   free(h_y);
   free(h_z);
 
-  return 0;
+  return ok ? 0 : 1;
 }
