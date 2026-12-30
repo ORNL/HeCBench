@@ -723,6 +723,7 @@ int main(int argc, char* argv[])
 
   // initialize error tally
   double sumsqferr = 0.0;
+  double sumsqfref = 0.0;
 
   int* d_idxu_block;
   cudaMalloc((void**)&d_idxu_block, sizeof(int)*jdim);
@@ -953,6 +954,7 @@ int main(int argc, char* argv[])
       double ferry = f[F_INDEX(j, 1)] - refdata.fj[jt++];
       double ferrz = f[F_INDEX(j, 2)] - refdata.fj[jt++];
       sumsqferr += ferrx * ferrx + ferry * ferry + ferrz * ferrz;
+      for (int k = 3; k > 0; k--) sumsqfref += refdata.fj[jt - k] * refdata.fj[jt - k];
     }
   }
   auto stop = myclock::now();
@@ -980,7 +982,11 @@ int main(int argc, char* argv[])
   printf("   Total kernel time = %g [msec/step]\n", 1000.0 * ktime / nsteps);
   printf("   Percentage of step time = %g%%\n\n", ktime / duration * 100.0);
   printf("grind time = %g [msec/atom-step]\n", 1000.0 * duration / (nlocal * nsteps));
-  printf("RMS |Fj| deviation %g [eV/A]\n", sqrt(sumsqferr / (ntotal * nsteps)));
+  const double rmsferr = sqrt(sumsqferr / (ntotal * nsteps));
+  const double rmsfref = sqrt(sumsqfref / (ntotal * nsteps));
+  printf("RMS |Fj| deviation %g [eV/A], RMS |Fj| reference %g [eV/A]\n", rmsferr, rmsfref);
+  const bool ok = rmsfref > 0 && rmsferr <= 1e-10 * rmsfref;
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   cudaFree(d_idxu_block);
   cudaFree(d_ulist_parity);
@@ -1022,5 +1028,5 @@ int main(int argc, char* argv[])
   free(dulist);
   free(f);
 
-  return 0;
+  return ok ? 0 : 1;
 }
