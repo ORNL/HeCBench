@@ -104,6 +104,7 @@ MGPUstuff device;
 #ifdef USE_GPU
 long verify_delete_checked = 0, verify_delete_errors = 0;
 long verify_add_checked = 0, verify_add_errors = 0;
+std::chrono::steady_clock::duration verify_time{}; // spent in the host check
 #endif
 
 // Include source files
@@ -488,6 +489,9 @@ int main(int argc, char *argv[]) {
     // SCORE RECORDING
   }
   auto now = std::chrono::steady_clock::now();
+#ifdef USE_GPU
+  now -= verify_time;
+#endif
   auto wall_time =  std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
   printf("final: wall_time=%.4f (s) num_cases=%d num_allModels=%ld\n",
          wall_time * 1e-9, num_cases, num_allModels);

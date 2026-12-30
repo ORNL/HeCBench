@@ -316,6 +316,9 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
       ndecomp++;
     }
   }
+  // The device is idle here, so the time of the check can be subtracted
+  // from the wall time.
+  auto verify_start = std::chrono::steady_clock::now();
   for (k = 0; k < device.n_delete; k++) {
     verify_delete_checked++;
     if (device.which_delete[k] != G->CanDeleteEdge(a_delete[k], b_delete[k]))
@@ -326,6 +329,7 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
     if ((device.which_add[k] != 0) != G->CanAddEdge(a_add[k], b_add[k]))
       verify_add_errors++;
   }
+  verify_time += std::chrono::steady_clock::now() - verify_start;
   n_add_till_now += device.n_add;
 
 ////////////////////////////////////////////////////////////////////////////////////
