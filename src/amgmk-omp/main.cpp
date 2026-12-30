@@ -19,6 +19,7 @@
 #endif
 
 #include "headers.h"
+#include "../amgmk-cuda/reference.h"
 
 // CUDA/HIP block size or OpenCL work-group size
 #define BLOCK_SIZE 256
@@ -205,6 +206,29 @@ bool test_Matvec()
   return ok;
 }
 
+static void relax(const double *A_diag_data, const int *A_diag_i, const int *A_diag_j,
+                  double *u_data, const double *f_data, const int n)
+{
+  #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
+  for (int i = 0; i < n; i++)
+  {
+    /*-----------------------------------------------------------
+    * If diagonal is nonzero, relax point i; otherwise, skip it.
+    *-----------------------------------------------------------*/
+
+    if ( A_diag_data[A_diag_i[i]] != 0.0)
+    {
+      double res = f_data[i];
+      for (int jj = A_diag_i[i]+1; jj < A_diag_i[i+1]; jj++)
+      {
+        int ii = A_diag_j[jj];
+        res -= A_diag_data[jj] * u_data[ii];
+      }
+      u_data[i] = res / A_diag_data[A_diag_i[i]];
+    }
+  }
+}
+
 bool test_Relax()
 {
 #ifdef _OPENMP
@@ -247,10 +271,26 @@ bool test_Relax()
 
   int             grid_size = nx*ny*nz;
 
+  bool ok;
+
   #pragma omp target data map(to: A_diag_data[0:nonzero], \
                                   A_diag_i[0:grid_size+1], A_diag_j[0:nonzero], \
                                   f_data[0:grid_size]) map(tofrom: u_data[0:grid_size])
   {
+
+  // check one sweep that starts away from the solution
+  double *u0 = hypre_CTAlloc(double, grid_size);
+  relax_initial_guess(u0, nx, ny, nz);
+  for (int i = 0; i < grid_size; i++) u_data[i] = u0[i];
+  #pragma omp target update to (u_data[0:grid_size])
+  relax(A_diag_data, A_diag_i, A_diag_j, u_data, f_data, n);
+  #pragma omp target update from (u_data[0:grid_size])
+  ok = relax_check_sweep(A_diag_data, A_diag_i, A_diag_j, f_data, u0, u_data, n);
+  hypre_TFree(u0);
+
+  if (ok) {
+  hypre_SeqVectorSetConstantValues(x,1);
+  #pragma omp target update to (u_data[0:grid_size])
 
 #ifdef _OPENMP
   t0 = omp_get_wtime();
@@ -259,24 +299,7 @@ bool test_Relax()
 #endif
 
   for (int ti = 0; ti < testIter; ++ti) {
-    #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE) 
-    for (int i = 0; i < n; i++)
-    {
-      /*-----------------------------------------------------------
-      * If diagonal is nonzero, relax point i; otherwise, skip it.
-      *-----------------------------------------------------------*/
-      
-      if ( A_diag_data[A_diag_i[i]] != 0.0)
-      {
-        double res = f_data[i];
-        for (int jj = A_diag_i[i]+1; jj < A_diag_i[i+1]; jj++)
-        {
-          int ii = A_diag_j[jj];
-          res -= A_diag_data[jj] * u_data[ii];
-        }
-        u_data[i] = res / A_diag_data[A_diag_i[i]];
-      }
-    } 
+    relax(A_diag_data, A_diag_i, A_diag_j, u_data, f_data, n);
   }
 #ifdef _OPENMP
   t1 = omp_get_wtime();
@@ -286,11 +309,11 @@ bool test_Relax()
   std::chrono::duration<double> tdiff = t1 - t0;
   totalWallTime += tdiff.count();
 #endif
+  }
 
   }
 
   error = 0;
-  bool ok = true;
   for (int i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(u_data[i]-1);

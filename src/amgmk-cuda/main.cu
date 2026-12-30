@@ -20,6 +20,7 @@
 #endif
 
 #include "headers.h"
+#include "reference.h"
 
 // CUDA/HIP block size or OpenCL work-group size
 #define BLOCK_SIZE 256
@@ -285,8 +286,25 @@ bool test_Relax()
   cudaMemcpy(d_A_diag_data, A_diag_data, sizeof(double)*nonzero, cudaMemcpyHostToDevice);
   cudaMemcpy(d_A_diag_i, A_diag_i, sizeof(int)*(grid_size+1), cudaMemcpyHostToDevice);
   cudaMemcpy(d_A_diag_j, A_diag_j, sizeof(int)*nonzero, cudaMemcpyHostToDevice);
-  cudaMemcpy(d_u_data, u_data, sizeof(double)*grid_size, cudaMemcpyHostToDevice);
   cudaMemcpy(d_f_data, f_data, sizeof(double)*grid_size, cudaMemcpyHostToDevice);
+
+  dim3 block1D(BLOCK_SIZE);
+  dim3 grid1D((n + BLOCK_SIZE - 1) / BLOCK_SIZE);
+
+  // check one sweep that starts away from the solution
+  double *u0 = hypre_CTAlloc(double, grid_size);
+  double *u1 = hypre_CTAlloc(double, grid_size);
+  relax_initial_guess(u0, nx, ny, nz);
+  cudaMemcpy(d_u_data, u0, sizeof(double)*grid_size, cudaMemcpyHostToDevice);
+  relax<<< dim3(grid1D), dim3(block1D) >>> (
+    d_A_diag_data, d_A_diag_i, d_A_diag_j, d_u_data, d_f_data, n);
+  cudaMemcpy(u1, d_u_data, sizeof(double)*grid_size, cudaMemcpyDeviceToHost);
+  bool ok = relax_check_sweep(A_diag_data, A_diag_i, A_diag_j, f_data, u0, u1, n);
+  hypre_TFree(u0);
+  hypre_TFree(u1);
+
+  if (ok) {
+  cudaMemcpy(d_u_data, u_data, sizeof(double)*grid_size, cudaMemcpyHostToDevice);
 
   cudaDeviceSynchronize();
 
@@ -295,9 +313,6 @@ bool test_Relax()
 #else
   auto t0 = std::chrono::steady_clock::now();
 #endif
-
-  dim3 block1D(BLOCK_SIZE);
-  dim3 grid1D((n + BLOCK_SIZE - 1) / BLOCK_SIZE);
 
   for (i = 0; i < testIter; ++i) {
     relax<<< dim3(grid1D), dim3(block1D) >>> (
@@ -314,6 +329,7 @@ bool test_Relax()
   std::chrono::duration<double> tdiff = t1 - t0;
   totalWallTime += tdiff.count();
 #endif
+  }
 
   cudaMemcpy(u_data, d_u_data, sizeof(double)*grid_size, cudaMemcpyDeviceToHost);
 
@@ -324,7 +340,6 @@ bool test_Relax()
   cudaFree(d_f_data);
 
   error = 0;
-  bool ok = true;
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(u_data[i]-1);

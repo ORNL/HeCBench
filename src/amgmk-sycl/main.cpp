@@ -20,6 +20,7 @@
 #endif
 
 #include "headers.h"
+#include "../amgmk-cuda/reference.h"
 
 // CUDA/HIP block size or OpenCL work-group size
 #define BLOCK_SIZE 256
@@ -264,7 +265,6 @@ bool test_Relax()
   q.memcpy(d_A_diag_j, A_diag_j, sizeof(int)*nonzero);
 
   double *d_u_data = sycl::malloc_device<double>(grid_size, q); 
-  q.memcpy(d_u_data, u_data, sizeof(double)*grid_size);
 
   double *d_f_data = sycl::malloc_device<double>(grid_size, q); 
   q.memcpy(d_f_data, f_data, sizeof(double)*grid_size);
@@ -273,13 +273,7 @@ bool test_Relax()
   sycl::range<1> lws (BLOCK_SIZE);
   sycl::range<1> gws ((n + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE);
 
-#ifdef _OPENMP
-  t0 = omp_get_wtime();
-#else
-  auto t0 = std::chrono::steady_clock::now();
-#endif
-
-  for (i = 0; i < testIter; ++i) {
+  auto relax_sweep = [&] () {
     q.submit([&](sycl::handler& cgh) {
       cgh.parallel_for<class relax>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
@@ -302,6 +296,30 @@ bool test_Relax()
           }
        });
     });
+  };
+
+  // check one sweep that starts away from the solution
+  double *u0 = hypre_CTAlloc(double, grid_size);
+  double *u1 = hypre_CTAlloc(double, grid_size);
+  relax_initial_guess(u0, nx, ny, nz);
+  q.memcpy(d_u_data, u0, sizeof(double)*grid_size);
+  relax_sweep();
+  q.memcpy(u1, d_u_data, sizeof(double)*grid_size).wait();
+  bool ok = relax_check_sweep(A_diag_data, A_diag_i, A_diag_j, f_data, u0, u1, n);
+  hypre_TFree(u0);
+  hypre_TFree(u1);
+
+  if (ok) {
+  q.memcpy(d_u_data, u_data, sizeof(double)*grid_size).wait();
+
+#ifdef _OPENMP
+  t0 = omp_get_wtime();
+#else
+  auto t0 = std::chrono::steady_clock::now();
+#endif
+
+  for (i = 0; i < testIter; ++i) {
+    relax_sweep();
   } // for
 
   q.wait();
@@ -314,6 +332,7 @@ bool test_Relax()
   std::chrono::duration<double> tdiff = t1 - t0;
   totalWallTime += tdiff.count();
 #endif
+  }
 
   q.memcpy(u_data, d_u_data, sizeof(double)*grid_size).wait();
 
@@ -324,7 +343,6 @@ bool test_Relax()
   sycl::free(d_f_data, q);
 
   error = 0;
-  bool ok = true;
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = std::fabs(u_data[i]-1);
