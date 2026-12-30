@@ -47,6 +47,7 @@ static constexpr float MIN_DIST = 1e-10f;
 // math.cos(0.0016), math.sin(0.0016)
 static constexpr float FACE_TOL = 0.9999987200002731f;
 static constexpr float EDGE_TOL = 0.0015999993173334207f;
+static constexpr float EPA_WITNESS_TOL = 1e-3f;
 static constexpr float INTERSECT_TOL = 0.0000003f;
 
 static constexpr uint32_t FACE_INVALID_BIT = 0x40000000u;
@@ -795,15 +796,39 @@ HD bool is_invalid_face(int face) {
 }
 
 HD void epa_witness(const Polytope &pt, const Geom &geom1, Geom geom2,
-                    int geomtype1, int geomtype2, int face_idx,
+                    int geomtype1, int geomtype2, const EpaFace &ef,
                     const MeshData &mesh, vec3 &x1, vec3 &x2, float &dist) {
-  EpaFace ef = pt.face[face_idx];
   vec3i face = get_face_verts(ef.verts);
   EpaVert ev0 = pt.vert[face[0]];
   EpaVert ev1 = pt.vert[face[1]];
   EpaVert ev2 = pt.vert[face[2]];
 
   vec3 coordinates = tri_affine_coord(ev0.p1 - ev0.p2, ev1.p1 - ev1.p2, ev2.p1 - ev2.p2, ef.pr);
+
+  // Coplanar faces tie for the closest one, so the selected face may not contain
+  // the projection of the origin. Extrapolation outside the face is inaccurate:
+  // use the face that the ray along the normal exits.
+  if (wp_min(coordinates[0], wp_min(coordinates[1], coordinates[2])) < -EPA_WITNESS_TOL) {
+    for (int i = 0; i < pt.nface; ++i) {
+      vec3i face_i = get_face_verts(pt.face[i].verts);
+      vec3 u1 = pt.vert[face_i[0]].p1 - pt.vert[face_i[0]].p2;
+      vec3 u2 = pt.vert[face_i[1]].p1 - pt.vert[face_i[1]].p2;
+      vec3 u3 = pt.vert[face_i[2]].p1 - pt.vert[face_i[2]].p2;
+      vec3 u23 = cross(u2, u3);
+      vec3 c(dot(u23, ef.pr), dot(cross(u3, u1), ef.pr), dot(cross(u1, u2), ef.pr));
+      float sum = c[0] + c[1] + c[2];
+      // skip the faces that are parallel to the ray or behind the origin
+      if (!same_sign(dot(u1, u23), sum)) continue;
+      c = c * (1.0f / sum);
+      if (wp_min(c[0], wp_min(c[1], c[2])) >= -EPA_WITNESS_TOL) {
+        ev0 = pt.vert[face_i[0]];
+        ev1 = pt.vert[face_i[1]];
+        ev2 = pt.vert[face_i[2]];
+        coordinates = c;
+        break;
+      }
+    }
+  }
   float l1 = coordinates[0], l2 = coordinates[1], l3 = coordinates[2];
 
   x2 = vec3(ev0.p2[0] * l1 + ev1.p2[0] * l2 + ev2.p2[0] * l3,
@@ -1117,9 +1142,9 @@ HD int epa(float tolerance, int epa_iterations, Polytope &pt,
   }
 
   if (has_best) {
+    epa_witness(pt, geom1, geom2, geomtype1, geomtype2, best_face, mesh, out_x1, out_x2, out_dist);
     // Store winning face at slot 0 so caller can retrieve its packed verts
     pt.face[0] = best_face;
-    epa_witness(pt, geom1, geom2, geomtype1, geomtype2, 0, mesh, out_x1, out_x2, out_dist);
     return 0;
   }
   out_dist = 0.0f;
@@ -1129,35 +1154,16 @@ HD int epa(float tolerance, int epa_iterations, Polytope &pt,
 }
 
 HD float area4(const vec3 &a, const vec3 &b, const vec3 &c, const vec3 &d) {
-  return 0.5f * norm_l2(cross(a - d, d - b) + cross(b - c, c - a));
+  return 0.5f * norm_l2(cross(a - c, b - d));
 }
 
+// Indices of a large quadrilateral in a convex polygon with more than four
+// vertices. a, b, c, and d stay distinct and in cyclic order.
 HD vec4i polygon_quad(const vec3 *polygon, int npolygon) {
   int b = 1, c = 2, d = 3;
   vec4i res(0, b, c, d);
   float m = area4(polygon[0], polygon[b], polygon[c], polygon[d]);
   for (int a = 0; a < npolygon; ++a) {
-    while (true) {
-      float m_next = area4(polygon[a], polygon[b], polygon[c], polygon[(d + 1) % npolygon]);
-      if (m_next <= m) break;
-      m = m_next;
-      d = (d + 1) % npolygon;
-      res = vec4i(a, b, c, d);
-      while (true) {
-        float m_next2 = area4(polygon[a], polygon[b], polygon[(c + 1) % npolygon], polygon[d]);
-        if (m_next2 <= m) break;
-        m = m_next2;
-        c = (c + 1) % npolygon;
-        res = vec4i(a, b, c, d);
-      }
-      while (true) {
-        float m_next3 = area4(polygon[a], polygon[(b + 1) % npolygon], polygon[c], polygon[d]);
-        if (m_next3 <= m) break;
-        m = m_next3;
-        b = (b + 1) % npolygon;
-        res = vec4i(a, b, c, d);
-      }
-    }
     if (b == a) {
       b = (b + 1) % npolygon;
       if (c == b) {
@@ -1165,6 +1171,33 @@ HD vec4i polygon_quad(const vec3 *polygon, int npolygon) {
         if (d == c) {
           d = (d + 1) % npolygon;
         }
+      }
+    }
+    while (true) {
+      int d_next = (d + 1) % npolygon;
+      if (d_next == a) break;
+      float m_next = area4(polygon[a], polygon[b], polygon[c], polygon[d_next]);
+      if (m_next <= m) break;
+      m = m_next;
+      d = d_next;
+      res = vec4i(a, b, c, d);
+      while (true) {
+        int c_next = (c + 1) % npolygon;
+        if (c_next == d) break;
+        float m_next2 = area4(polygon[a], polygon[b], polygon[c_next], polygon[d]);
+        if (m_next2 <= m) break;
+        m = m_next2;
+        c = c_next;
+        res = vec4i(a, b, c, d);
+      }
+      while (true) {
+        int b_next = (b + 1) % npolygon;
+        if (b_next == c) break;
+        float m_next3 = area4(polygon[a], polygon[b_next], polygon[c], polygon[d]);
+        if (m_next3 <= m) break;
+        m = m_next3;
+        b = b_next;
+        res = vec4i(a, b, c, d);
       }
     }
   }
@@ -1514,12 +1547,62 @@ HD float plane_intersect(const vec3 &pn, float pd, const vec3 &a, const vec3 &b)
   return (pd - dot(pn, a)) / d;
 }
 
+// Clip an edge against a convex polygon. polygon_clip would visit the edge in
+// both directions and return repeated contacts.
+HD MultiContactResult edge_clip(const vec3 *face1, int nface1, const vec3 *edge,
+                                const vec3 &n, const vec3 &dir) {
+  MultiContactResult out;
+  out.ncontact = 0;
+
+  if (nface1 < 3) return out;
+
+  vec3 p0 = edge[0];
+  vec3 p1 = edge[1];
+  for (int e = 0; e < nface1; ++e) {
+    float pd;
+    vec3 pn;
+    plane_normal(face1[e], face1[(e + 1) % nface1], n, pd, pn);
+
+    bool inside1 = halfspace(face1[e], pn, p0);
+    bool inside2 = halfspace(face1[e], pn, p1);
+    if (!inside1 && !inside2) return out;
+    if (inside1 && inside2) continue;
+
+    // replace the outside endpoint with the intersection
+    float dist0 = dot(p0 - face1[e], pn);
+    float dist1 = dot(p1 - face1[e], pn);
+    float denom = dist0 - dist1;
+    if (denom != 0.0f) {
+      vec3 p = p0 + wp_clamp(dist0 / denom, 0.0f, 1.0f) * (p1 - p0);
+      if (inside1) p1 = p;
+      else p0 = p;
+    }
+  }
+
+  out.witness2[0] = p0;
+  out.witness1[0] = p0 - dir;
+  out.ncontact = 1;
+
+  // coincident endpoints are one contact
+  vec3 span = edge[1] - edge[0];
+  vec3 sep = p1 - p0;
+  float scale2 = wp_max(dot(span, span), wp_max(dot(p0, p0), dot(p1, p1)));
+  if (dot(sep, sep) > 1e-12f * scale2) {
+    out.witness2[1] = p1;
+    out.witness1[1] = p1 - dir;
+    out.ncontact = 2;
+  }
+  return out;
+}
+
 HD MultiContactResult polygon_clip(vec3 *pn, float *pd,
                                    const vec3 *face1, int nface1,
                                    const vec3 *face2, int nface2,
                                    const vec3 &n, const vec3 &dir,
                                    vec3 *polygon_out, vec3 *clipped_out,
                                    int poly_cap) {
+  if (nface2 == 2) return edge_clip(face1, nface1, face2, n, dir);
+
   MultiContactResult out;
   out.ncontact = 0;
 

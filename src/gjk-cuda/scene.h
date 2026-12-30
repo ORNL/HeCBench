@@ -628,7 +628,7 @@ inline bool verify_results(const HostScene &scene, int gjk_iters, int epa_iters,
   bool ok = (dist_mismatch <= num_pairs / 500) &&
             (ncon_mismatch <= num_pairs / 200) &&
             (witness_mismatch <= num_pairs / 200) &&
-            (position_mismatch <= num_pairs / 100) &&
+            (position_mismatch <= num_pairs / 200) &&
             (surface_mismatch <= num_pairs / 1000);
   printf("Verification: max_dist_err=%.6e, dist_mismatch=%d, ncon_mismatch=%d, "
          "max_witness_err=%.6e, witness_mismatch=%d, position_mismatch=%d, "
