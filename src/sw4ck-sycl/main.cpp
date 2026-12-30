@@ -126,6 +126,7 @@ int main(int argc, char *argv[]) {
   // still executed; their norms are printed without a percentage error.
   const float_sw4 exact_norm[] = {2.2502232733796421194, 202.0512747393526638};
   const int nref = sizeof(exact_norm) / sizeof(exact_norm[0]);
+  bool ok = arrays.size() > 0;
 
   for (int i = 0; i < ndata; i++) {
     int* optr = onesided[i];
@@ -232,6 +233,7 @@ int main(int argc, char *argv[]) {
     if (i < nref) {
       float_sw4 err = (norm - exact_norm[i]) / exact_norm[i] * 100;
       std::cout << "Error = " << err << " %\n";
+      if (!(std::fabs(err) <= 1e-9)) ok = false; // also catches NaN
     } else {
       auto prec = std::cout.precision();
       std::cout << "Norm = " << std::setprecision(17) << norm << "\n";
@@ -254,5 +256,6 @@ int main(int argc, char *argv[]) {
   for (int i = 0; i < ndata; i++)
     for (auto const& x : arrays[i])
       delete(x.second);
-  return 0;
+  std::cout << (ok ? "PASS" : "FAIL") << "\n";
+  return ok ? 0 : 1;
 }
