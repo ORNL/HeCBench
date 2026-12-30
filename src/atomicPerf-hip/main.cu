@@ -47,11 +47,14 @@ template <typename T>
 __global__ void BlockRangeAtomicOnSharedMem(T* data, int n)
 {
   __shared__ T smem_data[BLOCK_SIZE];
+  smem_data[threadIdx.x] = 0;
+  __syncthreads();
   unsigned int tid = (blockIdx.x * blockDim.x) + threadIdx.x;
   for ( unsigned int i = tid; i < n; i += blockDim.x*gridDim.x){
     atomicAdd(smem_data+threadIdx.x, (T)1);
   }
-  if (blockIdx.x == gridDim.x)
+  __syncthreads();
+  if (blockIdx.x == gridDim.x - 1)
     data[threadIdx.x] = smem_data[threadIdx.x];
 }
 
@@ -59,11 +62,14 @@ template <typename T>
 __global__ void WarpRangeAtomicOnSharedMem(T* data, int n)
 {
   __shared__ T smem_data[32];
+  if (threadIdx.x < 32) smem_data[threadIdx.x] = 0;
+  __syncthreads();
   unsigned int tid = (blockIdx.x * blockDim.x) + threadIdx.x;
   for ( unsigned int i = tid; i < n; i += blockDim.x*gridDim.x){
     atomicAdd(smem_data+(i & 0x1F), (T)1);
   }
-  if (blockIdx.x == gridDim.x && threadIdx.x < 0x1F)
+  __syncthreads();
+  if (blockIdx.x == gridDim.x - 1 && threadIdx.x < 32)
     data[threadIdx.x] = smem_data[threadIdx.x];
 }
 
@@ -71,12 +77,15 @@ template <typename T>
 __global__ void SingleRangeAtomicOnSharedMem(T* data, int offset, int n)
 {
   __shared__ T smem_data[BLOCK_SIZE];
+  smem_data[threadIdx.x] = 0;
+  __syncthreads();
   unsigned int tid = (blockIdx.x * blockDim.x) + threadIdx.x;
   for ( unsigned int i = tid; i < n; i += blockDim.x*gridDim.x){
     atomicAdd(smem_data + offset, (T)1);
   }
-  if (blockIdx.x == gridDim.x && threadIdx.x == 0)
-    data[threadIdx.x] = smem_data[threadIdx.x];
+  __syncthreads();
+  if (blockIdx.x == gridDim.x - 1 && threadIdx.x == 0)
+    data[offset] = smem_data[offset];
 }
 
 template <typename T>
@@ -173,7 +182,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   CHECK_ERROR( hipMemcpy(h_data, d_data, data_size, hipMemcpyDeviceToHost) );
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    BlockRangeAtomicOnSharedMem_ref<T>(r_data);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   CHECK_ERROR( hipMemcpy(d_data, data, data_size, hipMemcpyHostToDevice) );
@@ -190,7 +202,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   CHECK_ERROR( hipMemcpy(h_data, d_data, data_size, hipMemcpyDeviceToHost) );
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    WarpRangeAtomicOnSharedMem_ref<T>(r_data);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   CHECK_ERROR( hipMemcpy(d_data, data, data_size, hipMemcpyHostToDevice) );
@@ -207,7 +222,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   CHECK_ERROR( hipMemcpy(h_data, d_data, data_size, hipMemcpyDeviceToHost) );
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    SingleRangeAtomicOnSharedMem_ref<T>(r_data, i % BLOCK_SIZE);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   free(data);
