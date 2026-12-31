@@ -138,5 +138,5 @@ int main()
   }
 
   delete [] Results;
-  return 0;
+  return (ok1 && ok2) ? 0 : 1;
 }

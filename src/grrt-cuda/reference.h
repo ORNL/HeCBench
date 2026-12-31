@@ -600,11 +600,11 @@ inline bool verify_grrt(const double *results, double *VariablesIn, int task_id)
 
       const double *gpu = &results[3 * (IMAGE_SIZE * j + i)];
       for (int c = 0; c < 3; c++) {
-        if (!grrt_ref::is_finite(gpu[c])) {
+        double diff = fabs(gpu[c] - ref[c]);
+        if (!grrt_ref::is_finite(diff)) {
           printf("Task %d: non-finite value at pixel (%d, %d) channel %d\n", task_id, i, j, c);
           return false;
         }
-        double diff = fabs(gpu[c] - ref[c]);
         double scale = fmax(fabs(ref[c]), 1e-12);
         double rel = diff / scale;
         if (rel > max_rel) max_rel = rel;
@@ -613,7 +613,7 @@ inline bool verify_grrt(const double *results, double *VariablesIn, int task_id)
     }
   }
 
-  const double tol = 1e-2;
+  const double tol = 3e-3;
   printf("Task %d: max relative error over %d pixels: %e (tolerance %e)\n",
          task_id, checked, max_rel, tol);
   return max_rel <= tol;
