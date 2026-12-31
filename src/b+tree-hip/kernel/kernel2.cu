@@ -4,13 +4,13 @@ __global__ void
 findRangeK(const long height,
            const knode *__restrict__ knodesD,
            const long knodes_elem,
-           long *__restrict__ currKnodeD,
-           long *__restrict__ offsetD,
-           long *__restrict__ lastKnodeD,
-           long *__restrict__ offset_2D,
+           long *currKnodeD,
+           long *offsetD,
+           long *lastKnodeD,
+           long *offset_2D,
            const int *__restrict__ startD,
            const int *__restrict__ endD,
-           int *__restrict__ RecstartD, 
+           int *RecstartD,
            int *__restrict__ ReclenD)
 {
 

@@ -35,7 +35,7 @@ kernel_wrapper(  record *records,
                                   keys[0: count], \
                                   currKnode[0: count],\
                                   offset[0: count])\
-                          map(from: ans[0: count])
+                          map(tofrom: ans[0: count])
   {
     auto kstart = std::chrono::steady_clock::now();
 
