@@ -11,7 +11,9 @@ inline bool bs_is_finite(const float x)
 {
   uint32_t bits;
   memcpy(&bits, &x, sizeof(bits));
-  return (bits & 0x7f800000u) != 0x7f800000u;
+  // volatile: with -ffast-math the compiler may otherwise assume x is finite
+  volatile uint32_t v = bits;
+  return (v & 0x7f800000u) != 0x7f800000u;
 }
 
 inline bool verify(const float *gpu, const float *cpu, int n)
