@@ -96,13 +96,14 @@ void computeKernel(const int taskperthr,
                    float *D_Score,
                    int *D_resP,
                    float* lsinblock,
+                   int* idxinblock,
                    sycl::nd_item<1> &item)
 {
   const unsigned int tid = item.get_local_id(0);
   const unsigned int bid = item.get_group(0);
   const unsigned int id = bid * 256 + tid;
 
-  int posN=1,i,index,t,tmp;
+  int posN=1,i,index,tmp;
   int pre[NODE_N]={0};
   int parN=0;
   int bestparent[4]={0},parent[5]={-1,-1,-1,-1,-1};
@@ -140,25 +141,17 @@ void computeKernel(const int taskperthr,
   }
 
   lsinblock[tid]=bestls;
+  idxinblock[tid]=tid;
 
   item.barrier(sycl::access::fence_space::local_space);
 
   for(i=128;i>=1;i/=2){
-
     if(tid<i){
-      if(lsinblock[tid+i]>lsinblock[tid]&&lsinblock[tid+i]<0){
+      // break ties in favor of the lower original thread id
+      if(lsinblock[tid+i]>lsinblock[tid] ||
+         (lsinblock[tid+i]==lsinblock[tid] && idxinblock[tid+i]<idxinblock[tid])){
         lsinblock[tid]=lsinblock[tid+i];
-        lsinblock[tid+i]=(float)(tid+i);
-      }
-      else if(lsinblock[tid+i]<lsinblock[tid]&&lsinblock[tid]<0){
-        lsinblock[tid+i]=(float)tid;
-      }
-      else if(lsinblock[tid]>0&&lsinblock[tid+i]<0){
-        lsinblock[tid]=lsinblock[tid+i];
-        lsinblock[tid+i]=(float)(tid+i);
-      }
-      else if(lsinblock[tid]<0&&lsinblock[tid+i]>0){
-        lsinblock[tid+i]=(float)tid;
+        idxinblock[tid]=idxinblock[tid+i];
       }
     }
     item.barrier(sycl::access::fence_space::local_space);
@@ -166,16 +159,9 @@ void computeKernel(const int taskperthr,
 
   if(tid==0){
     D_Score[bid]=lsinblock[0];
-    t=0;
-    for(i=0;i<7&&t<128&&t>=0;i++){
-      t=(int)lsinblock[(int)sycl::powr(2.f,(float)i)+t];
-    }
-    lsinblock[0]=(float)t;
   }
 
-  item.barrier(sycl::access::fence_space::local_space);
-
-  if(tid==(int)lsinblock[0]){
+  if(tid==(unsigned int)idxinblock[0]){
     for(i=0;i<4;i++){
       D_resP[bid*4+i]=bestparent[i];
     }
