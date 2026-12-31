@@ -269,5 +269,5 @@ int main(int argc, char** argv) {
   free(energy);
   sycl::free(doutput, q);
   sycl::free(datominfo, q);
-  return 0;
+  return ok ? 0 : 1;
 }

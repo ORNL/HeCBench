@@ -285,5 +285,5 @@ int main(int argc, char** argv) {
   hipFree(doutput);
   hipFree(datominfo);
 
-  return 0;
+  return ok ? 0 : 1;
 }

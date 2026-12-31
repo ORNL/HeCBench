@@ -285,5 +285,5 @@ int main(int argc, char** argv) {
   cudaFree(doutput);
   cudaFree(datominfo);
 
-  return 0;
+  return ok ? 0 : 1;
 }
