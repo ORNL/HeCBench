@@ -46,11 +46,20 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): $(source) ../src/*.hpp Makefile
+$(obj): $(source) ../src/*.hpp ../../snicit-cuda/src/reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
 	rm -rf $(program) $(obj) *.txt
 
-run: $(program)
-	$(LAUNCHER) ./run.sh
+CIFAR_DIR = ../../snicit-cuda/dataset/beyond/CIFAR-10
+CIFAR_FILES = $(CIFAR_DIR)/cifar-input.txt $(CIFAR_DIR)/cifar-label.bin
+
+$(CIFAR_FILES):
+	sh $(CIFAR_DIR)/fetch.sh
+
+run: $(program) $(CIFAR_FILES)
+	$(LAUNCHER) ./$(program) -k A -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k B -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k C -p ../../snicit-cuda/dataset
+	$(LAUNCHER) ./$(program) -k D -p ../../snicit-cuda/dataset
