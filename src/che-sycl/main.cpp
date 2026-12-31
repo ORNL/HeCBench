@@ -302,10 +302,9 @@ int main(int argc, char *argv[])
   q.wait();
   const bool ok = verify_che((double*)c_host, c_check.data(), (double*)mu_host, (double*)f_host,
                              nx, ny, nz, check_steps, dx, dy, dz, dt, e_AA, e_BB, e_AB, gamma, D);
-  q.memcpy(d_cold, c_host, vol_bytes);
+  q.memcpy(d_cold, c_host, vol_bytes).wait();
 
   if (ok) {
-    q.wait();
     auto start = std::chrono::steady_clock::now();
 
     for (int t = 0; t < t_f; t++) {
