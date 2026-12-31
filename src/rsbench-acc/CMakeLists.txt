@@ -1,0 +1,10 @@
+# rsbench-acc/CMakeLists.txt
+
+add_hecbench_benchmark(
+    NAME rsbench
+    MODEL acc
+    SOURCES init.c io.c main.c material.c simulation.c utils.c
+    CATEGORIES simulation
+    LINK_LIBRARIES m
+    C_AS_CXX
+)

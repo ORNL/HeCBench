@@ -1,0 +1,270 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <string.h>
+#include <math.h>
+#include <algorithm>
+#include <chrono>
+#include <openacc.h>
+
+#define NUM_THREADS 128
+#define NUM_BLOCKS 256
+#define REPEAT 100
+
+typedef struct {
+  int x, y, z;
+} int3;
+
+// interpolation
+#pragma acc routine seq
+float interp(const int3 d, const unsigned char f[], float x, float y, float z)
+{
+  int ix, iy, iz;
+  float dx1, dy1, dz1, dx2, dy2, dz2;
+  int k111,k112,k121,k122,k211,k212,k221,k222;
+  float vf;
+  const unsigned char *ff;
+
+  ix = floorf(x); dx1=x-ix; dx2=1.f-dx1;
+  iy = floorf(y); dy1=y-iy; dy2=1.f-dy1;
+  iz = floorf(z); dz1=z-iz; dz2=1.f-dz1;
+
+  ff   = f + ix-1+d.x*(iy-1+d.y*(iz-1));
+  k222 = ff[0]; k122 = ff[1];
+  k212 = ff[d.x]; k112 = ff[d.x+1];
+  ff  += d.x*d.y;
+  k221 = ff[0]; k121 = ff[1];
+  k211 = ff[d.x]; k111 = ff[d.x+1];
+
+  vf = (((k222*dx2+k122*dx1)*dy2 + (k212*dx2+k112*dx1)*dy1))*dz2 +
+       (((k221*dx2+k121*dx1)*dy2 + (k211*dx2+k111*dx1)*dy1))*dz1;
+
+  return(vf);
+}
+
+void spm (
+  const float *__restrict M, 
+  const int data_size,
+  const unsigned char *__restrict g_d,
+  const unsigned char *__restrict f_d,
+  const int3 dg,
+  const int3 df,
+  unsigned char *__restrict ivf_d,
+  unsigned char *__restrict ivg_d,
+  bool *__restrict data_threshold_d)
+
+{
+  // 97 random values
+  const float ran[] = {
+    0.656619,0.891183,0.488144,0.992646,0.373326,0.531378,0.181316,0.501944,0.422195,
+    0.660427,0.673653,0.95733,0.191866,0.111216,0.565054,0.969166,0.0237439,0.870216,
+    0.0268766,0.519529,0.192291,0.715689,0.250673,0.933865,0.137189,0.521622,0.895202,
+    0.942387,0.335083,0.437364,0.471156,0.14931,0.135864,0.532498,0.725789,0.398703,
+    0.358419,0.285279,0.868635,0.626413,0.241172,0.978082,0.640501,0.229849,0.681335,
+    0.665823,0.134718,0.0224933,0.262199,0.116515,0.0693182,0.85293,0.180331,0.0324186,
+    0.733926,0.536517,0.27603,0.368458,0.0128863,0.889206,0.866021,0.254247,0.569481,
+    0.159265,0.594364,0.3311,0.658613,0.863634,0.567623,0.980481,0.791832,0.152594,
+    0.833027,0.191863,0.638987,0.669,0.772088,0.379818,0.441585,0.48306,0.608106,
+    0.175996,0.00202556,0.790224,0.513609,0.213229,0.10345,0.157337,0.407515,0.407757,
+    0.0526927,0.941815,0.149972,0.384374,0.311059,0.168534,0.896648};
+  
+  #pragma acc parallel loop  num_gangs(NUM_BLOCKS) vector_length(NUM_THREADS)
+
+  for (int i = 0; i < data_size; i++) {
+    int x_datasize=(dg.x-2);
+    int y_datasize=(dg.y-2);
+
+    float xx_temp = (i%x_datasize)+1.f;
+    float yy_temp = ((int)floorf((float)i/x_datasize)%y_datasize)+1.f;
+    float zz_temp = (floorf((float)i/x_datasize))/y_datasize+1.f;
+
+    // generate rx,ry,rz coordinates
+    float rx = xx_temp + ran[i%97];
+    float ry = yy_temp + ran[i%97];
+    float rz = zz_temp + ran[i%97];
+
+    // rigid transformation over rx,ry,rz coordinates
+    float xp = M[0]*rx + M[4]*ry + M[ 8]*rz + M[12];
+    float yp = M[1]*rx + M[5]*ry + M[ 9]*rz+ M[13];
+    float zp = M[2]*rx + M[6]*ry + M[10]*rz+ M[14];
+
+    if (zp>=1.f && zp<df.z && yp>=1.f && yp<df.y && xp>=1.f && xp<df.x)
+    {
+      // interpolation
+      ivf_d[i] = floorf(interp(df, f_d, xp,yp,zp)+0.5f);
+      ivg_d[i] = floorf(interp(dg, g_d, rx,ry,rz)+0.5f);
+      data_threshold_d[i] = true;
+    }
+    else
+    {
+      ivf_d[i] = 0;
+      ivg_d[i] = 0;
+      data_threshold_d[i] = false;
+    }
+  }
+}
+
+void spm_reference (
+  const float *M, 
+  const int data_size,
+  const unsigned char *g_d,
+  const unsigned char *f_d,
+  const int3 dg,
+  const int3 df,
+  unsigned char *ivf_d,
+  unsigned char *ivg_d,
+  bool *data_threshold_d)
+{
+  // 97 random values
+  const float ran[] = {
+    0.656619,0.891183,0.488144,0.992646,0.373326,0.531378,0.181316,0.501944,0.422195,
+    0.660427,0.673653,0.95733,0.191866,0.111216,0.565054,0.969166,0.0237439,0.870216,
+    0.0268766,0.519529,0.192291,0.715689,0.250673,0.933865,0.137189,0.521622,0.895202,
+    0.942387,0.335083,0.437364,0.471156,0.14931,0.135864,0.532498,0.725789,0.398703,
+    0.358419,0.285279,0.868635,0.626413,0.241172,0.978082,0.640501,0.229849,0.681335,
+    0.665823,0.134718,0.0224933,0.262199,0.116515,0.0693182,0.85293,0.180331,0.0324186,
+    0.733926,0.536517,0.27603,0.368458,0.0128863,0.889206,0.866021,0.254247,0.569481,
+    0.159265,0.594364,0.3311,0.658613,0.863634,0.567623,0.980481,0.791832,0.152594,
+    0.833027,0.191863,0.638987,0.669,0.772088,0.379818,0.441585,0.48306,0.608106,
+    0.175996,0.00202556,0.790224,0.513609,0.213229,0.10345,0.157337,0.407515,0.407757,
+    0.0526927,0.941815,0.149972,0.384374,0.311059,0.168534,0.896648};
+  
+  int x_datasize=(dg.x-2);
+  int y_datasize=(dg.y-2);
+
+  for(int i = 0; i < data_size; i++)
+  {
+    float xx_temp = (i%x_datasize)+1.f;
+    float yy_temp = ((int)floorf((float)i/x_datasize)%y_datasize)+1.f;
+    float zz_temp = (floorf((float)i/x_datasize))/y_datasize+1.f;
+
+    // generate rx,ry,rz coordinates
+    float rx = xx_temp + ran[i%97];
+    float ry = yy_temp + ran[i%97];
+    float rz = zz_temp + ran[i%97];
+
+    // rigid transformation over rx,ry,rz coordinates
+    float xp = M[0]*rx + M[4]*ry + M[ 8]*rz + M[12];
+    float yp = M[1]*rx + M[5]*ry + M[ 9]*rz+ M[13];
+    float zp = M[2]*rx + M[6]*ry + M[10]*rz+ M[14];
+
+    if (zp>=1.f && zp<df.z && yp>=1.f && yp<df.y && xp>=1.f && xp<df.x)
+    {
+      // interpolation
+      ivf_d[i] = floorf(interp(df, f_d, xp,yp,zp)+0.5f);
+      ivg_d[i] = floorf(interp(dg, g_d, rx,ry,rz)+0.5f);
+      data_threshold_d[i] = true;
+    }
+    else
+    {
+      ivf_d[i] = 0;
+      ivg_d[i] = 0;
+      data_threshold_d[i] = false;
+    }
+  }
+}
+
+int main(int argc, char* argv[])
+{
+  if (argc != 3) {
+    printf("Usage: %s <dimension> <repeat>\n", argv[0]);
+    return 1;
+  }
+  int v = atoi(argv[1]);
+  int repeat = atoi(argv[2]);
+
+  // sizes of 3D volumns
+  int3 g_vol = {v,v,v};
+  int3 f_vol = {v,v,v};
+
+  // size determined by the way rx,ry,rz coordinates are computed
+  const int data_size = (g_vol.x+1) * (g_vol.y+1) * (g_vol.z+5);
+  
+  // size determined by the bound check after rigid transformation
+  const int vol_size = g_vol.x * g_vol.y * g_vol.z;
+
+  // 256x256-bin joint histogram computed on a host and a device
+  int *hist_d = (int*) malloc (65536*sizeof(int));
+  int *hist_h = (int*) malloc (65536*sizeof(int));
+  memset(hist_d, 0, sizeof(int)*65536); 
+  memset(hist_h, 0, sizeof(int)*65536); 
+
+  srand(123);
+
+  // random displacement and rotation parameters
+  float M_h[16];
+  for (int i = 0; i < 16; i++) M_h[i] = (float)rand() / (float)RAND_MAX;
+
+  // 3D source volumns
+  unsigned char* f_h = (unsigned char*) malloc (data_size * sizeof(unsigned char));
+  unsigned char* g_h = (unsigned char*) malloc (data_size * sizeof(unsigned char));
+  for (int i = 0; i < data_size; i++) {
+    f_h[i] = rand() % 256;
+    g_h[i] = rand() % 256;
+  }
+
+  // 3D transformed volumns
+  unsigned char *ivf_h = (unsigned char *)malloc(vol_size*sizeof(unsigned char));
+  unsigned char *ivg_h = (unsigned char *)malloc(vol_size*sizeof(unsigned char));
+
+  // Do interpolation within a threshold over the transformed volumn
+  bool *data_threshold_h = (bool *)malloc(vol_size*sizeof(bool));
+
+#pragma acc data copyin(M_h[0:16], g_h[0:data_size], f_h[0:data_size]) \
+  copyout(ivf_h[0:vol_size], ivg_h[0:vol_size],			       \
+	  data_threshold_h[0:vol_size])
+{
+
+  auto start = std::chrono::steady_clock::now();
+
+  for (int i = 0; i < repeat; i++)
+    spm(M_h, vol_size, g_h, f_h, g_vol, f_vol, ivf_h, ivg_h, data_threshold_h);
+
+  auto end = std::chrono::steady_clock::now();
+  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+  printf("Average kernel execution time: %f (ms)\n", (time * 1e-6f) / repeat);
+
+}
+
+  // histogram over a 256x256 region
+  int count = 0;
+  for(int i = 0; i < vol_size; i++)
+  {
+    if (data_threshold_h[i]) {
+      hist_d[ivf_h[i]+ivg_h[i]*256] += 1;    
+      count++;
+    }
+  }
+  printf("Device count: %d\n", count);
+
+  // verify
+  count = 0;
+  spm_reference(M_h, vol_size, g_h, f_h, g_vol, f_vol, ivf_h, ivg_h, data_threshold_h);
+  for(int i = 0; i < vol_size; i++)
+  {
+    if (data_threshold_h[i]) {
+      hist_h[ivf_h[i]+ivg_h[i]*256] += 1;    
+      count++;
+    }
+  }
+  printf("Host count: %d\n", count);
+
+  int max_diff = 0;
+  for(int i = 0; i < 65536; i++) {
+    if (hist_h[i] != hist_d[i]) {
+      max_diff = std::max(max_diff, abs(hist_h[i] - hist_d[i]));
+    }
+  }
+
+  // maximum difference may increase with the volumn size
+  printf("Maximum difference %d\n", max_diff);
+
+  free(hist_h);
+  free(hist_d);
+  free(ivf_h);
+  free(ivg_h);
+  free(g_h);
+  free(f_h);
+  free(data_threshold_h);
+  return 0;
+}

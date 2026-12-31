@@ -328,6 +328,57 @@
       }
     },
     {
+      "name": "openacc-nvidia-sm90",
+      "displayName": "OpenACC with NVIDIA compiler",
+      "inherits": "default",
+      "cacheVariables": {
+        "HECBENCH_ENABLE_CUDA": "OFF",
+        "HECBENCH_ENABLE_HIP": "OFF",
+        "HECBENCH_ENABLE_SYCL": "OFF",
+        "HECBENCH_ENABLE_OPENMP": "OFF",
+        "HECBENCH_ENABLE_OPENACC": "ON",
+        "HECBENCH_ACC_FASTMATH": "-gpu=fastmath",
+        "HECBENCH_ACC_TARGET": "-acc=gpu;-mp",
+        "HECBENCH_ACC_TARGET_BACKEND": "-gpu=cc90",
+        "CMAKE_C_COMPILER": "nvc",
+        "CMAKE_CXX_COMPILER": "nvc++"
+      }
+    },
+    {
+      "name": "openacc-nvidia-sm80",
+      "displayName": "OpenACC with NVIDIA compiler",
+      "inherits": "default",
+      "cacheVariables": {
+        "HECBENCH_ENABLE_CUDA": "OFF",
+        "HECBENCH_ENABLE_HIP": "OFF",
+        "HECBENCH_ENABLE_SYCL": "OFF",
+        "HECBENCH_ENABLE_OPENMP": "OFF",
+        "HECBENCH_ENABLE_OPENACC": "ON",
+        "HECBENCH_ACC_FASTMATH": "-gpu=fastmath",
+        "HECBENCH_ACC_TARGET": "-acc=gpu;-mp",
+        "HECBENCH_ACC_TARGET_BACKEND": "-gpu=cc80",
+        "CMAKE_C_COMPILER": "nvc",
+        "CMAKE_CXX_COMPILER": "nvc++"
+      }
+    },
+    {
+      "name": "openacc-nvidia-sm70",
+      "displayName": "OpenACC with NVIDIA compiler",
+      "inherits": "default",
+      "cacheVariables": {
+        "HECBENCH_ENABLE_CUDA": "OFF",
+        "HECBENCH_ENABLE_HIP": "OFF",
+        "HECBENCH_ENABLE_SYCL": "OFF",
+        "HECBENCH_ENABLE_OPENMP": "OFF",
+        "HECBENCH_ENABLE_OPENACC": "ON",
+        "HECBENCH_ACC_FASTMATH": "-gpu=fastmath",
+        "HECBENCH_ACC_TARGET": "-acc=gpu;-mp",
+        "HECBENCH_ACC_TARGET_BACKEND": "-gpu=cc70",
+        "CMAKE_C_COMPILER": "nvc",
+        "CMAKE_CXX_COMPILER": "nvc++"
+      }
+    },
+    {
       "name": "openmp-amd-gfx908",
       "displayName": "OpenMP with AMD Clang compiler",
       "inherits": "default",

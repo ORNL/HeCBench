@@ -38,7 +38,7 @@ set(HECBENCH_TEST_RUNNER "${CMAKE_SOURCE_DIR}/cmake/scripts/run_benchmark_test.p
 #
 # Arguments:
 #   NAME        - Benchmark name (e.g., "jacobi")
-#   MODEL       - Programming model: cuda, hip, sycl, omp
+#   MODEL       - Programming model: cuda, hip, sycl, omp, acc
 #   SOURCES     - Source files
 #   CATEGORIES  - One README category
 #                   (automotive, bandwidth, bioinformatics, imaging,
@@ -94,6 +94,8 @@ function(add_hecbench_benchmark)
     elseif(BENCH_MODEL_LOWER STREQUAL "sycl" AND HECBENCH_ENABLE_SYCL)
         set(MODEL_ENABLED TRUE)
     elseif((BENCH_MODEL_LOWER STREQUAL "omp" OR BENCH_MODEL_LOWER STREQUAL "openmp") AND HECBENCH_ENABLE_OPENMP)
+        set(MODEL_ENABLED TRUE)
+    elseif((BENCH_MODEL_LOWER STREQUAL "acc" OR BENCH_MODEL_LOWER STREQUAL "openacc") AND HECBENCH_ENABLE_OPENACC)
         set(MODEL_ENABLED TRUE)
     endif()
 
@@ -258,6 +260,18 @@ function(add_hecbench_benchmark)
                               ${HECBENCH_OMP_TARGET}
                               ${HECBENCH_OMP_TARGET_BACKEND})
         #target_link_libraries(${TARGET_NAME} PRIVATE OpenMP::OpenMP_CXX)
+
+    elseif(BENCH_MODEL_LOWER STREQUAL "acc" OR BENCH_MODEL_LOWER STREQUAL "openacc")
+        # OpenACC configuration
+        target_compile_options(${TARGET_NAME} PRIVATE
+                               ${HECBENCH_ACC_TARGET}
+                               ${HECBENCH_ACC_TARGET_BACKEND})
+        if(BENCH_ENABLE_FASTMATH)
+            target_compile_options(${TARGET_NAME} PRIVATE ${HECBENCH_ACC_FASTMATH})
+        endif()
+        target_link_libraries(${TARGET_NAME} PRIVATE
+                              ${HECBENCH_ACC_TARGET}
+                              ${HECBENCH_ACC_TARGET_BACKEND})
     endif()
 
     if(${BENCH_NAME} IN_LIST DEPEND_ON_MPI)

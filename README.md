@@ -1,5 +1,5 @@
 # HeCBench
-This repository contains a collection of heterogeneous computing benchmarks written with CUDA, HIP, SYCL/DPC++, and OpenMP-4.5 target offloading for studying performance, portability, and productivity. 
+This repository contains a collection of heterogeneous computing benchmarks written with CUDA, HIP, SYCL/DPC++, OpenMP-4.5 target offloading, and (for a subset) OpenACC for studying performance, portability, and productivity. 
 
 ## Background, use cases and future work
 Z. Jin and J. S. Vetter, "A Benchmark Suite for Improving Performance Portability of the SYCL Programming Model," 2023 IEEE International Symposium on Performance Analysis of Systems and Software (ISPASS), Raleigh, NC, USA, 2023, pp. 325-327, doi: 10.1109/ISPASS57527.2023.00041. (https://ieeexplore.ieee.org/document/10158214)
@@ -181,6 +181,13 @@ Each benchmark falls into a single category. While such classification is not ac
       Users may need to set appropriate values (e.g., `sm_80`, `sm_90`, `gfx906`, `gfx1030`) for their target offloading devices  
       `make -f Makefile.nvc SM=cc80 run`
       `make -f Makefile.aomp ARCH=gfx906 run`
+
+      Navigate to a benchmark in OpenACC (benchmark-acc) and type  
+      `make -f Makefile.nvc SM=cc90 run`        (targeting NVIDIA GPUs with nvc++)
+
+      NOTE: the OpenACC versions are written for and tested with the NVIDIA HPC SDK (nvc++) only; other OpenACC compilers are not supported.
+      linearprobing-acc (C++20 `std::atomic_ref`) and meanshift-acc (`std::filesystem`) need a host GCC 10 or newer.
+      If the default GCC is older, use `EXTRA_CFLAGS=--gcc-toolchain=/path/to/gcc`.
 
   Option 2 (Experimental): Build a set of benchmarks with [CMake build](CMAKE_BUILD.md)
       

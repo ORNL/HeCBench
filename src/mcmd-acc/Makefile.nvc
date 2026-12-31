@@ -1,0 +1,69 @@
+#===============================================================================
+# User Options
+#===============================================================================
+
+# Compiler can be set below, or via environment variable
+CC        = nvc++ -acc
+OPTIMIZE  = yes
+DEBUG     = no
+VERIFY    = no
+DEVICE    = gpu
+SM        = cc90
+LAUNCHER  ?=
+#===============================================================================
+# Program name & source code list
+#===============================================================================
+
+program = main
+
+obj = main.o force_kernel.o
+
+#===============================================================================
+# Sets Flags
+#===============================================================================
+
+# Standard Flags
+CFLAGS := $(EXTRA_CFLAGS) -std=c++14 -I../mcmd-cuda           -D_MWAITXINTRIN_H_INCLUDED -D_FORCE_INLINES -D__STRICT_ANSI__           -DGPU
+
+# Linker Flags
+LDFLAGS = 
+
+# Debug Flags
+ifeq ($(DEBUG),yes)
+  CFLAGS += -g -DDEBUG
+  LDFLAGS  += -g 
+endif
+
+# Optimization Flags
+ifeq ($(OPTIMIZE),yes)
+  CFLAGS += -O3
+endif
+
+ifeq ($(DEVICE),gpu)
+  CFLAGS +=-Minfo -mp -gpu=$(SM)
+else
+  CFLAGS +=-acc
+endif
+#===============================================================================
+# Targets to Build
+#===============================================================================
+
+$(program): $(obj)
+	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
+
+main.o: ../mcmd-cuda/main.cpp
+	$(CC) $(CFLAGS) -c $< -o $@
+
+force_kernel.o: force_kernel.cpp
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -rf $(program) $(obj)
+	rm -rf ../mcmd-cuda/dataset/*.pdb
+	rm -rf ../mcmd-cuda/dataset/*.xyz
+	rm -rf ../mcmd-cuda/dataset/*.bak
+	rm -rf ../mcmd-cuda/dataset/*.dat
+
+run: $(program)
+	cd ../mcmd-cuda/dataset && $(LAUNCHER) ../../mcmd-acc/$(program) mcmd.inp && cd ../../mcmd-acc
+
