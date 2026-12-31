@@ -21,6 +21,7 @@
 
 
 #define SEQ_LEN 33
+#define MATRIX_DIM 64 // rows and columns of the likelihood ratio matrix
 inline double firstRepeatOffsetProb(const double probMult, const int maxRepeatOffset) {
   if (probMult < 1 || probMult > 1)
     return (1 - probMult) / (1 - sycl::pow(probMult, (double)maxRepeatOffset));
@@ -76,7 +77,7 @@ int calcRepeatProbs(float *letterProbs,
       accu += foregroundProbs[idx1];
       foregroundProbs[idx1] = ( (f2f0 * foregroundProbs[idx1]) +
           (backgroundProb * pow_lkp[idx2]) ) *
-        likelihoodRatioMatrix[v0*size+v1];
+        likelihoodRatioMatrix[v0*MATRIX_DIM+v1];
     }
 
     backgroundProb = (backgroundProb * b2b) + (accu * f2b);
@@ -129,13 +130,14 @@ int calcRepeatProbs(float *letterProbs,
 
 
       const int v1 =  seqBeg[k-(i+1)];
-      const double f = foregroundProbs[i] * likelihoodRatioMatrix[v0*size+v1];
+      const double f = foregroundProbs[i] * likelihoodRatioMatrix[v0*MATRIX_DIM+v1];
 
       accu += pow_lkp[k_cap-(i+1)]*f;
       foregroundProbs[i] = c0 + f2f0 * f;
     }
 
-    const double p = k > maxRepeatOffset ? 1. : pow_lkp[maxRepeatOffset - k]*b2fLast_inv;
+    // accu is zero when k is zero; pow_lkp has maxRepeatOffset elements
+    const double p = (k == 0 || k > maxRepeatOffset) ? 1. : pow_lkp[maxRepeatOffset - k]*b2fLast_inv;
     backgroundProb = (b2b * backgroundProb) + accu*p;
   }
 
@@ -251,6 +253,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
     p += seqs.length(i);
   }
 
+  static_assert(size == MATRIX_DIM, "unexpected matrix size");
   double *probMat_device = NULL;
   posix_memalign((void**)&probMat_device, 1024, size*size*sizeof(double));
   for (int i = 0; i < size; i++)
@@ -278,7 +281,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
   sycl::range<1> gws ((n+BLOCK_SIZE-1)/BLOCK_SIZE*BLOCK_SIZE);
   sycl::range<1> lws (BLOCK_SIZE);
 
-  const int size = len;
+  const int seq_len = len;
   const int maxRepeatOffset = 50;
   const double repeatProb = 0.005;
   const double repeatEndProb = 0.05;
@@ -303,7 +306,7 @@ unsigned char* Masking::call_opt(Sequence_set &seqs) const
          d_seqs,
          d_probMat,
          d_maskTable,
-         size,
+         seq_len,
          maxRepeatOffset,
          repeatProb,
          repeatEndProb,
@@ -392,6 +395,9 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
   assert(hard_mask==true);
   const int n = seqs.get_length();
 
+  // on the device, before the CPU masks the sequences in place
+  unsigned char* seqs_device = masking.call_opt(seqs);
+
   printf("Timing the mask sequences on CPU...\n");
   Timer total;
   total.start();
@@ -415,14 +421,11 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
   message_stream << "Total time (maskSequences) on the CPU = " <<
     total.getElapsedTimeInMicroSec() / 1e6 << " s" << std::endl;
 
-  // on the device
-  unsigned char* seqs_device = masking.call_opt(seqs);
-
   printf("Verify the sequences...\n");
   unsigned char* p = seqs_device;
   int error = 0;
   for (int i = 0; i < n; i++) {
-    if (0 != strncmp((const char*)p, seqs.ptr(i), seqs.length(i))) {
+    if (0 != memcmp(p, seqs.ptr(i), seqs.length(i))) {
       printf("error at i=%d  length=%zu\n", i, seqs.length(i));
       printf("host=");
       char* s = seqs.ptr(i);
@@ -438,5 +441,9 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
     p += seqs.length(i);
   }
   free(seqs_device);
-  if (error == 0) printf("Success\n");
+  if (error != 0) {
+    printf("FAIL: %d of %d sequences differ\n", error, n);
+    exit(EXIT_FAILURE);
+  }
+  printf("Success\n");
 }
