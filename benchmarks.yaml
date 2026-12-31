@@ -1585,6 +1585,14 @@ inversek2j:
     args: ["../inversek2j-sycl/coord_in.txt", "100000"]
     timeout: 300
 
+inversek7j:
+  categories: [robotics]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1024", "1024", "100"]
+    timeout: 300
+
 is:
   categories: [algorithms]
   models: [cuda, hip, sycl]

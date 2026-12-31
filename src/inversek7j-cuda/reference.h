@@ -159,7 +159,10 @@ inline bool verify(const std::vector<SolveInput>& inputs, int num_seeds,
   }
   std::printf("Wrong selections: %d of %d, scores off the reference: %d of %d\n",
               wrong_selections, num_targets, wrong_scores, check_targets);
-  const bool ok = wrong_selections == 0 && wrong_scores == 0;
+  // The reference shares the solver code, so also check that the solver works: with this many seeds
+  // almost every target is reached (double-precision forward kinematics).
+  const bool solved = num_seeds < 1024 || reached >= 0.99 * num_targets;
+  const bool ok = wrong_selections == 0 && wrong_scores == 0 && solved;
   std::printf("%s\n", ok ? "PASS" : "FAIL");
   return ok;
 }
