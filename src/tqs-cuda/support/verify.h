@@ -43,8 +43,7 @@ inline bool verify(int *data, int *pattern, int poolSize, int iterations, int n_
         if(pattern[i / n_work_items] == SIGNAL_WORK_KERNEL) {
             if(data[i] - n_work_items * iterations - i / n_work_items != 0)
                 ++error;
-        }
-        if(pattern[i / n_work_items] == SIGNAL_NOTWORK_KERNEL) {
+        } else { // the patterns file marks light tasks with 0
             if(data[i] - n_work_items * 1 - i / n_work_items != 0)
                 ++error;
         }
