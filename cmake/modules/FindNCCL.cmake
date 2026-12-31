@@ -76,13 +76,23 @@ if(NCCL_FOUND)  # obtaining NCCL version and some sanity checks
           CMAKE_FLAGS  "-DINCLUDE_DIRECTORIES=${NCCL_INCLUDE_DIRS}"
           LINK_LIBRARIES ${NCCL_LIBRARIES})
     if (NOT NCCL_VERSION_MATCHED)
-      message(FATAL_ERROR "Found NCCL header version and library version do not match! \
+      if (NCCL_FIND_REQUIRED)
+        message(FATAL_ERROR "Found NCCL header version and library version do not match! \
 (include: ${NCCL_INCLUDE_DIRS}, library: ${NCCL_LIBRARIES}) Please set NCCL_INCLUDE_DIR and NCCL_LIB_DIR manually.")
+      else()
+        message(WARNING "Found NCCL header version and library version do not match \
+(include: ${NCCL_INCLUDE_DIRS}, library: ${NCCL_LIBRARIES}); disabling NCCL. \
+Set NCCL_INCLUDE_DIR and NCCL_LIB_DIR manually to enable NCCL benchmarks.")
+        set(NCCL_FOUND FALSE)
+      endif()
+    else()
+      message(STATUS "NCCL version: ${NCCL_VERSION_FROM_HEADER}")
     endif()
-    message(STATUS "NCCL version: ${NCCL_VERSION_FROM_HEADER}")
   endif ()
 
   set (CMAKE_REQUIRED_INCLUDES ${OLD_CMAKE_REQUIRED_INCLUDES})
-  message(STATUS "Found NCCL (include: ${NCCL_INCLUDE_DIRS}, library: ${NCCL_LIBRARIES})")
+  if (NCCL_FOUND)
+    message(STATUS "Found NCCL (include: ${NCCL_INCLUDE_DIRS}, library: ${NCCL_LIBRARIES})")
+  endif()
   mark_as_advanced(NCCL_ROOT_DIR NCCL_INCLUDE_DIRS NCCL_LIBRARIES)
 endif()
