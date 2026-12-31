@@ -140,12 +140,13 @@ int main(int argc, char* argv[]) {
     printf("%f ", sqrt(e[i]));
   }
   printf("\n");
-  printf("%s\n", verify(e, n) ? "PASS" : "FAIL");
+  bool ok = verify(a, o0, o1, o2, n);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(a);
   free(o);
   free(o0);
   free(o1);
   free(o2);
-  return 0;
+  return ok ? 0 : 1;
 }

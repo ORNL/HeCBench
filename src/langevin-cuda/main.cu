@@ -149,7 +149,8 @@ int main(int argc, char* argv[]) {
     printf("%f ", sqrt(e[i]));
   }
   printf("\n");
-  printf("%s\n", verify(e, n) ? "PASS" : "FAIL");
+  bool ok = verify(a, o0, o1, o2, n);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(a);
   free(o);
@@ -160,5 +161,5 @@ int main(int argc, char* argv[]) {
   cudaFree(d_o0);
   cudaFree(d_o1);
   cudaFree(d_o2);
-  return 0;
+  return ok ? 0 : 1;
 }
