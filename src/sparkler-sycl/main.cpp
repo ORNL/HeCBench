@@ -12,6 +12,8 @@
 #include "oneapi/mkl/blas.hpp"
 #include "mkl.h"
 
+#include "../sparkler-cuda/reference.h"
+
 //=============================================================================
 
 #define ASSERT(condition) \
@@ -103,6 +105,7 @@ class Matrix {
 
     //----------
 
+    P* h() const {return h_;}
     P* d() const {return d_;}
 
     size_t nr() const {return num_row_;}
@@ -156,24 +159,6 @@ class Matrix {
 };
 
 //=============================================================================
-
-/// Greatest common divisor.
-
-size_t gcd(size_t a, size_t b){
-  if (a == 0)
-    return b;
-  return gcd(b % a, a);
- }
-
-//-----------------------------------------------------------------------------
-
-/// Least common multiple.
-
-size_t lcm(size_t a, size_t b){
-  return (a * b) / gcd(a, b);
-}
-
-//-----------------------------------------------------------------------------
 
 /// Distance between nonzero elements along a column of the matrix.
 
@@ -288,7 +273,7 @@ void perform_gemm(sycl::queue &q, size_t m, size_t n, size_t k,
 //-----------------------------------------------------------------------------
 
 template<int TC_METHOD>
-void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
+bool perform_run(size_t num_vector, size_t num_field, int num_iterations) {
 
   SAFE_CALL_MPI(MPI_Barrier(MPI_COMM_WORLD));
   auto timetotal1 = std::chrono::steady_clock::now();
@@ -346,15 +331,17 @@ void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
   // Loop over steps.
 
   long timegemm = 0;
+  long timecheck = 0;
+  bool ok = true;
   double flops_local = 0;
   size_t hash_local = 0;
   const int num_steps = (num_proc + 2) / 2;
   const int num_steps_this_proc = num_proc % 2 == 0 && proc_num >= num_proc/2 ?
     num_steps - 1 : num_steps;
 
-  for (int iteration = 1; iteration <= num_iterations; ++iteration) {
+  for (int iteration = 1; ok && iteration <= num_iterations; ++iteration) {
 
-    for (int step = 1; step <= num_steps; ++step) {
+    for (int step = 1; ok && step <= num_steps; ++step) {
 
       SAFE_CALL_MPI(MPI_Barrier(MPI_COMM_WORLD));
       auto timetotal2 = std::chrono::steady_clock::now();
@@ -391,6 +378,7 @@ void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
         fflush(stdout);
       }
 
+      q.wait();
       SAFE_CALL_MPI(MPI_Barrier(MPI_COMM_WORLD));
       auto timegemm1 = std::chrono::steady_clock::now();
 
@@ -400,6 +388,7 @@ void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
         flops_local += 2. * m * n * k;
       } // if is_step_active
 
+      q.wait();
       SAFE_CALL_MPI(MPI_Barrier(MPI_COMM_WORLD));
       auto timegemm2 = std::chrono::steady_clock::now();
 
@@ -414,21 +403,18 @@ void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
 
       if (is_step_active) {
         c_buf.from_device();
-
-        const int check_freq1 = 89; // spot check, for speed.
-        const int check_freq2 = 113;
-
-        for (size_t c=0; c<m; c+=check_freq1) {
-          const size_t stride2 = nonzero_stride(c + base_vector_num_right);
-          for (size_t r=0; r<m; r+=check_freq2) {
-            const size_t stride1 = nonzero_stride(r + base_vector_num_left);
-            // WARNING: lcm can be slow, is not O(1) complexity.
-            const size_t l = lcm(stride1, stride2);
-            const size_t value = c_buf.elt(r,c);
-            ASSERT(c_buf.elt(r,c) == 1 + (k-1)/l && "Error in computed result.");
-          }
-        }
       } // if is_step_active
+
+      // Every entry must match on every proc.
+      auto timecheck1 = std::chrono::steady_clock::now();
+      int bad_local = is_step_active &&
+        count_mismatches(c_buf.h(), c_buf.nru(), m, n, k,
+                         base_vector_num_left, base_vector_num_right) != 0;
+      int bad = 0;
+      SAFE_CALL_MPI(MPI_Allreduce(&bad_local, &bad, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD));
+      ok = !bad;
+      auto timecheck2 = std::chrono::steady_clock::now();
+      timecheck += std::chrono::duration_cast<std::chrono::nanoseconds>(timecheck2 - timecheck1).count();
 
       // Compute hash/checksum.
 
@@ -466,12 +452,17 @@ void perform_run(size_t num_vector, size_t num_field, int num_iterations) {
 
   SAFE_CALL_MPI(MPI_Barrier(MPI_COMM_WORLD));
   auto timetotal2 = std::chrono::steady_clock::now();
-  auto timetotal = std::chrono::duration_cast<std::chrono::nanoseconds>(timetotal2 - timetotal1).count();
+  auto timetotal = std::chrono::duration_cast<std::chrono::nanoseconds>(timetotal2 - timetotal1).count() - timecheck;
 
-  if (proc_num == 0) {
+  if (proc_num == 0 && ok) {
     printf("TFLOPS %.3f\nGEMM time %.3f (s)\nGEMM TFLOPS/s %.3f\nTotal time %.3f (s)\nhash %zu\n",
       flops/1e12, timegemm * 1e-9, flops * 1e-3 / timegemm, timetotal * 1e-9, hash);
   }
+  if (proc_num == 0) {
+    printf("%s\n", ok ? "PASS" : "FAIL");
+  }
+
+  return ok;
 }
 
 //-----------------------------------------------------------------------------
@@ -510,8 +501,8 @@ int main(int argc, char** argv) {
   ASSERT(num_field >= 1);
   ASSERT(num_iterations >= 1);
 
-  perform_run<TC_METHOD_FLOAT32>(num_vector, num_field, num_iterations);
+  const bool ok = perform_run<TC_METHOD_FLOAT32>(num_vector, num_field, num_iterations);
 
   SAFE_CALL_MPI(MPI_Finalize());
-  return 0;
+  return ok ? 0 : 1;
 }
