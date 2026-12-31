@@ -82,7 +82,8 @@ int main(int argc, char* argv[])
     rsme += (not_refract[i]-h_not_refract[i])*(not_refract[i]-h_not_refract[i]); 
   }
   printf("RSME = %lf\n", sqrt(rsme/N));
-  printf("%s\n", verify(sqrt(rsme/N)) ? "PASS" : "FAIL");
+  bool ok = verify(sqrt(rsme/N));
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(ge);
   free(h_ge);
@@ -104,5 +105,5 @@ int main(int argc, char* argv[])
   free(h_t);
   free(not_refract);
   free(h_not_refract);
-  return 0;
+  return ok ? 0 : 1;
 }

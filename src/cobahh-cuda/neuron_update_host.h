@@ -170,7 +170,7 @@ void neurongroup_stateupdater_host (
 inline bool verify(double rmse)
 {
   // NaN and infinity have all the exponent bits set
-  union { double d; unsigned long long u; } x;
+  volatile union { double d; unsigned long long u; } x;
   x.d = rmse;
   if (((x.u >> 52) & 0x7ff) == 0x7ff) return false;
   return rmse <= 1e-3;
