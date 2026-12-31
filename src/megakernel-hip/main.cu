@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
 
   if (num_layers < 1 || pos_id < 0 || repeat < 0 || num_workers < 1 ||
       num_partitions < 1 || num_partitions > MAX_ATTN_PARTITIONS ||
+      num_partitions > max_attn_partials ||
       GQA_RATIO * max_attn_partials > ATTN_SCRATCH) {
     printf("Invalid arguments\n");
     return 1;
@@ -328,5 +329,5 @@ int main(int argc, char *argv[])
   CHECK_HIP(hipFree(g.logits));
   CHECK_HIP(hipFree(d_wave_instructions));
   CHECK_HIP(hipFree(d_hidden_input));
-  return 0;
+  return ok ? 0 : 1;
 }

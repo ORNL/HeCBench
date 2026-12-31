@@ -115,6 +115,7 @@ int main(int argc, char *argv[])
 
   if (num_layers < 1 || pos_id < 0 || repeat < 0 || num_workers < 1 ||
       num_partitions < 1 || num_partitions > MAX_ATTN_PARTITIONS ||
+      num_partitions > max_attn_partials ||
       GQA_RATIO * max_attn_partials > ATTN_SCRATCH) {
     printf("Invalid arguments\n");
     return 1;
@@ -390,5 +391,5 @@ int main(int argc, char *argv[])
   sycl::free(g.logits, q);
   sycl::free(d_wave_instructions, q);
   sycl::free(d_hidden_input, q);
-  return 0;
+  return ok ? 0 : 1;
 }

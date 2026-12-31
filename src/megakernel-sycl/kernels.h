@@ -348,8 +348,9 @@ void attention_partial(const Globals &g, Smem &sm, const sycl::nd_item<1> &item)
     for (int h = 0; h < GQA_RATIO; h++)
       wait_counter(barrier(g, layer, OPCODE_RMS_QKV_MatVecRopeAppend - 1, q_head_start + h),
                    HEAD_DIM / MATVEC_BLOCK_SIZE);
-    // only the last partition reads the key and value appended at pos_id
-    if (partial_idx == num_partials - 1) {
+    // the partition of the last block reads the key and value appended at pos_id;
+    // it is not the last partition when the blocks do not fill all the partitions
+    if (start_blk < end_blk && end_blk == total_blocks) {
       wait_counter(barrier(g, layer, OPCODE_RMS_QKV_MatVecRopeAppend - 1,
                            NUM_ATTENTION_HEADS + kv_head), HEAD_DIM / MATVEC_BLOCK_SIZE);
       wait_counter(barrier(g, layer, OPCODE_RMS_QKV_MatVecRopeAppend - 1,
