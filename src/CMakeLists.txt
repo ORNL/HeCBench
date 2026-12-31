@@ -210,6 +210,7 @@ set(HECBENCH_POC_BENCHMARKS
     hungarian
     hwt1d
     hypterm
+    igamma
     index-shuffle
     interval
     intrinsics-cast
