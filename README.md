@@ -138,7 +138,7 @@ Each benchmark falls into a single category. While such classification is not ac
     extrema, fft, lombscargle, sosfil, zmddft
 
 ### Simulation
-    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, gjk, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
+    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, gjk, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, quicksilver, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
 
 ### Sorting
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
@@ -1521,6 +1521,9 @@ Early results are shown [here](results/README.md)
 
 ### quant3MatMul (cuda)
   A 3-bit quantized matrix full-precision vector product (https://github.com/IST-DASLab/gptq)
+
+### quicksilver (cuda)
+  Quicksilver Monte Carlo particle transport proxy application (https://github.com/LLNL/Quicksilver)
 
 ### quicksort (sycl)
   Quicksort (https://software.intel.com/content/www/us/en/develop/download/code-for-the-parallel-universe-article-gpu-quicksort-from-opencl-to-data-parallel-c.html)
