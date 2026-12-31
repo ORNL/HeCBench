@@ -5,6 +5,7 @@
 #include <chrono>
 #include <hip/hip_runtime.h>
 #include "utils.h"
+#include "../wlcpow-cuda/reference.h"
 
 __global__ 
 void bond_wlcpowallvisc(
@@ -254,64 +255,100 @@ int main(int argc, char* argv[]) {
 
   const int sm_size = (n_type+1) * 8 * sizeof(r32);
 
-  hipDeviceSynchronize();
-  auto start = std::chrono::steady_clock::now();
-
-  // note the outputs are not reset for each run
-  for (i = 0; i < repeat; i++) {
-    hipLaunchKernelGGL(bond_wlcpowallvisc, grids, blocks, sm_size, 0, 
-      dev_force_x,
-      dev_force_y,
-      dev_force_z,
-      dev_coord_merged,
-      dev_veloc,
-      dev_nbond,
-      dev_bonds,
-      dev_bond_r0,
-      dev_temp,
-      dev_bond_l0,
-      dev_mu_targ,
-      dev_qp,
-      dev_gamc,
-      dev_gamt,
-      dev_sigc,
-      dev_sigt,
-      period,
-      padding,
-      n_type,
-      n);
-  }
-
-  hipDeviceSynchronize();
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  printf("Average kernel execution time: %f (us)\n", time * 1e-3f / repeat);
-
+  // compare the forces of one run with the reference before timing
+  hipLaunchKernelGGL(bond_wlcpowallvisc, grids, blocks, sm_size, 0,
+    dev_force_x,
+    dev_force_y,
+    dev_force_z,
+    dev_coord_merged,
+    dev_veloc,
+    dev_nbond,
+    dev_bonds,
+    dev_bond_r0,
+    dev_temp,
+    dev_bond_l0,
+    dev_mu_targ,
+    dev_qp,
+    dev_gamc,
+    dev_gamt,
+    dev_sigc,
+    dev_sigt,
+    period,
+    padding,
+    n_type,
+    n);
   download (force_x, dev_force_x, n+1);
   download (force_y, dev_force_y, n+1);
   download (force_z, dev_force_z, n+1);
+  const bool ok = verify_wlcpow(n, (float*)coord_merged, (float*)veloc, nbond, (int*)bonds, bond_r0,
+                                temp, bond_l0, mu_targ, qp, gamc, gamt, sigc, sigt,
+                                period.x, padding, force_x, force_y, force_z);
 
-  // no NaN values in the outputs
-  for (i = 0; i < n+1; i++) {
-    bool r = (isnan(force_x[i]) || isnan(force_y[i]) || isnan(force_z[i]));
-    if (r) printf("There are NaN numbers at index %d\n", i);
-  }
+  // restart from zero forces
+  reset (dev_force_x, n+1);
+  reset (dev_force_y, n+1);
+  reset (dev_force_z, n+1);
 
-  double force_x_sum = 0, force_y_sum = 0, force_z_sum = 0;
-  for (i = 0; i < n+1; i++) {
-    force_x_sum += force_x[i];
-    force_y_sum += force_y[i];
-    force_z_sum += force_z[i];
-  }
-  // values are meaningless, but they should be consistent across devices
-  printf("checksum: forceX=%lf forceY=%lf forceZ=%lf\n",
-         force_x_sum/(n+1), force_y_sum/(n+1), force_z_sum/(n+1));
-  
+  if (ok) {
+    hipDeviceSynchronize();
+    auto start = std::chrono::steady_clock::now();
+
+    // note the outputs are not reset for each run
+    for (i = 0; i < repeat; i++) {
+      hipLaunchKernelGGL(bond_wlcpowallvisc, grids, blocks, sm_size, 0,
+        dev_force_x,
+        dev_force_y,
+        dev_force_z,
+        dev_coord_merged,
+        dev_veloc,
+        dev_nbond,
+        dev_bonds,
+        dev_bond_r0,
+        dev_temp,
+        dev_bond_l0,
+        dev_mu_targ,
+        dev_qp,
+        dev_gamc,
+        dev_gamt,
+        dev_sigc,
+        dev_sigt,
+        period,
+        padding,
+        n_type,
+        n);
+    }
+
+    hipDeviceSynchronize();
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    printf("Average kernel execution time: %f (us)\n", time * 1e-3f / repeat);
+
+    download (force_x, dev_force_x, n+1);
+    download (force_y, dev_force_y, n+1);
+    download (force_z, dev_force_z, n+1);
+
+    // no NaN values in the outputs
+    for (i = 0; i < n+1; i++) {
+      bool r = (isnan(force_x[i]) || isnan(force_y[i]) || isnan(force_z[i]));
+      if (r) printf("There are NaN numbers at index %d\n", i);
+    }
+
+    double force_x_sum = 0, force_y_sum = 0, force_z_sum = 0;
+    for (i = 0; i < n+1; i++) {
+      force_x_sum += force_x[i];
+      force_y_sum += force_y[i];
+      force_z_sum += force_z[i];
+    }
+    // values are meaningless, but they should be consistent across devices
+    printf("checksum: forceX=%lf forceY=%lf forceZ=%lf\n",
+           force_x_sum/(n+1), force_y_sum/(n+1), force_z_sum/(n+1));
+
 #ifdef DEBUG
-  for (i = 0; i < 16; i++) {
-    printf("%d %lf %lf %lf\n", i, force_x[i], force_y[i], force_z[i]);
-  }
+    for (i = 0; i < 16; i++) {
+      printf("%d %lf %lf %lf\n", i, force_x[i], force_y[i], force_z[i]);
+    }
 #endif
+  }
 
   free(coord_merged);
   free(veloc);
@@ -346,5 +383,5 @@ int main(int argc, char* argv[]) {
   hipFree(dev_gamt);
   hipFree(dev_sigc);
   hipFree(dev_sigt);
-  return 0;
+  return ok ? 0 : 1;
 }
