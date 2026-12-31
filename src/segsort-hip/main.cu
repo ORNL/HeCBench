@@ -41,7 +41,7 @@ using val_t = uint64_t;
 
 #define HIP_CHECK(_e, _s) if(_e != hipSuccess) { \
         std::cout << "HIP error (" << _s << "): " << hipGetErrorString(_e) << std::endl; \
-        return 0; }
+        return 1; }
 
 
 template<class K, class T>
@@ -215,6 +215,7 @@ int segsort(index_t num_elements, bool keys_only = true)
         if(key[i] != key_h[i]) cnt++;
     if(cnt != 0) printf("[NOT PASSED] checking keys: #err = %i (%4.2f%% #nnz)\n", cnt, 100.0*(double)cnt/num_elements);
     else printf("[PASSED] checking keys\n");
+    int errors = (cnt != 0);
 
     if(!keys_only)
     {
@@ -225,6 +226,7 @@ int segsort(index_t num_elements, bool keys_only = true)
            if(val[i] != val_h[i]) cnt++;
         if(cnt != 0) printf("[NOT PASSED] checking vals: #err = %i (%4.2f%% #nnz)\n", cnt, 100.0*(double)cnt/num_elements);
         else printf("[PASSED] checking vals\n");
+        errors += (cnt != 0);
     }
 
     err = hipFree(key_d);
@@ -236,7 +238,7 @@ int segsort(index_t num_elements, bool keys_only = true)
     err = hipFree(seg_d);
     HIP_CHECK(err, "free seg_d");
 
-    return 0;
+    return errors;
 }
 
 int segsort_keys(index_t num_elements)
@@ -255,10 +257,12 @@ int main()
     index_t num_elements = 1UL << 25;
 
     printf("Running key only test\n");
-    segsort_keys(num_elements);
+    int errors = segsort_keys(num_elements);
 
     printf("\nRunning key-value test\n");
-    segsort_pairs(num_elements);
+    errors += segsort_pairs(num_elements);
 
-    return 0;
+    printf("%s\n", errors == 0 ? "PASS" : "FAIL");
+
+    return errors == 0 ? 0 : 1;
 }
