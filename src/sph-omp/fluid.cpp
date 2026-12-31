@@ -466,5 +466,5 @@ int main(int argc, char *argv[])
   writeFile(fluid_particles, &params);
 
   finalizeParticles(fluid_particles, boundary_particles);
-  return 0;
+  return ok ? 0 : 1;
 }

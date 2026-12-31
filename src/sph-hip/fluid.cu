@@ -574,5 +574,5 @@ int main(int argc, char *argv[])
     hipFree(d_fluid_particles);
     hipFree(d_boundary_particles);
     hipFree(d_params);
-    return 0;
+    return ok ? 0 : 1;
 }

@@ -178,11 +178,11 @@ inline bool verify(const FluidParticle *gpu_fp,
     const double g[3] = {gpu_fp[i].pos.x, gpu_fp[i].pos.y, gpu_fp[i].pos.z};
     const double r[3] = {ref_fp[i].pos.x, ref_fp[i].pos.y, ref_fp[i].pos.z};
     for (int c = 0; c < 3; c++) {
-      if (!sph_is_finite(g[c])) {
+      double err = fabs(g[c] - r[c]);
+      if (!sph_is_finite(err)) {
         printf("Non-finite position at particle %d\n", i);
         return false;
       }
-      double err = fabs(g[c] - r[c]);
       if (err > max_err) max_err = err;
     }
   }

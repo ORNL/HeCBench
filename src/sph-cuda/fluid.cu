@@ -574,5 +574,5 @@ int main(int argc, char *argv[])
     cudaFree(d_fluid_particles);
     cudaFree(d_boundary_particles);
     cudaFree(d_params);
-    return 0;
+    return ok ? 0 : 1;
 }

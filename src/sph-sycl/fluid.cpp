@@ -580,5 +580,5 @@ int main(int argc, char *argv[])
   sycl::free(d_fluid_particles, q);
   sycl::free(d_boundary_particles, q);
   sycl::free(d_params, q);
-  return 0;
+  return ok ? 0 : 1;
 }
