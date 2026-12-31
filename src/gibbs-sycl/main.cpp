@@ -10,6 +10,7 @@
 #include <sycl/sycl.hpp>
 #include <oneapi/mkl/rng/device.hpp>
 //#include "oneapi/mkl.hpp"
+#include "../gibbs-cuda/reference.h"
 
 #define PI 3.14159265359f
 #define THREADS_PER_BLOCK 256
@@ -115,7 +116,7 @@ float rgamma(oneapi::mkl::rng::device::philox4x32x10<1> *state,
 
   oneapi::mkl::rng::device::gaussian<float> norm_distr;
   oneapi::mkl::rng::device::uniform<float> uniform_distr;
-  auto engine = *state;
+  auto &engine = *state; // the generator must advance between trials
 
   while (flag) {
     // Generate a standard normal random variable
@@ -307,6 +308,7 @@ int main(int argc, char *argv[]) {
 
   double mean_a = 0.0, mean_b = 0.0;
   double total_time = 0.0;
+  std::vector<Trial> history; // for verification
   for(int i = 0; i < trials; i++) {
     auto start = std::chrono::steady_clock::now();
 
@@ -345,6 +347,8 @@ int main(int argc, char *argv[]) {
       log_sum += host_lpsum[j];
     }
 
+    Trial trial = {a, b, flat_sum, log_sum, 0, 0};
+
     // Sample one random value from a's distribution
     a = sample_a(a, b, N, log_sum);
     mean_a += a;
@@ -352,10 +356,18 @@ int main(int argc, char *argv[]) {
     // And then from b's distribution given the new a
     b = sample_b(a, N, flat_sum);
     mean_b += b;
+
+    trial.a_next = a;
+    trial.b_next = b;
+    history.push_back(trial);
   }
 
   printf("Average execution time of kernels: %f (us)\n", (total_time * 1e-3f) / trials);
   printf("a = %lf (avg), b = %lf (avg)\n", mean_a / trials, mean_b / trials);
+
+  std::vector<float> theta(N);
+  q.memcpy(theta.data(), dev_theta, n_size).wait();
+  const bool ok = verify(history, theta.data(), y, n, N);
 
   /*------ Free Memory -------------------------------------------*/
   sycl::free(devStates, q);
@@ -369,5 +381,5 @@ int main(int argc, char *argv[]) {
   free(y);
   free(n);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
