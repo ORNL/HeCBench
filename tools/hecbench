@@ -32,7 +32,7 @@ SRC_DIR = HECBENCH_ROOT / "src"
 SCRIPTS_DIR = SRC_DIR / "scripts"
 BENCHMARKS_DATA = SCRIPTS_DIR / "benchmarks" / "subset.json"
 
-MODELS = ["cuda", "hip", "sycl", "omp"]
+MODELS = ["cuda", "hip", "sycl", "omp", "acc"]
 DEFAULT_PRESET = "cuda-sm80"
 DEFAULT_DB = "hecbench_results.db"
 
@@ -212,7 +212,7 @@ def list_benchmarks(args):
 
     print()
     print(f"Total: {len(benchmarks)} benchmarks")
-    print(f"Models: C=CUDA, H=HIP, S=SYCL, O=OpenMP")
+    print(f"Models: A=OpenACC, C=CUDA, H=HIP, O=OpenMP, S=SYCL")
 
 
 def build_benchmarks(args):
