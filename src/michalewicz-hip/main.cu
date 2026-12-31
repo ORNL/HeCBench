@@ -56,6 +56,8 @@ int main(int argc, char* argv[])
   // dimensions
   const int dims[] = {2, 5, 10};
 
+  bool ok = true;
+
   for (int d = 0; d < 3; d++) {
 
     const int dim = dims[d];
@@ -97,12 +99,14 @@ int main(int argc, char* argv[])
     hipMemcpy(&minValue, d_minValue, sizeof(float), hipMemcpyDeviceToHost);
     Error(minValue, dim);
     double trueMin = dim == 2 ? -1.8013 : dim == 5 ? -4.687658 : dim == 10 ? -9.66015 : -1e300;
-    printf("%s\n", verify(minValue, values, n, dim, trueMin) ? "PASS" : "FAIL");
+    bool pass = verify(minValue, values, n, dim, trueMin);
+    printf("%s\n", pass ? "PASS" : "FAIL");
+    if (!pass) ok = false;
 
     hipFree(d_values);
     hipFree(d_minValue);
     free(values);
   }
 
-  return 0;
+  return ok ? 0 : 1;
 }
