@@ -21,9 +21,10 @@ class wsm5_reference {
                  const float *p, const float *delz, const float *rain, const float *snow)
   {
     const float *in3[6] = {th, q, qc, qi, qr, qs};
-    for (int f = 0; f < 6; f++) ref[f].assign(in3[f], in3[f] + nx*ny*nz);
-    for (int f = 6; f < FIELDS; f++) ref[f].assign(nx*ny, 0.0);
-    for (int i = 0; i < nx*ny; i++) {
+    const size_t n2 = (size_t)nx * ny, n3 = n2 * nz;
+    for (int f = 0; f < 6; f++) ref[f].assign(in3[f], in3[f] + n3);
+    for (int f = 6; f < FIELDS; f++) ref[f].assign(n2, 0.0);
+    for (size_t i = 0; i < n2; i++) {
       ref[RAIN][i] = rain[i];
       ref[SNOW][i] = snow[i];
     }
