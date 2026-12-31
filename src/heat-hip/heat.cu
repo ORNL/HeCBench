@@ -197,6 +197,8 @@ int main(int argc, char *argv[]) {
   delete[] u_host;
   hipFree(u);
   hipFree(u_tmp);
+
+  return ok ? 0 : 1;
 }
 
 // Sets the mesh to an initial value, determined by the MMS scheme

@@ -191,6 +191,8 @@ int main(int argc, char *argv[]) {
 
   const bool ok = verify(n, nsteps, alpha, length, dt, r, norm);
   printf("%s\n", ok ? "PASS" : "FAIL");
+
+  return ok ? 0 : 1;
 }
 
 

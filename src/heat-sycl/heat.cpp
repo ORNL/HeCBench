@@ -225,6 +225,8 @@ int main(int argc, char *argv[]) {
   sycl::free(u, q);
   sycl::free(u_tmp, q);
   delete[] u_host;
+
+  return ok ? 0 : 1;
 }
 
 
