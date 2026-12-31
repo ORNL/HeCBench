@@ -11,7 +11,9 @@ inline bool langevin_is_finite(const double x)
 {
   uint64_t bits;
   memcpy(&bits, &x, sizeof(bits));
-  return (bits & 0x7ff0000000000000ULL) != 0x7ff0000000000000ULL;
+  // volatile: with -ffast-math the compiler may otherwise assume x is finite
+  volatile uint64_t v = bits;
+  return (v & 0x7ff0000000000000ULL) != 0x7ff0000000000000ULL;
 }
 
 inline bool verify(const float *a, const float *o0, const float *o1, const float *o2, int n)
