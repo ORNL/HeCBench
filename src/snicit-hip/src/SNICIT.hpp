@@ -44,7 +44,7 @@ class SNICIT{
     bool *ne_record;
     int *rowsY;
 
-    void _infer();
+    bool _infer();
     
     void _preprocess(const std::string& input_path);
         
@@ -70,7 +70,7 @@ class SNICIT{
 
     ~SNICIT();
     
-    void infer(const std::string& input_path);
+    bool infer(const std::string& input_path);
 
 };
 
@@ -137,10 +137,10 @@ SNICIT::~SNICIT() {
   delete [] Y_input;
 }
 
-void SNICIT::infer(const std::string& input_path) {
+bool SNICIT::infer(const std::string& input_path) {
   _preprocess(input_path);
 
-  _infer();
+  return _infer();
 
 }
 
@@ -492,7 +492,7 @@ void SNICIT::_result_alloc_read(const std::string& input_path) {
   delete [] label;
 }
 
-void SNICIT::_infer() {
+bool SNICIT::_infer() {
   std::cout<<"inferring......\n";
   auto _tic = std::chrono::steady_clock::now();
   double sparse_duration = 0.0;
@@ -642,7 +642,7 @@ void SNICIT::_infer() {
   bool ok = verify(reference, Y_input, input_size, _dev_Y_output_whole, _dev_result_label,
                    cnt[0], num_input, batch_size, num_classes);
   std::cout<<(ok ? "PASS" : "FAIL")<<std::endl;
-  
+  return ok;
 }
 
 }

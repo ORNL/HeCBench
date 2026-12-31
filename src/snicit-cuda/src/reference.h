@@ -42,11 +42,11 @@ class SNICIT_Reference {
 
   static Matrix forward(const float* y, int batch, const Matrix& weight,
                         const Matrix& bias, int rows, int cols, bool activation) {
-    Matrix z(batch * cols);
+    Matrix z((size_t)batch * cols);
     for (int i = 0; i < batch; i++) {
-      float* row = &z[i * cols];
+      float* row = &z[(size_t)i * cols];
       std::copy(bias.begin(), bias.begin() + cols, row);
-      multiply(y + i * rows, weight.data(), rows, cols, row);
+      multiply(y + (size_t)i * rows, weight.data(), rows, cols, row);
       if (activation)
         for (int k = 0; k < cols; k++) row[k] = clamp(row[k]);
     }
@@ -94,7 +94,7 @@ public:
     }
     for (int l = 0; l < layers; l++) {
       std::string name = "l" + std::to_string(l + offset) + "-sparse.tsv";
-      Matrix dense(n * n);
+      Matrix dense((size_t)n * n);
       std::ifstream file(weight_path + name);
       int row, col;
       float value;
@@ -110,7 +110,7 @@ public:
   bool is_uncertain(int row) const { return uncertain[row]; }
 
   Matrix infer(const float* input, int input_size, int batch) {
-    Matrix y = is_cifar ? Matrix(input, input + batch * n)
+    Matrix y = is_cifar ? Matrix(input, input + (size_t)batch * n)
                         : forward(input, batch, in_w, in_b, input_size, n, true);
 
     for (int l = 0; l < threshold; l++)
@@ -127,7 +127,7 @@ public:
       const bool i_kept = kept[i], i_certain = certain[i];
       for (int j = 0; j < seeds; j++) {
         if (j == i || !possible[j]) continue;
-        Distance d = distance(&y[candidates[j] * n], &y[candidates[i] * n], 0.03f);
+        Distance d = distance(&y[(size_t)candidates[j] * n], &y[(size_t)candidates[i] * n], 0.03f);
         if (i_kept && d.count < n * 0.03f) kept[j] = 0;
         if (d.low < n * 0.03f) certain[j] = 0;
         if (i_certain && d.high < n * 0.03f) possible[j] = 0;
@@ -149,7 +149,7 @@ public:
       int nearest = -1;
       for (int c = 0; c < seeds; c++) {
         if (!possible[c]) continue;
-        dist[c] = distance(&y[candidates[c] * n], &y[i * n], 0.04f);
+        dist[c] = distance(&y[(size_t)candidates[c] * n], &y[(size_t)i * n], 0.04f);
         if (kept[c] && (nearest == -1 || dist[c].count < dist[nearest].count)) nearest = c;
       }
       centroid[i] = candidates[nearest];
@@ -167,9 +167,9 @@ public:
 
     // the remaining layers are applied to the rows with a nonzero difference
     for (int l = threshold; l < layers; l++) {
-      Matrix z(batch * n);
+      Matrix z((size_t)batch * n);
       for (int i = 0; i < batch; i++)
-        if (active[i]) multiply(&delta[i * n], w[l].data(), n, n, &z[i * n]);
+        if (active[i]) multiply(&delta[(size_t)i * n], w[l].data(), n, n, &z[(size_t)i * n]);
 
       for (int i = 0; i < batch; i++) {
         if (!active[i]) continue;
@@ -211,7 +211,7 @@ inline bool verify(SNICIT_Reference& reference, const float* input, int input_si
       reference.infer(input + (size_t)start * input_size, input_size, batch_size);
 
     for (int i = 0; i < batch_size; i++) {
-      const float* e = &expected[i * classes];
+      const float* e = &expected[(size_t)i * classes];
       const float* o = output + (size_t)(start + i) * classes;
       float error = 0;
       bool finite = true;
