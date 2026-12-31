@@ -42,7 +42,7 @@ CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall\
           -I../include -I../permutate-cuda
 
 # Linker Flags
-LDFLAGS = 
+LDFLAGS = -lpthread
 
 ifeq ($(DEVICE),gpu)
   CFLAGS += -target x86_64-pc-linux-gnu \
@@ -76,7 +76,7 @@ gpu_permutation_testing.o: gpu_permutation_testing.cpp \
                            kernel_functions.hpp device_functions.hpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
-%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h
+%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h ../permutate-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: ../permutate-cuda/bzip/%.cpp
