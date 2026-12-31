@@ -367,6 +367,6 @@ int main(int argc, char *argv [])
   free(fv_cpu);
   free(box_cpu);
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
