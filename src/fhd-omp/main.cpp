@@ -74,7 +74,10 @@ int main(int argc, char* argv[]) {
       float xn = h_x[n];
       float yn = h_y[n];
       float zn = h_z[n];
-      #pragma omp parallel for simd reduction(+:r,i)
+      // Use simd instead of nested parallel for simd inside target teams distribute parallel for:
+      // nested parallel for simd causes nvc++ to hang at compile time and AMD clang to produce
+      // intermittent wrong results or GPU memory access faults.
+      #pragma omp simd reduction(+:r,i)
       for (int m = 0; m < voxels; m++) {
         float e = 2.f * (float)M_PI * 
                   (h_kx[m] * xn + h_ky[m] * yn + h_kz[m] * zn);
