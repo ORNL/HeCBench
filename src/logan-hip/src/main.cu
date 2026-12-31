@@ -60,6 +60,7 @@ void LOGAN(std::vector<std::vector<std::string>> &alignments, int ksize,
     /* Reverse complement */
     if(strand == "c")
     {
+      std::reverse(std::begin(seqsH[i]), std::end(seqsH[i]));
       std::transform(
           std::begin(seqsH[i]),
           std::end(seqsH[i]),
