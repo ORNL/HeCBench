@@ -228,7 +228,7 @@ int main(int argc, char **argv) {
     }
 
     // Verify answer
-    verify(h_data_pool, h_pattern, p.pool_size, p.iterations, p.n_gpu_threads);
+    const bool ok = verify(h_data_pool, h_pattern, p.pool_size, p.iterations, p.n_gpu_threads);
 
     free(h_pattern);
     free(h_consumed);
@@ -238,6 +238,6 @@ int main(int argc, char **argv) {
     free(h_task_pool);
     free(h_data_pool);
 
-    printf("Test Passed\n");
-    return 0;
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
 }

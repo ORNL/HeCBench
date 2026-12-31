@@ -118,20 +118,22 @@ int main(int argc, char** argv)
 
   std::cout << "Performing Correctness Check (may take several minutes)\n";
 
-  checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(h_force, position, neighborList, nAtom);
+  const bool ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(h_force, position, neighborList, nAtom);
 
-  auto start = std::chrono::steady_clock::now();
+  if (ok) {
+    auto start = std::chrono::steady_clock::now();
 
-  for (int j = 0; j < iteration; j++)
-  {
-    hipLaunchKernelGGL(md, grids, block, 0, 0, d_position, d_force, d_neighborList,
-      nAtom, maxNeighbors, lj1, lj2, cutsq);
+    for (int j = 0; j < iteration; j++)
+    {
+      hipLaunchKernelGGL(md, grids, block, 0, 0, d_position, d_force, d_neighborList,
+        nAtom, maxNeighbors, lj1, lj2, cutsq);
+    }
+
+    hipDeviceSynchronize();
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
   }
-
-  hipDeviceSynchronize();
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
 
   hipFree(d_position);
   hipFree(d_force);
@@ -141,5 +143,5 @@ int main(int argc, char** argv)
   free(h_force);
   free(neighborList);
 
-  return 0;
+  return ok ? 0 : 1;
 }

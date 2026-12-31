@@ -72,7 +72,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp ../reaction-cuda/util.h
+%.o: %.cpp ../reaction-cuda/reference.h ../reaction-cuda/util.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

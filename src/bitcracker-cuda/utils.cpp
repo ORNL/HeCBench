@@ -239,6 +239,9 @@ uint32_t read_password(
     memset((*buf_char) + (num_pswd * PSWD_NUM_CHAR), 0, PSWD_NUM_CHAR);
     memcpy((*buf_char) + (num_pswd * PSWD_NUM_CHAR), this_pswd, size);
 
+    // clear the slot, which may hold a longer password of the previous batch
+    memset((*buf_uint32) + (num_pswd * PSWD_NUM_UINT32), 0, PSWD_NUM_UINT32 * sizeof(uint32_t));
+
     this_pswd[size] = 0x80; // terminate this password with 0x80
     j = 0;  // buf_uint32 element position
     k = 0;  // this_pswd char position

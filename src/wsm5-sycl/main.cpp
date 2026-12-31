@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <sycl/sycl.hpp>
+#include "../wsm5-cuda/reference.h" // before the macros of kernel.h
 #include "utils.h"
 #include "kernel.h"
 
@@ -38,7 +39,9 @@ int main(int argc, char* argv[])
   float rain_sum = 0, snow_sum = 0;
 
   long time = 0;
-  for (int i = 0; i < repeat; i++) {
+  // the first run is not timed: it checks the kernel on an atmospheric state
+  bool ok = true;
+  for (int i = -1; i < repeat && ok; i++) {
     TODEV3(th) ;
     TODEV3(pii) ;
     TODEV3(q) ;
@@ -54,6 +57,19 @@ int main(int argc, char* argv[])
     TODEV2(sr) ;
     TODEV2(snow) ;
     TODEV2(snowncv) ;
+    if (i < 0) {
+      wsm5_test_state(ipe-ips+1, jpe-jps+1, kpe-kps+1, th, pii, q, qc, qi, qr, qs, den, p, delz);
+      UPDATE3(th) ;
+      UPDATE3(pii) ;
+      UPDATE3(q) ;
+      UPDATE3(qc) ;
+      UPDATE3(qi) ;
+      UPDATE3(qr) ;
+      UPDATE3(qs) ;
+      UPDATE3(den) ;
+      UPDATE3(p) ;
+      UPDATE3(delz) ;
+    }
 
     int remx = (ipe-ips+1) % XXX != 0 ? 1 : 0 ;
     int remy = (jpe-jps+1) % YYY != 0 ? 1 : 0 ;
@@ -99,7 +115,24 @@ int main(int argc, char* argv[])
 
     Q.wait();
     auto end = std::chrono::steady_clock::now();
-    time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    if (i >= 0) time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+
+    if (i < 0) {
+      const wsm5_reference reference(ipe-ips+1, jpe-jps+1, kpe-kps+1, delt,
+        th, pii, q, qc, qi, qr, qs, den, p, delz, rain, snow);
+      FROMDEV3(th) ;
+      FROMDEV3(q) ;
+      FROMDEV3(qc) ;
+      FROMDEV3(qi) ;
+      FROMDEV3(qr) ;
+      FROMDEV3(qs) ;
+      FROMDEV2(rain) ;
+      FROMDEV2(rainncv) ;
+      FROMDEV2(sr) ;
+      FROMDEV2(snow) ;
+      FROMDEV2(snowncv) ;
+      ok = reference.verify(th, q, qc, qi, qr, qs, rain, rainncv, sr, snow, snowncv);
+    }
 
     FROMDEV2(rain) ;
     FROMDEV2(snow) ;
@@ -128,7 +161,11 @@ int main(int argc, char* argv[])
     FREE(snowncv) ;
   }
 
-  printf("Average kernel execution time: %lf (ms)\n", (time * 1e-6) / repeat);
-  printf("Checksum: rain = %f snow = %f\n", rain_sum, snow_sum);
-  return(0) ;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  if (ok) {
+    printf("Average kernel execution time: %lf (ms)\n", (time * 1e-6) / repeat);
+    printf("Checksum: rain = %f snow = %f\n", rain_sum, snow_sum);
+  }
+
+  return(ok ? 0 : 1) ;
 }

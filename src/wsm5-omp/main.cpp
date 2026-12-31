@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <omp.h>
+#include "../wsm5-cuda/reference.h" // before the macros of kernel.h
 #include "utils.h"
 #include "kernel.h"
 
@@ -33,7 +34,9 @@ int main(int argc, char* argv[])
   float rain_sum = 0, snow_sum = 0;
 
   long time = 0;
-  for (int i = 0; i < repeat; i++) {
+  // the first run is not timed: it checks the kernel on an atmospheric state
+  bool ok = true;
+  for (int i = -1; i < repeat && ok; i++) {
     ALLOC3(th) ;
     ALLOC3(pii) ;
     ALLOC3(q) ;
@@ -49,6 +52,9 @@ int main(int argc, char* argv[])
     ALLOC2(sr) ;
     ALLOC2(snow) ;
     ALLOC2(snowncv) ;
+    if (i < 0) {
+      wsm5_test_state(ipe-ips+1, jpe-jps+1, kpe-kps+1, th, pii, q, qc, qi, qr, qs, den, p, delz);
+    }
 
     int remx = (ipe-ips+1) % XXX != 0 ? 1 : 0 ;
     int remy = (jpe-jps+1) % YYY != 0 ? 1 : 0 ;
@@ -91,7 +97,15 @@ int main(int argc, char* argv[])
         teamX , teamY );
 
       auto end = std::chrono::steady_clock::now();
-      time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+      if (i >= 0) time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+
+      if (i < 0) {
+        const wsm5_reference reference(ipe-ips+1, jpe-jps+1, kpe-kps+1, delt,
+          th, pii, q, qc, qi, qr, qs, den, p, delz, rain, snow);
+        #pragma omp target update from(th[0:d3], q[0:d3], qc[0:d3], qi[0:d3], qr[0:d3], qs[0:d3])
+        #pragma omp target update from(rain[0:d2], rainncv[0:d2], sr[0:d2], snow[0:d2], snowncv[0:d2])
+        ok = reference.verify(th, q, qc, qi, qr, qs, rain, rainncv, sr, snow, snowncv);
+      }
     }
 
     rain_sum = snow_sum = 0;
@@ -117,7 +131,11 @@ int main(int argc, char* argv[])
     FREE(snowncv) ;
   }
 
-  printf("Average kernel execution time: %lf (ms)\n", (time * 1e-6) / repeat);
-  printf("Checksum: rain = %f snow = %f\n", rain_sum, snow_sum);
-  return(0) ;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  if (ok) {
+    printf("Average kernel execution time: %lf (ms)\n", (time * 1e-6) / repeat);
+    printf("Checksum: rain = %f snow = %f\n", rain_sum, snow_sum);
+  }
+
+  return(ok ? 0 : 1) ;
 }

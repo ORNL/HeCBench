@@ -21,8 +21,8 @@
     } \
   } while(0)
 
-// same result when warp size is 64
-#define WARPSIZE 32
+// smallest warp size of the supported devices
+#define MIN_WARPSIZE 32
 
 #ifndef BX
 #define BX  16

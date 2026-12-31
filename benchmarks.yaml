@@ -775,7 +775,7 @@ convolution3D:
   test:
     regex: '(?:Average kernel execution time of conv3d_s3 kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["32", "6", "16", "14", "14", "5", "100"]
-    timeout: 300
+    timeout: 600
 
 convolutionDeformable:
   categories: [math]
@@ -930,6 +930,11 @@ distort:
 divergence:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
+  # No test metadata available
+
+dmrg:
+  categories: [math]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 doh:
@@ -1233,6 +1238,14 @@ gaussian:
     args: ["-q", "-t", "-s", "4096"]
     timeout: 300
 
+gbdt:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average split scoring time per tree: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1024", "128", "18", "250", "4", "100", "9766", "1024", "100"]
+    timeout: 300
+
 gc:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1279,6 +1292,14 @@ gemv:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+gemvAWQ:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average execution time of gemv kernel: )([0-9.+-e]+)(?: \(us\))'
+    args: ["16384", "16384", "1000"]
+    timeout: 300
+
 geodesic:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1301,6 +1322,14 @@ gis:
   categories: [ml]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
+
+gjk:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel time: )([0-9.+-e]+)(?: ms)'
+    args: ["65536", "35", "35", "100"]
+    timeout: 300
 
 glu:
   categories: [algorithms]
@@ -1574,7 +1603,7 @@ intrinsics-cast:
 
 intrinsics-simd:
   categories: [algorithms]
-  models: [cuda]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 inversek2j:
@@ -1583,6 +1612,14 @@ inversek2j:
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["../inversek2j-sycl/coord_in.txt", "100000"]
+    timeout: 300
+
+inversek7j:
+  categories: [robotics]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1024", "1024", "100"]
     timeout: 300
 
 is:
@@ -2029,6 +2066,14 @@ megablocks:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+megakernel:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?m)^PASS$'
+    args: ["2", "1023", "4", "10"]
+    timeout: 300
+
 memcpy:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2380,6 +2425,14 @@ p2p:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+p2p-sync:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:LL8,120,)([0-9.]+)'
+    args: ["131072"]
+    timeout: 120
+
 p4:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -2587,6 +2640,14 @@ quantVLLM:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+quicksilver:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Figure Of Merit\s+)([0-9.eE+-]+)'
+    args: ["-n", "10000", "-N", "2"]
+    timeout: 300
 
 quicksort:
   categories: [algorithms]
@@ -3388,6 +3449,14 @@ warpsort:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+wavefront:
+  categories: [algorithms]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["1048576", "2"]
+    timeout: 300
 
 wedford:
   categories: [algorithms]

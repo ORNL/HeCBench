@@ -60,6 +60,8 @@ $(program): $(obj)
 %.o: %.cpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
+main.o: ../amgmk-cuda/reference.h
+
 clean:
 	rm -rf $(program) $(obj)
 

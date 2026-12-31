@@ -54,7 +54,7 @@ fim.o: fim.cu fim.h kernel.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 StructuredEikonal.o : StructuredEikonal.cu ../eikonal-cuda/StructuredEikonal.h \
-                      ../eikonal-cuda/common_def.h
+                      ../eikonal-cuda/common_def.h ../eikonal-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 timer.o : ../eikonal-cuda/timer.cpp ../eikonal-cuda/timer.h ../eikonal-cuda/my_exception.h

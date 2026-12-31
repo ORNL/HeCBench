@@ -3,6 +3,7 @@
 //Contains main function for running bonds application on a GPU
 
 #include <stdio.h>
+#include "../bonds-cuda/reference.h"
 #include <stdlib.h>
 #include <chrono>
 #include "bondsStructs.h"
@@ -207,10 +208,11 @@ bondsDateStruct intializeDateCpu(int d, int m, int y)
   return currDate;
 }
 
-void runBoundsEngine(const int repeat)
+bool runBoundsEngine(const int repeat)
 {
   //can run multiple times with different number of bonds by uncommenting these lines
   int nBondsArray[] = {1000000};
+  bool ok = true;
 
   for (int numTime=0; numTime < 1; numTime++)
   {
@@ -360,6 +362,9 @@ void runBoundsEngine(const int repeat)
     printf("Bond Forward Val: %f\n\n", resultsHost.bondForwardVal[numBonds/2]);
 
     printf("Speedup using GPU: %f\n", (timeCpu / 2) / (timeGpu / repeat) );
+    bool pass = verify(resultsFromGpu, resultsHost, numBonds);
+    printf("%s\n", pass ? "PASS" : "FAIL");
+    if (!pass) ok = false;
 
     free(resultsHost.dirtyPrice);
     free(resultsHost.accruedAmountCurrDate);;
@@ -379,6 +384,7 @@ void runBoundsEngine(const int repeat)
     free(inArgsHost.bond);
     free(inArgsHost.dummyStrike);
   }
+  return ok;
 }
 
 int main(int argc, char* argv[])
@@ -388,6 +394,6 @@ int main(int argc, char* argv[])
     return 1;
   }
   const int repeat = atoi(argv[1]);
-  runBoundsEngine(repeat);
-  return 0;
+  const bool ok = runBoundsEngine(repeat);
+  return ok ? 0 : 1;
 }

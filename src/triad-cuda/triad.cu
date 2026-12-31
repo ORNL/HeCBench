@@ -1,3 +1,4 @@
+#include <cmath>
 #include <math.h>
 #include <string.h>
 #include <cuda.h>
@@ -98,6 +99,8 @@ void RunBenchmark(OptionParser &op)
   srand48(8650341L);
   float *h_mem;
   cudaMallocHost((void**)&h_mem, sizeof(float) * numMaxFloats);
+  float *h_out;
+  cudaMallocHost((void**)&h_out, sizeof(float) * numMaxFloats);
 
   // Allocate some device memory
   float* d_memA0, *d_memB0, *d_memC0;
@@ -120,6 +123,8 @@ void RunBenchmark(OptionParser &op)
     int elemsInBlock = blockSizes[i] * 1024 / sizeof(float);
     for (int j = 0; j < halfNumFloats; ++j)
       h_mem[j] = h_mem[halfNumFloats + j] = (float) (drand48() * 10.0);
+    // Zero out the results
+    for (int j=0; j<numMaxFloats; ++j) h_out[j] = 0.0f;
 
     // Copy input memory to the device
     if (verbose) {
@@ -133,7 +138,6 @@ void RunBenchmark(OptionParser &op)
     // overlap the computation of one block with the data
     // download for the next block and the results upload for
     // the previous block
-    int crtIdx = 0;
     int gridSize = elemsInBlock / blockSize;
 
     cudaStream_t streams[2];
@@ -146,6 +150,7 @@ void RunBenchmark(OptionParser &op)
     // A small value is sufficient for computing sustained performance.
     for (int pass = 0; pass < n_passes; ++pass)
     {
+      int crtIdx = 0;
       cudaMemcpyAsync(d_memA0, h_mem, blockSizes[i] * 1024,
           cudaMemcpyHostToDevice, streams[0]);
       cudaMemcpyAsync(d_memB0, h_mem, blockSizes[i] * 1024,
@@ -171,12 +176,12 @@ void RunBenchmark(OptionParser &op)
         // Start copying back the answer from the last kernel
         if (currStream)
         {
-          cudaMemcpyAsync(h_mem + crtIdx, d_memC0, elemsInBlock
+          cudaMemcpyAsync(h_out + crtIdx, d_memC0, elemsInBlock
               * sizeof(float), cudaMemcpyDeviceToHost, streams[0]);
         }
         else
         {
-          cudaMemcpyAsync(h_mem + crtIdx, d_memC1, elemsInBlock
+          cudaMemcpyAsync(h_out + crtIdx, d_memC1, elemsInBlock
               * sizeof(float), cudaMemcpyDeviceToHost, streams[1]);
         }
 
@@ -235,17 +240,16 @@ void RunBenchmark(OptionParser &op)
                    / (time*1000.*1000.*1000.);
     if (verbose) std::cout << "Average TriadBdwth " << bdwth << " GB/s\n";
 
-    // Checking memory for correctness. The two halves of the array
-    // should have the same results.
+    // Checking memory for correctness
     bool ok = true;
-    for (int j=0; j<halfNumFloats; ++j)
+    for (int j=0; j<(int)numMaxFloats; ++j)
     {
-      if (h_mem[j] != h_mem[j+halfNumFloats])
+      const float ref = h_mem[j] + scalar * h_mem[j];
+      if (!(std::fabs(h_out[j] - ref) <= 1e-6f * std::fabs(ref)))
       {
-        cout << "Error; hostMem[" << j << "]=" << h_mem[j]
-          << " is different from its twin element hostMem["
-          << (j+halfNumFloats) << "]: "
-          << h_mem[j+halfNumFloats] << "stopping check\n";
+        std::cout << "Error; h_out[" << j << "]=" << h_out[j]
+                  << " is different from the expected value " << ref
+                  << " stopping check\n";
         ok = false;
         break;
       }
@@ -256,8 +260,6 @@ void RunBenchmark(OptionParser &op)
     else
       cout << "FAIL\n";
 
-    // Zero out the test host memory
-    for (int j=0; j<numMaxFloats; ++j) h_mem[j] = 0.0f;
 
     cudaStreamDestroy(streams[0]);
     cudaStreamDestroy(streams[1]);
@@ -271,4 +273,5 @@ void RunBenchmark(OptionParser &op)
   cudaFree(d_memB1);
   cudaFree(d_memC1);
   cudaFreeHost(h_mem);
+  cudaFreeHost(h_out);
 }

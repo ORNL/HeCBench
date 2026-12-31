@@ -6,7 +6,7 @@
 
 #define VALUE 1
 
-void segreduce (const size_t num_elements, const int repeat ) {
+bool segreduce (const size_t num_elements, const int repeat ) {
   printf("num_elements = %zu\n", num_elements);
 
   int *h_in = new int[num_elements];
@@ -24,6 +24,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
   q.memcpy(d_in, h_in, num_elements * sizeof(int));
 
   auto policy = oneapi::dpl::execution::make_device_policy(q);
+
+  bool ok = true;
 
   for (size_t segment_size = 16;
               segment_size <= 16384;
@@ -72,6 +74,7 @@ void segreduce (const size_t num_elements, const int repeat ) {
     }
 
     if (errors > 0) {
+      ok = false;
       printf("segmented reduction does not agree with the reference! %d "
              "errors!\n", errors);
     }
@@ -81,10 +84,14 @@ void segreduce (const size_t num_elements, const int repeat ) {
     delete[] h_out;
   }
 
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   delete[] h_in;
   delete[] h_keys;
   sycl::free(d_in, q);
   sycl::free(d_keys, q);
+
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -97,6 +104,5 @@ int main(int argc, char* argv[]) {
   const int repeat = atoi(argv[2]);
 
   size_t num_elements = 16384 * size_t(multiplier);
-  segreduce(num_elements, repeat);
-  return 0;
+  return segreduce(num_elements, repeat) ? 0 : 1;
 }

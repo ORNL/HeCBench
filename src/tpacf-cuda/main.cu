@@ -27,6 +27,7 @@
 #include <chrono>
 #include "args.h"
 #include "kernel.h"
+#include "reference.h"
 
 #define d2r M_PI/180.0
 
@@ -74,8 +75,9 @@ int main(int argc, char* argv[])
 
   int zeroBin = 0;
   int i;
-  for(i=0; i<NUMBINS-1; i++) {
-    if(0.0f > binbs[i]) {
+  // the unused boundaries before the first bin are negative as well
+  for(i=30-tempnbins; i<=30; i++) {
+    if(0.0f >= binbs[i]) {
       zeroBin = i;
       break;
     }
@@ -99,9 +101,13 @@ int main(int argc, char* argv[])
 
   if(args.njk == 1) args.njk = 0; // # of jackknives should only be 1 if jackknife resampling is not to be used.
 
+  bool ok = verify(DD, DR, RR, binbs, args.data_name, args.ndpoints, args.nrpoints,
+                   args.random_count, tempnbins);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   write_results(DD, RR, DR, args.njk, tempnbins, args.bins_per_dec, args.min_angle, args.random_count, args.output_name);
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 void calculatejkSizes(int njk, int ndPoints, int** jkSizes) {

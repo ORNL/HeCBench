@@ -24,6 +24,7 @@
 #include <chrono>
 #include <hip/hip_runtime.h>
 #include "constants.h"
+#include "../grrt-cuda/reference.h"
 
 #include "kernels.cu"
 
@@ -87,6 +88,7 @@ int main()
   hipMemcpy(Results, d_ResultsPixel, sizeof(double) * IMAGE_SIZE * IMAGE_SIZE * 3, hipMemcpyDeviceToHost);
 
   //save result to output
+  bool ok1 = verify_grrt(Results, VariablesIn, 1);
   fp=fopen("Output_task1.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta,  redshift)\n");
@@ -128,6 +130,8 @@ int main()
 
   hipFree(d_ResultsPixel);
   hipFree(d_VariablesIn);
+  bool ok2 = verify_grrt(Results, VariablesIn, 2);
+  printf("%s\n", (ok1 && ok2) ? "PASS" : "FAIL");
   fp=fopen("Output_task2.txt","w");  
   if (fp != NULL) {
     fprintf(fp,"###output data:(alpha,  beta, Luminosity (erg/sec))\n");
@@ -143,5 +147,5 @@ int main()
   }
 
   delete [] Results;
-  return 0;
+  return (ok1 && ok2) ? 0 : 1;
 }

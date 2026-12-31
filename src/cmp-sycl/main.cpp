@@ -21,6 +21,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 
+#include <cmath>
 #include <cstdlib>
 #include <vector>
 #include <iostream>
@@ -342,6 +343,8 @@ int main(int argc, const char** argv) {
   real* r_str = (real*) malloc (sizeof(real)*ncdps*ns);
   real* r_stk = (real*) malloc (sizeof(real)*ncdps*ns);
 
+  int err_ctr = 0, err_stk = 0;
+
   h_init_c(nc, h_c, inc, c0);
 
   h_init_half(ttraces, h_scalco, h_gx, h_gy, h_sx, h_sy, h_h);
@@ -356,22 +359,35 @@ int main(int argc, const char** argv) {
 
     // Get max C for max semblance for each sample on this cdp
     h_redux_semblances(h_num, h_stt, r_ctr, r_str, r_stk, nc, cdp_id, ns);
+
+    // Rounding may select another C when semblances are nearly equal, so a
+    // different C is accepted when its reference semblance is also the maximum.
+    // The stack is compared with the reference stack of the selected C. Its values
+    // are at most 4e-4 for the default input and the largest error seen is 1e-8.
+    for (int t0 = 0; t0 < ns; t0++) {
+      const int i = cdp_id*ns + t0;
+      const int c = h_ctr[i];
+      if (c != r_ctr[i] &&
+          (c < 0 || c >= nc || !(std::fabs(h_num[t0*nc + c] - r_str[i]) <= 1e-3))) err_ctr++;
+      const real stk = (c >= 0 && c < nc) ? h_stt[t0*nc + c] : 0;
+      if (!(std::fabs(stk - h_stk[i]) <= 1e-7)) err_stk++; // also catches NaN
+    }
 #ifdef DEBUG
     std::cout << "Progress: " + std::to_string(cdp_id) + "/" + std::to_string(ncdps) << std::endl;
 #endif
   }
 
-  int err_ctr = 0, err_str = 0, err_stk = 0;
+  int err_str = 0;
   for (int i = 0; i < ncdps*ns; i++) {
-   if (r_ctr[i] != h_ctr[i]) err_ctr++;
-   if (r_str[i] - h_str[i] > 1e-3) err_str++;
-   if (r_stk[i] - h_stk[i] > 1e-3) err_stk++;
+   if (!(std::fabs(r_str[i] - h_str[i]) <= 1e-3)) err_str++; // also catches NaN
   }
   float err_ctr_rate = (float)err_ctr / (ncdps * ns);
   float err_str_rate = (float)err_str / (ncdps * ns); 
   float err_stk_rate = (float)err_stk / (ncdps * ns); 
   printf("Error rate: ctr=%e str=%e stk=%e\n",
          err_ctr_rate, err_str_rate, err_stk_rate);
+  const bool ok = err_ctr == 0 && err_str == 0 && err_stk == 0;
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // Logs stats (semblance-traces per second)
   double time = std::chrono::duration_cast<std::chrono::duration<double>>(end - beg).count();
@@ -433,5 +449,5 @@ int main(int argc, const char** argv) {
   delete [] h_samples         ;
   delete [] ntraces_by_cdp_id ;
 
-  return EXIT_SUCCESS;
+  return ok ? 0 : 1;
 }

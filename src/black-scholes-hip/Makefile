@@ -47,7 +47,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu blackScholesAnalyticEngineStructs.cuh \
+%.o: %.cu ../black-scholes-cuda/reference.h blackScholesAnalyticEngineStructs.cuh \
           blackScholesAnalyticEngineKernels.cu \
           blackScholesAnalyticEngineKernelsCpu.cu \
           Makefile

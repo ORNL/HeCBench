@@ -20,7 +20,7 @@ using namespace std;
 #define PARALLELISM        (BLOCK) * (THREAD)
 
 // permutation_testing.cpp
-bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t numparallel, uint32_t numblock, uint32_t numthread, bool verbose);
+bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t numparallel, uint32_t numblock, uint32_t numthread, bool verbose, bool *verified);
 
 // utils.cpp
 uint32_t input_by_user(uint32_t *samplesize, uint32_t *len, uint32_t *numofparallel, uint32_t *numblock, uint32_t *numthread,

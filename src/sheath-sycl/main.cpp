@@ -63,6 +63,8 @@ struct Particle
   bool alive; /*flag to avoid removing particles*/
 };
 
+#include "../sheath-cuda/reference.h"
+
 /* Data structure to hold species information*/
 struct Species
 {
@@ -163,6 +165,9 @@ int main(int argc, char* argv[])
     AddParticle(&electrons, x, v);
   }
 
+  /*keep the initial state for verification*/
+  Reference ref(ions.part, electrons.part);
+
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
 #else
@@ -192,6 +197,11 @@ int main(int argc, char* argv[])
 
   RewindSpecies(q, &ions, ions_part_gpu, ef_gpu);
   RewindSpecies(q, &electrons, electrons_part_gpu, ef_gpu);
+
+  /*check the rewound velocities*/
+  q.memcpy(ions.part, ions_part_gpu, NUM_IONS * sizeof(Particle)).wait();
+  q.memcpy(electrons.part, electrons_part_gpu, NUM_ELECTRONS * sizeof(Particle)).wait();
+  ref.check_rewind(ions.part, electrons.part, ef);
 
   /*OUTPUT*/
   file_res = fopen("result.dat", "w");
@@ -239,6 +249,11 @@ int main(int argc, char* argv[])
 
   fclose(file_res);
 
+  /*compare the final state with the host reference*/
+  q.memcpy(ions.part, ions_part_gpu, NUM_IONS * sizeof(Particle)).wait();
+  q.memcpy(electrons.part, electrons_part_gpu, NUM_ELECTRONS * sizeof(Particle)).wait();
+  const bool ok = verify(ref, ions.part, electrons.part, ndi, nde, phi, ef);
+
   /*free up memory*/
   delete phi;
   delete rho;
@@ -259,7 +274,7 @@ int main(int argc, char* argv[])
   printf("Total time for %d time steps: %.3g (s)\n", NUM_TS, time * 1e-9f);
   printf("Time per time step: %.3g (ms)\n", (time * 1e-6f) / NUM_TS);
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 /***** HELPER FUNCTIONS *********************************************************/

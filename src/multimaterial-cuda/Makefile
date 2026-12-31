@@ -50,7 +50,7 @@ clean:
 	rm -rf $(program)
 
 volfrac.dat: volfrac.dat.tgz
-	tar -xzmf $<
+	tar --no-same-owner -xzmf $<
 
 run: $(program) volfrac.dat
 	$(LAUNCHER) ./multimat_FL 2000 2000

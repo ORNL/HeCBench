@@ -83,7 +83,7 @@ clean:
 	rm -rf $(program) $(obj)
 
 lp1.mtx: lp1.mtx.tgz
-	tar -xzmf $< -C .
+	tar --no-same-owner -xzmf $< -C .
 
 run: $(program) lp1.mtx
 	$(LAUNCHER) ./$(program) lp1.mtx 2000

@@ -13,6 +13,7 @@
 #include <time.h>
 #include <string.h>
 #include <chrono>
+#include "../rayleighBenardConvection-cuda/reference.h"
 #include <sycl/sycl.hpp>
 #ifdef USE_ONEMATH
 #include <oneapi/math.hpp>
@@ -945,84 +946,105 @@ int main(int argc, char *argv[]) {
   //=============================================================================
 
   // Begin timestep computation.
-  float frames = 0.f;
-  int tstep = 0;
+  auto run = [&](const int endstep) {
+    float frames = 0.f;
+    int tstep = 0;
 
-  // Variable to store timing information
-  auto start = std::chrono::steady_clock::now();
+    for(int c = STARTSTEP; c < endstep; c++) {
+      // Use SHORTG macro to call g succinctly.
+      // x = g(T,0)
+      // z = g(T + (dt/3)*x, 0)
+      // z = g(T + (2*dt/3)*z, 1)
+      // T = T + (dt/4)*(x + 3z)
+      // Store the first part of RK3 in d_xrk3
+      SHORTG(d_T, 1, d_xrk3, c);
 
-  for(int c = STARTSTEP; c < ENDSTEP; c++) {
-    // Use SHORTG macro to call g succinctly.
-    // x = g(T,0)
-    // z = g(T + (dt/3)*x, 0)
-    // z = g(T + (2*dt/3)*z, 1)
-    // T = T + (dt/4)*(x + 3z)
-    // Store the first part of RK3 in d_xrk3
-    SHORTG(d_T, 1, d_xrk3, c);
+      // add (dt/3)*d_xrk3 to T, store the result in T temporarily.
+      //    cublasSaxpy(h, N*(M-2), (dt/3.f), d_xrk3, 1, d_T, 1);
+      //DEBUG
+      math_ns::blas::column_major::copy(q, N * (M - 2), d_T, 1, d_temp, 1);
+      alpha = dt/3.f;
+      math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_xrk3, 1,
+                                            d_temp, 1);
+      // Compute d_yrk3 = g(T + (dt/3)*d_xrk3, 0) by using the updated T.
+      //    SHORTG(d_T, 0, d_yrk3);
 
-    // add (dt/3)*d_xrk3 to T, store the result in T temporarily.
-    //    cublasSaxpy(h, N*(M-2), (dt/3.f), d_xrk3, 1, d_T, 1);
-    //DEBUG
-    math_ns::blas::column_major::copy(q, N * (M - 2), d_T, 1, d_temp, 1);
-    alpha = dt/3.f;
-    math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_xrk3, 1,
-                                          d_temp, 1);
-    // Compute d_yrk3 = g(T + (dt/3)*d_xrk3, 0) by using the updated T.
-    //    SHORTG(d_T, 0, d_yrk3);
+      //DEBUG
+      SHORTG(d_temp, 0, d_yrk3, 0);
 
-    //DEBUG
-    SHORTG(d_temp, 0, d_yrk3, 0);
+      // return d_T to its original state by subtracting (dt/3)*x
+      //    cublasSaxpy(h, N*(M-2), (-(dt/3.f)), d_xrk3, 1, d_T, 1);
+      // Add (2*dt/3)*d_yrk3 to T, store the result in T temporarily.
+      //    cublasSaxpy(h, N*(M-2), (2.f*(dt/3)), d_yrk3, 1, d_T, 1);
+      //DEBUG
+      math_ns::blas::column_major::copy(q, N * (M - 2), d_T, 1, d_temp, 1);
+      alpha = 2.f*(dt/3.f);
+      math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_yrk3, 1,
+                                            d_temp, 1);
+      // Compute d_zrk3 = g(T + (2*dt/3)*d_yrk3) by using the updated T.
+      //    SHORTG(d_T, 1, d_zrk3);
 
-    // return d_T to its original state by subtracting (dt/3)*x
-    //    cublasSaxpy(h, N*(M-2), (-(dt/3.f)), d_xrk3, 1, d_T, 1);
-    // Add (2*dt/3)*d_yrk3 to T, store the result in T temporarily.
-    //    cublasSaxpy(h, N*(M-2), (2.f*(dt/3)), d_yrk3, 1, d_T, 1);
-    //DEBUG
-    math_ns::blas::column_major::copy(q, N * (M - 2), d_T, 1, d_temp, 1);
-    alpha = 2.f*(dt/3.f);
-    math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_yrk3, 1,
-                                          d_temp, 1);
-    // Compute d_zrk3 = g(T + (2*dt/3)*d_yrk3) by using the updated T.
-    //    SHORTG(d_T, 1, d_zrk3);
+      //DEBUG
+      SHORTG(d_temp, 0, d_zrk3, 0);
 
-    //DEBUG
-    SHORTG(d_temp, 0, d_zrk3, 0);
+      // return d_T to its original state by subtracting (2*dt/3)*d_yrk3
+      //    cublasSaxpy(h, N*(M-2), (-(2.f*(dt/3))), d_yrk3, 1, d_T, 1);
+      // T+= (dt/4)*(x + 3z)
+      // Add (dt/4)*d_xrk3 to d_T
+      //    cublasSaxpy(h, N*(M-2), (dt/4.f), d_xrk3, 1, d_T, 1);
+      // Add 3*(dt/4)*d_zrk3 to d_T
+      //    cublasSaxpy(h, N*(M-2), (3.f*(dt/4.f)), d_zrk3, 1, d_T, 1);
+      //DEBUG
+      alpha = dt/4.f;
+      math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_xrk3, 1,
+                                            d_T, 1);
+      alpha = 3.f * alpha;
+      math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_zrk3, 1,
+                                            d_T, 1);
 
-    // return d_T to its original state by subtracting (2*dt/3)*d_yrk3
-    //    cublasSaxpy(h, N*(M-2), (-(2.f*(dt/3))), d_yrk3, 1, d_T, 1);
-    // T+= (dt/4)*(x + 3z)
-    // Add (dt/4)*d_xrk3 to d_T
-    //    cublasSaxpy(h, N*(M-2), (dt/4.f), d_xrk3, 1, d_T, 1);
-    // Add 3*(dt/4)*d_zrk3 to d_T
-    //    cublasSaxpy(h, N*(M-2), (3.f*(dt/4.f)), d_zrk3, 1, d_T, 1);
-    //DEBUG
-    alpha = dt/4.f;
-    math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_xrk3, 1,
-                                          d_T, 1);
-    alpha = 3.f * alpha;
-    math_ns::blas::column_major::axpy(q, N * (M - 2), alpha, d_zrk3, 1,
-                                          d_T, 1);
+      // update the value of dt (in host) from d_dt (in device)
+      q.memcpy(&h_dt, d_dt, sizeof(float)).wait();
+      dt = h_dt;
+      frames += dt;
 
-    // update the value of dt (in host) from d_dt (in device)
-    q.memcpy(&h_dt, d_dt, sizeof(float)).wait();
-    dt = h_dt;
-    frames += dt;
-
-    // keeps track of several Nu samples.
-    if(frames > FRAMESIZE) {
-      tstep++;
-      // Calculate the nusselt number throughout the array and save
-      float nunum = NusseltCompute(q, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu);
-      printf("Nusselt number: %.1f\n", nunum);
-      frames = 0.f;
+      // keeps track of several Nu samples.
+      if(frames > FRAMESIZE) {
+        tstep++;
+        // Calculate the nusselt number throughout the array and save
+        float nunum = NusseltCompute(q, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu);
+        printf("Nusselt number: %.1f\n", nunum);
+        frames = 0.f;
+      }
     }
-  }
+  };
 
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  auto time_sec = time * 1e-9f;
-  printf("Total compute time: %f (s)\n", time_sec);
-  printf("Average compute time per step: %f (s)\n", time_sec / ENDSTEP);
+  // Compare a few steps from a rough temperature field with the host reference
+  float* h_Tcheck = (float*)malloc(N*(M-2)*sizeof(float));
+  check_temperature(N*(M-2), h_Tcheck);
+  q.memcpy(d_T, h_Tcheck, N * (M - 2) * sizeof(float));
+  run(STARTSTEP + CHECK_STEPS);
+  q.memcpy(h_Tcheck, d_T, N * (M - 2) * sizeof(float)).wait();
+  const bool ok = verify_convection(M-2, N, RA, DT_START, h_Tcheck,
+                                    NusseltCompute(q, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu));
+  free(h_Tcheck);
+
+  if (ok) {
+    // Restore the initial state
+    q.memcpy(d_T, h_T, N * (M - 2) * sizeof(float));
+    dt = h_dt = DT_START;
+    q.memcpy(d_dt, &h_dt, sizeof(float)).wait();
+
+    // Variable to store timing information
+    auto start = std::chrono::steady_clock::now();
+
+    run(ENDSTEP);
+
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    auto time_sec = time * 1e-9f;
+    printf("Total compute time: %f (s)\n", time_sec);
+    printf("Average compute time per step: %f (s)\n", time_sec / ENDSTEP);
+  }
 
   free(h_X);
   free(h_Z);
@@ -1062,5 +1084,5 @@ int main(int argc, char *argv[]) {
   sycl::free(d_nubot, q);
 
   printf("Done.\n");
-  return 0;
+  return ok ? 0 : 1;
 }
