@@ -309,5 +309,5 @@ int main(int argc, char* argv[]) {
 
   delete [] a;
   delete [] b;
-  return 0;
+  return ok ? 0 : 1;
 }

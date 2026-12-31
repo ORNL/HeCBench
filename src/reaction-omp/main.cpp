@@ -49,6 +49,7 @@ int main(int argc, char* argv[]) {
   float* init_b = new float[ncells];
   memcpy(init_a, a, ncells * sizeof(float));
   memcpy(init_b, b, ncells * sizeof(float));
+  bool ok = true;
 
 #pragma omp target data map (to: a[0:ncells], b[0:ncells]) \
                         map (to: dx2[0:ncells], dy2[0:ncells], dz2[0:ncells], \
@@ -131,7 +132,7 @@ int main(int argc, char* argv[]) {
 
   // output lowest and highest values
   stats(a, b, ncells);
-  bool ok = check_state(a, b, init_a, init_b, ncells, timesteps);
+  ok = check_state(a, b, init_a, init_b, ncells, timesteps);
 
   // compare the simulation with a CPU reference over a limited number of timesteps
   const unsigned int verify_steps = timesteps < max_verify_steps ? timesteps : max_verify_steps;
@@ -151,5 +152,5 @@ int main(int argc, char* argv[]) {
 
   delete [] a;
   delete [] b;
-  return 0;
+  return ok ? 0 : 1;
 }
