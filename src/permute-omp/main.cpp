@@ -89,6 +89,9 @@ int main(int argc, char **argv) {
   {
     for (int block_size : block_sizes) {
       printf("Checking block size %d.\n", block_size);
+      // clear the output so that a previous result cannot hide an error
+      memset(out, 0, S * 3 * sizeof(float));
+      #pragma omp target update to (out[0:S*3])
       permute (out, inp, B, T, C, NH, block_size);
       #pragma omp target update from (out[0:S*3])
       ok &= verify(out, q, "q", S);

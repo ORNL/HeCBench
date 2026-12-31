@@ -117,6 +117,8 @@ int main(int argc, char **argv) {
 
   for (int block_size : block_sizes) {
     printf("Checking block size %d.\n", block_size);
+    // clear the output so that a previous result cannot hide an error
+    q.memset(d_out, 0, S * 3 * sizeof(float));
     permute (q, d_out, d_inp, B, T, C, NH, block_size);
     q.memcpy(out, d_out, S * 3 * sizeof(float)).wait();
     ok &= verify(out, Q, "q", S);

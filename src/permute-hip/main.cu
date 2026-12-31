@@ -107,6 +107,8 @@ int main(int argc, char **argv) {
 
   for (int block_size : block_sizes) {
     printf("Checking block size %d.\n", block_size);
+    // clear the output so that a previous result cannot hide an error
+    hipCheck(hipMemset(d_out, 0, S * 3 * sizeof(float)));
     permute (d_out, d_inp, B, T, C, NH, block_size);
     hipCheck(hipMemcpy(out, d_out, S * 3 * sizeof(float), hipMemcpyDeviceToHost));
     ok &= verify(out, q, "q", S);
