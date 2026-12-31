@@ -44,6 +44,7 @@ Emerald Edition, pp. 75-92. January 2011.
 #include <math.h>
 #include <chrono>
 #include <cuda.h>
+#include "reference.h"
 
 // threads per block
 #define THREADS1 256  // must be a power of 2
@@ -885,6 +886,72 @@ int main(int argc, char* argv[])
   if (cudaSuccess != cudaMemcpy(d_posMass, posMass, sizeof(float4) * nbodies, cudaMemcpyHostToDevice))
     fprintf(stderr, "copying of posMass to device failed\n");
 
+  cudaDeviceSynchronize();
+
+  // verify before timing
+  const int verify_steps = (timesteps < 2) ? timesteps : 2;
+  bool ok = true;
+  if (verify_steps > 0) {
+    InitializationKernel<<<1, 1>>>(d_step, d_blkcnt);
+    for (step = 0; step < verify_steps; step++) {
+      BoundingBoxKernel<<<blocks * FACTOR1, THREADS1>>>(
+          nnodes, nbodies, d_start, d_child, d_posMass, d_max, d_min,
+          d_radius, d_bottom, d_step, d_blkcnt);
+      ClearKernel1<<<blocks, 256>>>(nnodes, nbodies, d_child);
+      TreeBuildingKernel<<<blocks * FACTOR2, THREADS2>>>(
+          nnodes, nbodies, d_child, d_posMass, d_radius, d_bottom);
+      ClearKernel2<<<blocks, 256>>>(nnodes, d_start, d_posMass, d_bottom);
+      SummarizationKernel<<<blocks * FACTOR3, THREADS3>>>(
+          nnodes, nbodies, d_count, d_child, d_posMass, d_bottom);
+      SortKernel<<<blocks * FACTOR4, THREADS4>>>(
+          nnodes, nbodies, d_sort, d_count, d_start, d_child, d_bottom);
+      ForceCalculationKernel<<<blocks * FACTOR5, THREADS5>>>(
+          nnodes, nbodies, dthf, itolsq, epssq, d_sort, d_child, d_posMass,
+          d_vel, d_accVel, d_radius, d_step);
+      IntegrationKernel<<<blocks * FACTOR6, THREADS6>>>(
+          nbodies, dtime, dthf, d_posMass, d_vel, d_accVel);
+    }
+    cudaDeviceSynchronize();
+
+    float4 *h_accVel = (float4*)malloc(sizeof(float4) * nbodies);
+    float2 *h_vel = (float2*)malloc(sizeof(float2) * nbodies);
+    float4 *h_posMass = (float4*)malloc(sizeof(float4) * nbodies);
+    cudaMemcpy(h_accVel, d_accVel, sizeof(float4) * nbodies, cudaMemcpyDeviceToHost);
+    cudaMemcpy(h_vel, d_vel, sizeof(float2) * nbodies, cudaMemcpyDeviceToHost);
+    cudaMemcpy(h_posMass, d_posMass, sizeof(float4) * nbodies, cudaMemcpyDeviceToHost);
+
+    ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
+                   (const float*)posMass, (const float*)vel, (const float*)accVel,
+                   (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
+    free(h_accVel);
+    free(h_vel);
+    free(h_posMass);
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  if (!ok) {
+    free(vel);
+    free(accVel);
+    free(posMass);
+    cudaFree(d_child);
+    cudaFree(d_vel);
+    cudaFree(d_accVel);
+    cudaFree(d_count);
+    cudaFree(d_start);
+    cudaFree(d_sort);
+    cudaFree(d_posMass);
+    cudaFree(d_max);
+    cudaFree(d_min);
+    cudaFree(d_step);
+    cudaFree(d_blkcnt);
+    cudaFree(d_bottom);
+    cudaFree(d_radius);
+    return 1;
+  }
+
+  // restore initial state for timed run
+  cudaMemcpy(d_accVel, accVel, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
+  cudaMemcpy(d_vel, vel, sizeof(float2) * nbodies, cudaMemcpyHostToDevice);
+  cudaMemcpy(d_posMass, posMass, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
   cudaDeviceSynchronize();
 
   auto starttime = std::chrono::steady_clock::now();
