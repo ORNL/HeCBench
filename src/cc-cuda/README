@@ -1,4 +1,7 @@
-Test graphs (e.g., delaunay_n24.egr) are available at https://userweb.cs.txstate.edu/~burtscher/research/ECLgraph/index.html
+The test graph delaunay_n24.egr (470 MB) is downloaded from
+https://userweb.cs.txstate.edu/~burtscher/research/ECLgraph/index.html into ../data/cc by CMake
+and by `make run` (../data/cc/fetch.sh). See ../data/cc/DATA-NOTICE.
+Other graphs of that collection can be passed to the program as well.
 
 When running the program, a segmentation fault may occur. It could be fixed by typing the following command before running the program.
 

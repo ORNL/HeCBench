@@ -7,9 +7,10 @@
 //! @param reference  reference data, computed but preallocated
 //! @param idata      input data as provided to device
 //! @param len        number of elements in reference / idata
+//! @param checkIncDec  also verify atomicInc and atomicDec (gpuData[7], gpuData[8])
 ////////////////////////////////////////////////////////////////////////////////
 template <class T>
-void computeGold(T *gpuData, const size_t len)
+void computeGold(T *gpuData, const size_t len, const bool checkIncDec = true)
 {
   T val = 0;
   bool ok = true;
@@ -101,6 +102,13 @@ void computeGold(T *gpuData, const size_t len)
   {
     printf("Xor failed: %d != %d\n", val, gpuData[6]);
     ok = false;
+  }
+
+  // atomicInc and atomicDec (gpuData[7] and gpuData[8]) have no OpenMP
+  // equivalent, so the OpenMP version only has 7 elements and skips them
+  if (!checkIncDec) {
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    return;
   }
 
   T limit = 17;

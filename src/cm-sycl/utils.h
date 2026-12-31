@@ -33,7 +33,7 @@
 #define U133AArrayLength (22283) 
 
 // Queries should be contained within this sub-directory
-#define subDirQueries ("query/")
+#define subDirQueries ("queries/")
 
 // Results should be output within this sub-directory
 #define subDirResults ("Results/")

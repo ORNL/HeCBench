@@ -59,6 +59,8 @@ __global__ void romberg(double a, double b, double *result)
     smem[threadIdx.x] = sum;
   }
 
+  __syncthreads();
+
   if(!threadIdx.x)
   {
     double *table = local_col;

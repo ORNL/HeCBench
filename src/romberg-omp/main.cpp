@@ -86,6 +86,8 @@ int main( int argc, char** argv)
             smem[threadIdx_x] = sum;
           }
 
+          #pragma omp barrier
+
           if(!threadIdx_x)
           {
             double *table = local_col;

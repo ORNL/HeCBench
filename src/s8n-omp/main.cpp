@@ -22,7 +22,7 @@ void k_cube_select(int b, int n, int radius, const int* in, int* out) {
         idx_out[i * 8 + j] = i; // if not found, just return itself..
       }
       for(int j = 0; j < n; j ++) {
-        if(i != j) continue;
+        if(i == j) continue;
         int tx = xyz[j * 3];
         int ty = xyz[j * 3 + 1];
         int tz = xyz[j * 3 + 2];

@@ -1,0 +1,34 @@
+DATA NOTICE: lzss
+
+Data file (not stored by HeCBench):
+  QCLOUDf48.bin.f32.errctrl.1e-3 (downloaded by fetch.sh)
+
+What:
+  50,000,000 bytes (12.5 M uint32 values): the quantized field
+  QCLOUDf48 (error bound 1e-3) from the Hurricane ISABEL dataset of
+  SDRBench, which the GPULZ repository ships as its sample input.
+
+Source:
+  https://github.com/hpdps-group/ICS23-GPULZ, file
+  QCLOUDf48.bin.f32.errctrl.1e-3 at commit
+  314d6cfcfc6c8dbd5ee173859b672528f29d31ab (the sample data of that
+  repository; its README links SDRBench, https://sdrbench.github.io/).
+  fetch.sh downloads it from raw.githubusercontent.com, checks its
+  SHA-256 (212a6e08da07fbee74cb30e50439872a229b8e3114428a905302c731acbb6b7e)
+  and only then moves it into place; CMake runs it at configure time
+  and the Makefiles before `make run`.
+
+Copyright:
+  (C) 2023 Indiana University and Argonne National Laboratory (GPULZ
+  repository); the Hurricane ISABEL field is from SDRBench.
+
+License:
+  The GPULZ repository states no license for its files. HeCBench
+  therefore does not redistribute the file: each user downloads it from
+  the GPULZ repository.
+
+Used by:
+  lzss-cuda, lzss-hip, lzss-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

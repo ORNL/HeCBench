@@ -15,6 +15,8 @@ LAUNCHER  ?=
 
 program = main
 
+SHARED_DATA_PATH = ../../../data/daphne
+
 source = ../common/main.cpp kernel.cu
 
 obj = main.o kernel.o
@@ -54,16 +56,19 @@ main.o: ../common/main.cpp ../include/benchmark.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 checkdata:
-ifeq ($(wildcard ../../data/p2i_input.dat),)
-	$(warning p2i_input.dat not found. Did you forget to extract the test data?)
+ifeq ($(wildcard $(SHARED_DATA_PATH)/p2i_input.dat),)
+	$(warning p2i_input.dat not found. `make run` or CMake downloads it (see ../../../data/daphne/DATA-NOTICE))
 endif
-ifeq ($(wildcard ../../data/p2i_output.dat),)
-	$(warning p2i_output.dat not found. Did you forget to extract the test data?)
+ifeq ($(wildcard $(SHARED_DATA_PATH)/p2i_output.dat),)
+	$(warning p2i_output.dat not found. `make run` or CMake downloads it (see ../../../data/daphne/DATA-NOTICE))
 endif
+
+$(SHARED_DATA_PATH)/p2i_input.dat $(SHARED_DATA_PATH)/p2i_output.dat:
+	sh $(SHARED_DATA_PATH)/fetch.sh
 
 clean:
 	rm -rf $(program) $(obj)
 
 # TODO: when p > 1, results mismatch
-run: $(program)
+run: $(program) $(SHARED_DATA_PATH)/p2i_input.dat $(SHARED_DATA_PATH)/p2i_output.dat
 	$(LAUNCHER) ./$(program) -p 1

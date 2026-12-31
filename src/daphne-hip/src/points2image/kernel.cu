@@ -222,13 +222,13 @@ void points2image::init() {
   input_file.exceptions ( std::ifstream::failbit | std::ifstream::badbit );
   output_file.exceptions ( std::ifstream::failbit | std::ifstream::badbit );
   try {
-    input_file.open("../../../daphne-cuda/data/p2i_input.dat", std::ios::binary);
+    input_file.open("../../../data/daphne/p2i_input.dat", std::ios::binary);
   } catch (std::ifstream::failure) {
     std::cerr << "Error opening the input data file" << std::endl;
     exit(-2);
   }
   try {
-    output_file.open("../../../daphne-cuda/data/p2i_output.dat", std::ios::binary);
+    output_file.open("../../../data/daphne/p2i_output.dat", std::ios::binary);
   } catch (std::ifstream::failure) {
     std::cerr << "Error opening the output data file" << std::endl;
     exit(-2);

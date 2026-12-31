@@ -64,8 +64,22 @@ util.o : util.c util.h
 clean:
 	rm -rf $(program) $(obj)
 
-test: $(program)
+# The inputs are tracked by DVC (run `dvc pull` first). They are extracted here and
+# shared by prna-* and frna-*.
+data_tables: data_tables.tar.gz
+	tar -xzmf $<
+
+HIV1-NL43.seq: HIV1-NL43.tar.gz
+	tar -xzmf $<
+
+test.seq: test.tar.gz
+	tar -xzmf $<
+
+data_tables.tar.gz HIV1-NL43.tar.gz test.tar.gz:
+	@echo "$@ is missing: run 'dvc pull' in the repository root" >&2; false
+
+test: $(program) data_tables test.seq
 	./$(program) ./test.seq
 
-run: $(program)
+run: $(program) data_tables HIV1-NL43.seq
 	$(LAUNCHER) ./$(program) ./HIV1-NL43.seq

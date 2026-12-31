@@ -51,7 +51,9 @@ void testcase(const int num, const int repeat)
     }
 
     #pragma omp target update from (gpuData[0:7])
-    computeGold<T>(gpuData, len);
+    // gpuData only holds the 7 results that OpenMP can compute: atomicInc and
+    // atomicDec have no OpenMP atomic equivalent
+    computeGold<T>(gpuData, len, false);
 
     auto start = std::chrono::steady_clock::now();
 

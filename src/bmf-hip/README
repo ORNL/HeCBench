@@ -1,2 +1,2 @@
-The dataset are available at https://github.com/Funatiq/cuBool 
-
+The input MNIST.in (a Boolean matrix derived from MNIST from https://github.com/Funatiq/cuBool) is downloaded into
+../data/bmf by CMake and by `make run` (../data/bmf/fetch.sh). See ../data/bmf/DATA-NOTICE.

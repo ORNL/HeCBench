@@ -49,7 +49,10 @@ multimat_FL: $(source)
 clean: 
 	rm -rf $(program)
 
-run: $(program)
+volfrac.dat: volfrac.dat.tgz
+	tar -xzmf $<
+
+run: $(program) volfrac.dat
 	$(LAUNCHER) ./multimat_FL 2000 2000
 	$(LAUNCHER) ./multimat_F 2000 2000
 	$(LAUNCHER) ./multimat 2000 2000

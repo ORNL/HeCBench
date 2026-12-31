@@ -1,0 +1,37 @@
+DATA NOTICE: ge-spmm
+
+Data files (stored in git, extracted by CMake and by `make run`):
+  amazon0302.tar.gz -> amazon0302/amazon0302.mtx
+
+What:
+  The Amazon product co-purchasing network of 2 March 2003 (262111
+  nodes, 1234877 directed edges) as a pattern matrix in Matrix Market
+  format. It is the sparse matrix A of the SpMM benchmark.
+
+Source:
+  SNAP (Stanford Network Analysis Platform), distributed through the
+  SuiteSparse Matrix Collection as SNAP/amazon0302,
+  https://sparse.tamu.edu/SNAP/amazon0302
+  The archive is the unmodified download of
+  https://sparse.tamu.edu/MM/SNAP/amazon0302.tar.gz
+    amazon0302.tar.gz              sha256 f7fdd91d7e9133bae456a45c19135435defe2bb3285d6fafb9288c0f0fcfc84f
+    amazon0302/amazon0302.mtx      sha256 7e96bc8bfddc34ff15de98d35101f7902b1624cc7556012ab15e79050513f2e5
+
+Copyright:
+  J. Leskovec, L. Adamic and B. Adamic (graph); Tim Davis (collection).
+
+License:
+  No license is stated in the file. SNAP and the SuiteSparse Matrix
+  Collection make the graph freely available for research use; please
+  cite the SNAP datasets and the authors when publishing results
+  obtained with it.
+
+Used by:
+  ge-spmm-cuda, ge-spmm-hip, ge-spmm-sycl
+
+Notes:
+  data/download_SNAP.sh in each benchmark directory downloads other SNAP
+  graphs for experiments; only amazon0302 is needed by `make run`.
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

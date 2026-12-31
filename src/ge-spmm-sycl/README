@@ -1,1 +1,3 @@
-Please download the datasets and put them in ../ge-spmm-cuda/data
+The input graph (SNAP amazon0302) is stored as ../data/ge-spmm/amazon0302.tar.gz.
+CMake and `make run` extract it to ../data/ge-spmm/amazon0302/amazon0302.mtx.
+See ../data/ge-spmm/DATA-NOTICE for its source and terms.

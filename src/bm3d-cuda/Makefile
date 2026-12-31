@@ -29,6 +29,11 @@ CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -arch=$(ARCH)
 # Linker Flags
 LDFLAGS = -lpthread
 
+# Decode and encode PNG files with libpng. Without it, CImg runs the external
+# ImageMagick or GraphicsMagick tools (convert, gm), which may not be installed.
+CFLAGS  += -Dcimg_use_png
+LDFLAGS += -lpng
+
 # Debug Flags
 ifeq ($(DEBUG),yes)
   CFLAGS += -g

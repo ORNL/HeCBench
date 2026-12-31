@@ -40,9 +40,10 @@ int main(int argc, char **argv)
   /* read fparameters */
   struct fparam par;
   
+  /* default: the tables extracted in the CUDA version of prna */
   const char *path = getenv("DATAPATH");
   if (!path)
-    die("%s: need to set environment variable $DATAPATH", cmd);
+    path = "../prna-cuda/data_tables";
   fparam_read_from_text(path, use_dna_fparams, &par);
  
   /* calculate partition function */

@@ -26,18 +26,18 @@ void matern_kernel (
 {
   int tx = item.get_local_id(1);
   int px = item.get_global_id(1); // range [0:ntargets)
-  if (px >= num_targets) return;
-
   int ty = item.get_local_id(0);
   int py = ty; // range [0:nsources)
-  if (py >= SY) return;
 
-  if (ty == 0) {
+  // Work-items past the targets or sources skip the work but still reach the barriers
+  bool active = px < num_targets && py < SY;
+
+  if (active && ty == 0) {
     for (int i = 0; i < 3; i++)
       local_targets[tx * 3 + i] = targets[px * 3 + i];
   }
 
-  if (tx == 0) {
+  if (active && tx == 0) {
     for (int i = 0; i < 3; i++)
       local_sources[ty * 3 + i] = sources[py * 3 + i];
     local_weights[ty] = weights[ty];
@@ -45,21 +45,23 @@ void matern_kernel (
 
   item.barrier(sycl::access::fence_space::local_space);
 
-  float squared_diff = 0.f;
+  if (active) {
+    float squared_diff = 0.f;
 
-  for (int i = 0; i < 3; i++) {
-    squared_diff += (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]) *
-                    (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]);
+    for (int i = 0; i < 3; i++) {
+      squared_diff += (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]) *
+                      (local_targets[tx * 3 + i] - local_sources[ty * 3 + i]);
+    }
+    float diff = sycl::sqrt(squared_diff);
+
+    local_result[tx * SY + ty] =
+      (1.f + sycl::sqrt(5.f) * diff / l + 5.f * squared_diff / (3.f * l * l)) *
+      sycl::exp(-sycl::sqrt(5.f) * diff / l) * local_weights[ty];
   }
-  float diff = sycl::sqrt(squared_diff);
-
-  local_result[tx * SY + ty] =
-    (1.f + sycl::sqrt(5.f) * diff / l + 5.f * squared_diff / (3.f * l * l)) *
-    sycl::exp(-sycl::sqrt(5.f) * diff / l) * local_weights[ty];
 
   item.barrier(sycl::access::fence_space::local_space);
 
-  if (ty == 0) {
+  if (active && ty == 0) {
     float res = 0.f;
     for (int i = 0; i < SY; i++)
       res += local_result[tx * SY + i];

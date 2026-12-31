@@ -52,7 +52,7 @@ void updateThreshold(
   if (i >= imgSize) return;
   if (Mp[i] == 0) {
     float th = 0.92 * Tn[i] + 0.24 * (Img[i] - Bn[i]);
-    Tn[i] = sycl::fmax(th, 20.f);
+    Tn[i] = sycl::fmin(sycl::fmax(th, 20.f), 255.f);
   }
 }
 
@@ -76,7 +76,7 @@ void merge(
 
     // update threshold
     float th = 0.92 * Tn[i] + 0.24 * (Img[i] - Bn[i]);
-    Tn[i] = sycl::fmax(th, 20.f);
+    Tn[i] = sycl::fmin(sycl::fmax(th, 20.f), 255.f);
   }
 }
 

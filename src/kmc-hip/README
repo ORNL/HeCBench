@@ -1,1 +1,3 @@
-Datasets can be downloaded at https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/
+The input gisette_scale (254 MB, LIBSVM Gisette, from
+https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary/gisette_scale.bz2) is downloaded into
+../data/libsvm by CMake and by `make run` (../data/libsvm/fetch.sh). See ../data/libsvm/DATA-NOTICE.

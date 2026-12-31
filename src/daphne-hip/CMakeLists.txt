@@ -1,5 +1,8 @@
 # daphne-hip/CMakeLists.txt
 
+# The test data is shared by all backends (src/data/daphne/DATA-NOTICE).
+FETCHDATA("${CMAKE_CURRENT_LIST_DIR}/../data/daphne/fetch.sh")
+
 add_hecbench_benchmark(
     NAME daphne
     MODEL hip

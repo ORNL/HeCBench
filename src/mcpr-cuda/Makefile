@@ -55,5 +55,8 @@ clean:
 compress:
 	bzip2 -9 -z -k alphas.csv
 
-run: $(program)
+alphas.csv: alphas.csv.bz2
+	bzip2 -dc $< > $@ || { rm -f $@; exit 1; }
+
+run: $(program) alphas.csv
 	$(LAUNCHER) ./$(program) alphas.csv 10

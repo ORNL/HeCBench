@@ -190,7 +190,8 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
 
   size_temp =
       sizeof(myInt) * (3 + (G->nCliques) * (1 + p) + 2 * device.n_delete);
-  device.delete_stream.memcpy(device.d_in_delete, device.h_in_delete, size_temp);
+  sycl::event delete_copy_event = device.delete_stream.memcpy(
+      device.d_in_delete, device.h_in_delete, size_temp);
 
   // Submit CanDeleteEdge
   device.delete_stream.submit([&](sycl::handler &cgh) {
@@ -273,7 +274,10 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
 
   device.add_stream.memcpy(device.d_in_add, device.h_in_add, size_temp);
 
+  // CanAddEdge reads the clique data in d_in_delete, which was copied on
+  // delete_stream. Order it after that copy without waiting on CanDeleteEdge.
   device.add_stream.submit([&](sycl::handler &cgh) {
+    cgh.depends_on(delete_copy_event);
     sycl::local_accessor<myInt, 1> shmem_acc(sycl::range<1>(buffsiz), cgh);
     sycl::local_accessor<myInt, 0> nS_acc(cgh);
     sycl::local_accessor<myInt, 0> pR_acc(cgh);

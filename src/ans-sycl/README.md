@@ -41,7 +41,7 @@ To compile the test program, configure the Makefile as described above. Run:
 
 #### Running the test program
 
-`./bin/demo <size of input in megabytes>`
+`./main <size of input in megabytes>`
 
 #### Major changes
 1. In main.cc and multians_gpu_decoder.cc, explicitly use the SYCL buffers for device management and data transfers.

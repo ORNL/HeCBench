@@ -382,8 +382,12 @@ void extendSeedL(std::vector<SeedL> &seeds,
     exit(-1);
   }
 
-  auto const& gpu_devices = sycl::device::get_devices(sycl::info::device_type::gpu);
-  int deviceCount = gpu_devices.size();
+#ifdef USE_GPU
+  auto const& devices = sycl::device::get_devices(sycl::info::device_type::gpu);
+#else
+  auto const& devices = sycl::device::get_devices(sycl::info::device_type::cpu);
+#endif
+  int deviceCount = devices.size();
 
   if (deviceCount == 0) {
     std::cout << "Error: no device found\n";
@@ -408,7 +412,7 @@ void extendSeedL(std::vector<SeedL> &seeds,
   sycl::queue stream_r[MAX_GPUS], stream_l[MAX_GPUS];
 
   for(int i = 0; i < ngpus; i++) {
-    const auto& d = gpu_devices[i];
+    const auto& d = devices[i];
     stream_r[i] = sycl::queue(d, sycl::property::queue::in_order());
     stream_l[i] = sycl::queue(d, sycl::property::queue::in_order());
   }

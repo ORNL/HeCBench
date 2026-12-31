@@ -63,6 +63,8 @@ void romberg(double a, double b, double *result, double *smem, sycl::nd_item<1> 
     smem[threadIdx_x] = sum;
   }
 
+  item.barrier(sycl::access::fence_space::local_space);
+
   if(!threadIdx_x)
   {
     double *table = local_col;

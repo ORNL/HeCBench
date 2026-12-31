@@ -50,6 +50,16 @@ ifeq ($(HIP), yes)
 	    -Xsycl-target-backend --offload-arch=$(HIP_ARCH) 
 endif
 
+# Intel's OpenCL/Level Zero backend uses an approximate fp32 sqrt unless asked
+# otherwise, which moves pixels on the unit circle across the rad <= 1 test.
+ifneq ($(CUDA), yes)
+ifneq ($(HIP), yes)
+ifneq ($(VENDOR), AdaptiveCpp)
+  LDFLAGS += -Xs "-cl-fp32-correctly-rounded-divide-sqrt"
+endif
+endif
+endif
+
 # Debug Flags
 ifeq ($(DEBUG),yes)
   CFLAGS  += -g -O0 -DDEBUG
