@@ -479,5 +479,5 @@ int main(int argc, char* argv[])
   GPU_CHECK(hipHostFree(xin));
   GPU_CHECK(hipHostFree(idxin));
 
-  return 0;
+  return ok ? 0 : 1;
 }

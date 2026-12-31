@@ -477,5 +477,5 @@ int main(int argc, char* argv[])
   GPU_CHECK(cudaFreeHost(xin));
   GPU_CHECK(cudaFreeHost(idxin));
 
-  return 0;
+  return ok ? 0 : 1;
 }

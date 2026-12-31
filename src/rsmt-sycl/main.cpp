@@ -625,5 +625,5 @@ int main(int argc, char* argv[])
   free(xin, q);
   free(idxin, q);
 
-  return 0;
+  return ok ? 0 : 1;
 }
