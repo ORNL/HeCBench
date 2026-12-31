@@ -130,8 +130,8 @@ void eliminate_crosses(
     int column = center%w;
     int start_row = (row > 2)?row-3:0;
     int start_column = (column > 2)?column-3:0;
-    int end_row = (row < w-4)?row+4:w-1;
-    int end_column = (column < h-4)?column+4:h-1;
+    int end_row = (row < h-4)?row+4:h-1;
+    int end_column = (column < w-4)?column+4:w-1;
     int weight_l = 0;  //weight for left diagonal  
     int weight_r = 0;  //weight for right diagonal
     od[center] = 0;
@@ -156,13 +156,13 @@ void eliminate_crosses(
         else 
         {
           //island
-          if (id[center] == 0x10)
+          if ((id[center]&0xFF) == 0x10)
           {
             //island 1
             //accumulate weight
             weight_l += 5;
           }
-          if (id[center+1] == 0x40)
+          if ((id[center+1]&0xFF) == 0x40)
           {
             //island 2
             //accumulate weight
@@ -288,6 +288,7 @@ void eliminate_crosses(
               case 64:
                 c_row += 1;
                 c_column -= 1;
+                break;
               case 1:
                 c_row -= 1;
                 c_column -= 1;
