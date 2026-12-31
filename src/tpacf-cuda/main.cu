@@ -107,7 +107,7 @@ int main(int argc, char* argv[])
 
   write_results(DD, RR, DR, args.njk, tempnbins, args.bins_per_dec, args.min_angle, args.random_count, args.output_name);
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 void calculatejkSizes(int njk, int ndPoints, int** jkSizes) {
