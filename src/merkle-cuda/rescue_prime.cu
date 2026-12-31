@@ -43,26 +43,26 @@ inline __device__ ulong4 operator<<(const ulong4 &a, const int b)
 
 inline __device__ ulong4 operator<(const ulong4 &a, const ulong4 &b)
 {
-  return {(a.x < b.x) ? ULONG_MAX : 0, 
-          (a.y < b.y) ? ULONG_MAX : 0,
-          (a.z < b.z) ? ULONG_MAX : 0,
-          (a.w < b.w) ? ULONG_MAX : 0};
+  return {(a.x < b.x) ? std::numeric_limits<uint64_t>::max() : 0, 
+          (a.y < b.y) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.z < b.z) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.w < b.w) ? std::numeric_limits<uint64_t>::max() : 0};
 }
 
 inline __device__ ulong4 operator>(const ulong4 &a, const ulong4 &b)
 {
-  return {(a.x > b.x) ? ULONG_MAX : 0, 
-          (a.y > b.y) ? ULONG_MAX : 0,
-          (a.z > b.z) ? ULONG_MAX : 0,
-          (a.w > b.w) ? ULONG_MAX : 0};
+  return {(a.x > b.x) ? std::numeric_limits<uint64_t>::max() : 0, 
+          (a.y > b.y) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.z > b.z) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.w > b.w) ? std::numeric_limits<uint64_t>::max() : 0};
 }
 
 inline __device__ ulong4 operator>=(const ulong4 &a, const ulong4 &b)
 {
-  return {(a.x >= b.x) ? ULONG_MAX : 0, 
-          (a.y >= b.y) ? ULONG_MAX : 0,
-          (a.z >= b.z) ? ULONG_MAX : 0,
-          (a.w >= b.w) ? ULONG_MAX : 0};
+  return {(a.x >= b.x) ? std::numeric_limits<uint64_t>::max() : 0, 
+          (a.y >= b.y) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.z >= b.z) ? std::numeric_limits<uint64_t>::max() : 0,
+          (a.w >= b.w) ? std::numeric_limits<uint64_t>::max() : 0};
 }
 
 __device__

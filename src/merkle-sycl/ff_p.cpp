@@ -1,5 +1,4 @@
 #include "ff_p.hpp"
-#include <climits>
 
 uint64_t
 ff_p_add(uint64_t a, uint64_t b)
