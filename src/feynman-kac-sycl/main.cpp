@@ -94,6 +94,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "util.h"
+#include "../feynman-kac-cuda/reference.h"
 #include "kernel.h"
 
 int main ( int argc, char **argv )
@@ -159,7 +160,7 @@ int main ( int argc, char **argv )
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
 
-  sycl::range<2> gws ((nj+15)/16*16, (ni+15)/16);
+  sycl::range<2> gws ((nj+15)/16*16, (ni+15)/16*16);
   sycl::range<2> lws (16, 16);
 
   double *d_err = sycl::malloc_device<double>(1, q);
@@ -195,10 +196,12 @@ int main ( int argc, char **argv )
   err = sqrt ( err / ( double ) ( n_inside ) );
   printf ( "\n" );
   printf ( "  RMS absolute error in solution = %e\n", err );
+  const bool ok = verify(err, n_inside, a, b, ni, nj);
+  printf ( "%s\n", ok ? "PASS" : "FAIL" );
   printf ( "\n" );
   printf ( "FEYNMAN_KAC_2D:\n" );
   printf ( "  Normal end of execution.\n" );
   printf ( "\n" );
 
-  return 0;
+  return ok ? 0 : 1;
 }

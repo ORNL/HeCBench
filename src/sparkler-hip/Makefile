@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(LD) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu
+%.o: %.cu ../sparkler-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

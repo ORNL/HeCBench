@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp kernels.h
+%.o: %.cpp kernels.h ../depixel-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

@@ -49,7 +49,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: ../tpacf-cuda/main.cu ../tpacf-cuda/args.h ../tpacf-cuda/kernel.h Makefile
+main.o: ../tpacf-cuda/main.cu ../tpacf-cuda/reference.h ../tpacf-cuda/args.h ../tpacf-cuda/kernel.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 args.o: ../tpacf-cuda/args.cu ../tpacf-cuda/args.h Makefile

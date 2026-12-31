@@ -52,7 +52,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp ../bonds-sycl/bondsKernelsCpu.h ../bonds-sycl/bondsKernelsGpu.h bondsStructs.h 
+%.o: %.cpp ../bonds-cuda/reference.h ../bonds-sycl/bondsKernelsCpu.h ../bonds-sycl/bondsKernelsGpu.h bondsStructs.h 
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

@@ -5,8 +5,8 @@ void findK(const long height,
            const knode *__restrict__ knodesD,
            const long knodes_elem,
            const record *__restrict__ recordsD,
-           long *__restrict__ currKnodeD,
-           long *__restrict__ offsetD,
+           long *currKnodeD,
+           long *offsetD,
            const int *__restrict__ keysD, 
            record *ansD)
 {

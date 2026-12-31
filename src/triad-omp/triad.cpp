@@ -1,3 +1,4 @@
+#include <cmath>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -103,7 +104,9 @@ void RunBenchmark(OptionParser &op)
       // overlap the computation of one block with the data
       // download for the next block and the results upload for
       // the previous block
-      int crtIdx = 0;
+
+      // operations on the same stream are executed in order
+      char streams[2];
 
       int TH = Timer::Start();
 
@@ -111,18 +114,19 @@ void RunBenchmark(OptionParser &op)
       // A small value is sufficient for computing sustained performance.
       for (int pass = 0; pass < n_passes; ++pass)
       {
-        #pragma omp target update to (A0[0:elemsInBlock]) nowait
-        #pragma omp target update to (B0[0:elemsInBlock]) nowait
+        int crtIdx = 0;
+        #pragma omp target update to (A0[0:elemsInBlock]) nowait depend(inout: streams[0])
+        #pragma omp target update to (B0[0:elemsInBlock]) nowait depend(inout: streams[0])
         
-        #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait
+        #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait depend(inout: streams[0])
         for (int gid = 0; gid < elemsInBlock; gid++) 
           C0[gid] = A0[gid] + scalar*B0[gid];
 
         if (elemsInBlock < numMaxFloats)
         {
           // start downloading data for next block
-          #pragma omp target update to (A1[elemsInBlock:2*elemsInBlock]) nowait
-          #pragma omp target update to (B1[elemsInBlock:2*elemsInBlock]) nowait
+          #pragma omp target update to (A1[elemsInBlock:elemsInBlock]) nowait depend(inout: streams[1])
+          #pragma omp target update to (B1[elemsInBlock:elemsInBlock]) nowait depend(inout: streams[1])
         }
 
         int blockIdx = 1;
@@ -133,11 +137,11 @@ void RunBenchmark(OptionParser &op)
           // Start copying back the answer from the last kernel
           if (currStream)
           {
-            #pragma omp target update from(C0[crtIdx:crtIdx+elemsInBlock]) nowait
+            #pragma omp target update from(C0[crtIdx:elemsInBlock]) nowait depend(inout: streams[0])
           }
           else
           {
-            #pragma omp target update from(C1[crtIdx:crtIdx+elemsInBlock]) nowait
+            #pragma omp target update from(C1[crtIdx:elemsInBlock]) nowait depend(inout: streams[1])
           }
 
           crtIdx += elemsInBlock;
@@ -147,13 +151,13 @@ void RunBenchmark(OptionParser &op)
             // Execute the kernel
             if (currStream)
             {
-              #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait
+              #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait depend(inout: streams[1])
               for (int gid = 0; gid < elemsInBlock; gid++) 
                 C1[crtIdx+gid] = A1[crtIdx+gid] + scalar*B1[crtIdx+gid];
             }
             else
             {
-              #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait
+              #pragma omp target teams distribute parallel for thread_limit(blockSize) nowait depend(inout: streams[0])
               for (int gid = 0; gid < elemsInBlock; gid++) 
                 C0[crtIdx+gid] = A0[crtIdx+gid] + scalar*B0[crtIdx+gid];
             }
@@ -164,21 +168,22 @@ void RunBenchmark(OptionParser &op)
             // Download data for next block
             if (currStream)
             {
-              #pragma omp target update to (A0[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) nowait
-              #pragma omp target update to (B0[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) nowait
+              #pragma omp target update to (A0[crtIdx+elemsInBlock:elemsInBlock]) nowait depend(inout: streams[0])
+              #pragma omp target update to (B0[crtIdx+elemsInBlock:elemsInBlock]) nowait depend(inout: streams[0])
             }
             else
             {
-              #pragma omp target update to (A1[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) nowait
-              #pragma omp target update to (B1[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) nowait
+              #pragma omp target update to (A1[crtIdx+elemsInBlock:elemsInBlock]) nowait depend(inout: streams[1])
+              #pragma omp target update to (B1[crtIdx+elemsInBlock:elemsInBlock]) nowait depend(inout: streams[1])
             }
           }
           blockIdx += 1;
           currStream = !currStream;
         }
+        #pragma omp taskwait
       } // for (int pass = 0; pass < n_passes; ++pass)
 
-      double time = Timer::Stop(TH, "Warning: no thread synchronization");
+      double time = Timer::Stop(TH, "thread synchronize");
 
       double triad = ((double)numMaxFloats*2.0*n_passes) / (time*1e9);
       if (verbose) std::cout << "Average TriadFlops " << triad << " GFLOPS/s\n";
@@ -187,8 +192,7 @@ void RunBenchmark(OptionParser &op)
                      / (time*1000.*1000.*1000.);
       if (verbose) std::cout << "Average TriadBdwth " << bdwth << " GB/s\n";
 
-      // Checking memory for correctness. The two halves of the array
-      // should have the same results.
+      // Checking memory for correctness
       bool ok = true;
       for (int j=0; j<numMaxFloats; j=j+elemsInBlock) {
         if (((j / elemsInBlock) & 1) == 0) {
@@ -199,14 +203,14 @@ void RunBenchmark(OptionParser &op)
         }
       }
 
-      for (int j=0; j<halfNumFloats; ++j)
+      for (int j=0; j<(int)numMaxFloats; ++j)
       {
-        if (h_mem[j] != h_mem[j+halfNumFloats])
+        const float ref = A0[j] + scalar * B0[j];
+        if (!(std::fabs(h_mem[j] - ref) <= 1e-6f * std::fabs(ref)))
         {
-          std::cout << "hostMem[" << j << "]=" << h_mem[j]
-            << " is different from its twin element hostMem["
-            << (j+halfNumFloats) << "]: "
-            << h_mem[j+halfNumFloats] << "stopping check\n";
+          std::cout << "Error; h_mem[" << j << "]=" << h_mem[j]
+                    << " is different from the expected value " << ref
+                    << " stopping check\n";
           ok = false;
           break;
         }

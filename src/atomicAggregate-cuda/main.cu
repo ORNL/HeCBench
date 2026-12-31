@@ -7,7 +7,7 @@
 
 // increment the value at ptr by 1 and return the old value
 __device__ int atomicAggInc(int* ptr) {
-  int mask;
+  unsigned mask;
   unsigned tmask = 0xFFFFFFFF;
 #if __CUDA_ARCH__ >= 700
     // return mask of threads that have same value in tmask
@@ -19,14 +19,14 @@ __device__ int atomicAggInc(int* ptr) {
     if (i == (threadIdx.x & (warpSize-1))) mask = my_mask;
   }
 #endif
-  int leader = __ffs(mask) - 1;  // select a leader
+  unsigned leader = __ffs(mask) - 1;  // select a leader
   int res = 0;
   unsigned lane_id = threadIdx.x % warpSize;
   if (lane_id == leader) {                 // leader does the update
     res = atomicAdd(ptr, __popc(mask));
   }
   res = __shfl_sync(mask, res, leader);    // get leader’s old value
-  return res + __popc(mask & ((1 << lane_id) - 1)); //compute old value
+  return res + __popc(mask & ((1u << lane_id) - 1)); //compute old value
 }
 
 __global__ void k(int *d, int s) {

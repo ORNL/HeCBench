@@ -50,11 +50,14 @@ void BlockRangeAtomicOnSharedMem(T* data, int n)
       unsigned int blockDim_x = omp_get_num_threads();
       unsigned int threadIdx_x = omp_get_thread_num();
       unsigned int tid = (blockIdx_x * blockDim_x) + threadIdx_x;
+      smem_data[threadIdx_x] = 0;
+      #pragma omp barrier
       for ( unsigned int i = tid; i < n; i += blockDim_x*gridDim_x){
         #pragma omp atomic update
         smem_data[threadIdx_x]++;
       }
-      if (blockIdx_x == gridDim_x)
+      #pragma omp barrier
+      if (blockIdx_x == gridDim_x - 1)
         data[threadIdx_x] = smem_data[threadIdx_x];
     }
   }
@@ -73,11 +76,14 @@ void WarpRangeAtomicOnSharedMem(T* data, int n)
       unsigned int blockDim_x = omp_get_num_threads();
       unsigned int threadIdx_x = omp_get_thread_num();
       unsigned int tid = (blockIdx_x * blockDim_x) + threadIdx_x;
+      if (threadIdx_x < 32) smem_data[threadIdx_x] = 0;
+      #pragma omp barrier
       for ( unsigned int i = tid; i < n; i += blockDim_x*gridDim_x){
         #pragma omp atomic update
         smem_data[i & 0x1F]++;
       }
-      if (blockIdx_x == gridDim_x && threadIdx_x < 0x1F)
+      #pragma omp barrier
+      if (blockIdx_x == gridDim_x - 1 && threadIdx_x < 32)
         data[threadIdx_x] = smem_data[threadIdx_x];
     }
   }
@@ -96,12 +102,15 @@ void SingleRangeAtomicOnSharedMem(T* data, int offset, int n)
       unsigned int blockDim_x = omp_get_num_threads();
       unsigned int threadIdx_x = omp_get_thread_num();
       unsigned int tid = (blockIdx_x * blockDim_x) + threadIdx_x;
+      smem_data[threadIdx_x] = 0;
+      #pragma omp barrier
       for ( unsigned int i = tid; i < n; i += blockDim_x*gridDim_x){
         #pragma omp atomic update
         smem_data[offset]++;
       }
-      if (blockIdx_x == gridDim_x && threadIdx_x == 0)
-        data[threadIdx_x] = smem_data[threadIdx_x];
+      #pragma omp barrier
+      if (blockIdx_x == gridDim_x - 1 && threadIdx_x == 0)
+        data[offset] = smem_data[offset];
     }
   }
 }
@@ -191,7 +200,10 @@ void atomicPerf (int n, int t, int repeat)
             time * 1e-3f / repeat);
 
     #pragma omp target update from (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    memcpy(r_data, h_data, data_size);
+    for(int i=0; i<repeat; i++)
+      BlockRangeAtomicOnSharedMem_ref<T>(r_data);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
     memcpy(data, h_data, data_size);
@@ -207,7 +219,10 @@ void atomicPerf (int n, int t, int repeat)
             time * 1e-3f / repeat);
 
     #pragma omp target update from (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    memcpy(r_data, h_data, data_size);
+    for(int i=0; i<repeat; i++)
+      WarpRangeAtomicOnSharedMem_ref<T>(r_data);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
     memcpy(data, h_data, data_size);
@@ -223,7 +238,10 @@ void atomicPerf (int n, int t, int repeat)
             time * 1e-3f / repeat);
 
     #pragma omp target update from (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    memcpy(r_data, h_data, data_size);
+    for(int i=0; i<repeat; i++)
+      SingleRangeAtomicOnSharedMem_ref<T>(r_data, i % BLOCK_SIZE);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
   }

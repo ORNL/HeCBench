@@ -4,6 +4,7 @@
 #include <random>
 #include <cuda.h>
 #include "kernels.h"
+#include "reference.h"
 
 #define nthreads 256
 
@@ -43,6 +44,7 @@ int main(int argc, char** argv) {
 
   float sum = 0;
   float total_time = 0;
+  bool ok = true;
 
   for (int n = 0; n < repeat; n++) {
 
@@ -75,12 +77,15 @@ int main(int argc, char** argv) {
              ((h_out[i] >> 24) & 0xff) / 256.f;
 
     sum += lsum / size;
+
+    ok &= verify((const float*)h_img, sizeof(float3) / sizeof(float), h_out, width, height);
   }
 
   printf("Image size: %d (width) x %d (height)\ncheckSum: %f\n",
          width, height, sum);
   printf("Average kernel time over %d iterations: %f (s)\n",
          repeat, total_time / repeat);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   cudaFree(d_out);
   cudaFree(d_img);
@@ -88,5 +93,5 @@ int main(int argc, char** argv) {
   free(h_out);
   free(h_img);
 
-  return 0;
+  return ok ? 0 : 1;
 }

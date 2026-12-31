@@ -22,6 +22,7 @@
 #include <string.h>
 #include <chrono>
 #include <sycl/sycl.hpp>
+#include "../nms-cuda/reference.h"
 
 #define MAX_DETECTIONS  4096
 #define N_PARTITIONS    32
@@ -239,6 +240,10 @@ int main(int argc, char *argv[])
   /* Dump detections after having performed the NMS */
   q.memcpy(cpu_pointsbitmap, pointsbitmap, pts_bm_size).wait();
 
+  /* The suppression bitmap is needed for the verification */
+  unsigned char* cpu_nmsbitmap = (unsigned char*) malloc(nms_bm_size);
+  q.memcpy(cpu_nmsbitmap, nmsbitmap, nms_bm_size).wait();
+
   sycl::free(pointsbitmap, q);
   sycl::free(nmsbitmap, q);
   sycl::free(rects, q);
@@ -266,8 +271,14 @@ int main(int argc, char *argv[])
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
 
+  int errors = nms_mismatches((const float*) cpu_points, cpu_nmsbitmap, MAX_DETECTIONS,
+                              cpu_pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrong\n", errors);
+  printf("%s\n", errors ? "FAIL" : "PASS");
+
   free(cpu_points);
   free(cpu_pointsbitmap);
+  free(cpu_nmsbitmap);
 
-  return 0;
+  return errors ? 1 : 0;
 }

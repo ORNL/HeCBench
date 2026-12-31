@@ -51,7 +51,7 @@ $(program): fileio.o fluid.o geometry.o
 fileio.o : fileio.cu particles.stamp
 	$(CC) $(CFLAGS) -c $< -o $@
 
-fluid.o : fluid.cu particles.stamp
+fluid.o : fluid.cu reference.h particles.stamp
 	$(CC) $(CFLAGS) -c $< -o $@
 
 geometry.o : geometry.cu particles.stamp
