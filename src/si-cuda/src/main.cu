@@ -7,11 +7,13 @@
 #include "helpers.cuh"
 #include "util.hpp"
 #include "host_timer.hpp"
+#include "reference.h"
 
 void populateBinaryMatrix(float* input, Dataset* dataset, unsigned int start, unsigned int end);
 void populateBinaryTransposeMatrix(float* input, Dataset* dataset, unsigned int partition, unsigned int start, unsigned int end);
 
 int main(int argc, char** argv) {
+    bool ok = false;
     try {
         fmt::print(
                 "┌{0:─^{1}}┐\n"
@@ -144,9 +146,9 @@ int main(int argc, char** argv) {
 
                 auto status = cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N,
                                           B.length, A.length, d->universe,
-                                          &alpha, devInvInput, B.length,
+                                          &alpha, devInvInput, partition,
                                           devInput, d->universe,
-                                          &beta, devOutput, B.length);
+                                          &beta, devOutput, partition);
 
                 // transfer result back to host
                 errorCheck(cudaMemcpy(&counts[0] + (iter * combinations), devOutput, sizeof(float) * combinations,
@@ -171,6 +173,9 @@ int main(int argc, char** argv) {
         HostTimer::finish(device_offload);
         hostTimer.print();
 
+        ok = verify(d, runs, partition, counts);
+        fmt::print("{}\n", ok ? "PASS" : "FAIL");
+
         if (!output.empty()) {
             fmt::print("Writing result to file {}\n", output);
             writeResult<float, true>(runs, partition, counts, output);
@@ -185,7 +190,7 @@ int main(int argc, char** argv) {
         fmt::print("{}\n", e.what());
         return 1;
     }
-    return 0;
+    return ok ? 0 : 1;
 }
 
 void populateBinaryMatrix(float* input, Dataset* d, unsigned int start, unsigned int end)
