@@ -198,6 +198,26 @@ void host_project(const float* pose, const float* X, float& u, float& v) {
   v = kFocal * yc / zc + kCy;
 }
 
+// Squared reprojection error of the final poses and points, evaluated on the host so that the
+// check does not depend on the cost kernel
+double host_sq_err(const std::vector<float>& pose, const std::vector<float>& pts,
+                   const std::vector<float>& uobs, int C, int P, int K_vis) {
+  const size_t nobs = static_cast<size_t>(P) * K_vis;
+  double sq_err = 0.0;
+  for (int p = 0; p < P; ++p) {
+    const int cs = cam_start(p, C, P, K_vis);
+    for (int k_obs = 0; k_obs < K_vis; ++k_obs) {
+      float u, v;
+      host_project(&pose[12 * (cs + k_obs)], &pts[3 * p], u, v);
+      const size_t oi = static_cast<size_t>(k_obs) * P + p;
+      const double r0 = uobs[oi] - u;
+      const double r1 = uobs[nobs + oi] - v;
+      sq_err += r0 * r0 + r1 * r1;
+    }
+  }
+  return sq_err;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -1068,7 +1088,12 @@ int main(int argc, char* argv[]) {
     if (rep >= 0) {
       total_us += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() * 1e-3;
       total_iters += iters_done;
-      final_sq_err = cur.sq_err;
+    }
+    if (rep == repeat - 1) {
+      std::vector<float> pose_opt(12 * C), pts_opt(3 * P);
+      q.memcpy(pose_opt.data(), pose, sizeof(float) * 12 * C).wait();
+      q.memcpy(pts_opt.data(), pts, sizeof(float) * 3 * P).wait();
+      final_sq_err = host_sq_err(pose_opt, pts_opt, uobs, C, P, K_vis);
     }
   }
 
