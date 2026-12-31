@@ -258,5 +258,5 @@ int main(int argc, char** argv)
   sycl::free(dCellStart, q);
   sycl::free(dCellEnd, q);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

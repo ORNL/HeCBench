@@ -215,7 +215,7 @@ inline bool verify(const float *gpu_pos, const float *gpu_vel,
     }
   }
 
-  const float tol = 1e-2f;
+  const float tol = 2e-3f;
   printf("Maximum position/velocity error over %u particles after %d iterations: %e (tolerance %e)\n",
          numParticles, iterations, max_err, tol);
   return max_err <= tol;

@@ -262,5 +262,5 @@ int main(int argc, char** argv)
   cudaFree(dCellStart);
   cudaFree(dCellEnd);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -137,6 +137,7 @@ int main(int argc, char** argv)
   unsigned int* dIndex = hIndex;
   unsigned int* dCellStart = hCellStart;
   unsigned int* dCellEnd = hCellEnd;
+  bool ok = true;
 
 #pragma omp target data map(to: dPos[0:numParticles], \
                                 dVel[0:numParticles], \
@@ -203,7 +204,7 @@ int main(int argc, char** argv)
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
 
   #pragma omp target update from (dVel[0:numParticles], dPos[0:numParticles])
-  bool ok = check_state(hPos, hVel, initPos, numParticles, iterations);
+  ok = check_state(hPos, hVel, initPos, numParticles, iterations);
 
 #ifdef DEBUG
   // results should not differ much from those in CUDA SDK 5_Simulation/particles
@@ -244,5 +245,5 @@ int main(int argc, char** argv)
   free(hIndex       );
   free(hCellStart   );
   free(hCellEnd     );
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
