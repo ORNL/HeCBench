@@ -47,7 +47,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu kernels.cu constants.h Makefile
+%.o: %.cu ../grrt-cuda/reference.h kernels.cu constants.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
