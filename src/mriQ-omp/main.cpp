@@ -31,6 +31,7 @@
 #include <chrono>
 #include <omp.h>
 #include "file.h"
+#include "../mriQ-cuda/reference.h"
 #include "computeQ.cpp"
 
 int main (int argc, char *argv[]) {
@@ -116,6 +117,9 @@ int main (int argc, char *argv[]) {
     printf("computeQ time: %f s\n", time * 1e-9f);
   }
 
+  bool ok = verify(Qr, Qi, x, y, z, kx, ky, kz, phiR, phiI, numX, numK);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   outputData(outputFileName, Qr, Qi, numX);
 
   free(phiMag);
@@ -130,5 +134,5 @@ int main (int argc, char *argv[]) {
   free (kVals);
   free (Qr);
   free (Qi);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -53,11 +53,10 @@ void computeQ_GPU(
     memcpy(ck, kValsTile, numElems * sizeof(kValues));
     #pragma omp target update to (ck[0:numElems])
 
-    int kGlobalIndex = QGridBase;
-
     #pragma omp target teams distribute parallel for \
       num_teams(QBlocks) thread_limit(KERNEL_Q_THREADS_PER_BLOCK)
     for (int xIndex = 0; xIndex < numX; xIndex++) {
+      int kGlobalIndex = QGridBase;
       // Read block's X values from global mem to shared mem
       float sX = x[xIndex];
       float sY = y[xIndex];
