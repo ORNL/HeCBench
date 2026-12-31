@@ -109,7 +109,7 @@ int main(int argc, char** argv)
   free(h_vars);
   free(h_maxs);
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 void compute_statistics()
