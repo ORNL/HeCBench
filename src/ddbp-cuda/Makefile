@@ -47,7 +47,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): main.cu
+$(obj): main.cu reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
