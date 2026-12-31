@@ -253,7 +253,8 @@ unsigned int checkDuplicateMask(sycl::queue &q, const vector<int> &v) {
   return mask;
 }
 
-void test_collision(sycl::queue &q, const int ND) {
+bool test_collision(sycl::queue &q, const int ND) {
+  bool ok = true;
   for (int numDups = 0; numDups < ND; ++numDups) {
 
     vector<int> v;
@@ -287,12 +288,14 @@ void test_collision(sycl::queue &q, const int ND) {
     auto dupCheck = checkDuplicates(q, v);
 
     for (auto dup : dupCheck) {
-      assert((numDups > 0) == dup);
+      if ((numDups > 0) != dup) ok = false;
     }
   }
+  return ok;
 }
 
-void test_collisionMask(sycl::queue &q, const int ND) {
+bool test_collisionMask(sycl::queue &q, const int ND) {
+  bool ok = true;
   for (int numDups = 0; numDups < ND; ++numDups) {
     vector<int> v;
     for (int i = 0; i < ND - numDups; ++i) {
@@ -327,9 +330,11 @@ void test_collisionMask(sycl::queue &q, const int ND) {
     auto expected = numDups > 0 ? 0xffffffffU << (ND - numDups) : 0;
     if (expected != mask) {
       printf("Error: numDups=%d expected=%x mask=%x\n", numDups, expected, mask);
+      ok = false;
       break;
     }
   }
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -348,9 +353,10 @@ int main(int argc, char* argv[]) {
   sycl::queue q(sycl::cpu_selector_v, sycl::property::queue::in_order());
 #endif
   
+  bool ok = true;
   auto start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) 
-    test_collision(q, num_dup);
+    ok &= test_collision(q, num_dup);
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average execution time of the function test_collision: %f (us)\n",
@@ -358,10 +364,12 @@ int main(int argc, char* argv[]) {
 
   start = std::chrono::steady_clock::now();
   for (int i = 0; i < repeat; i++) 
-    test_collisionMask(q, num_dup);
+    ok &= test_collisionMask(q, num_dup);
   end = std::chrono::steady_clock::now();
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Execution time of the function test_collisionMask: %f (us)\n", time * 1e-3f);
 
-  return 0;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  return ok ? 0 : 1;
 }
