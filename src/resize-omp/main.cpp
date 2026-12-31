@@ -209,5 +209,5 @@ int main(int argc, char* argv[]) {
   ok &= resize_image<unsigned int>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
 
   printf("\n%s\n", ok ? "PASS" : "FAIL");
-  return 0;
+  return ok ? 0 : 1;
 }
