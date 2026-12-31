@@ -74,7 +74,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp particles.stamp
+%.o: %.cpp ../sph-cuda/reference.h particles.stamp
 	$(CC) $(CFLAGS) -c $< -o $@
 
 particles.stamp: FORCE
