@@ -18,9 +18,10 @@
 #include "blackScholesAnalyticEngineKernelsCpu.cpp"
 
 //function to run the black scholes analytic engine on the gpu
-void runBlackScholesAnalyticEngine(const int repeat)
+bool runBlackScholesAnalyticEngine(const int repeat)
 {
   int numberOfSamples = 50000000;
+  bool ok = false;
   {
     int numVals = numberOfSamples;//nSamplesArray[numTime];
 
@@ -330,13 +331,14 @@ void runBlackScholesAnalyticEngine(const int repeat)
     printf("Output price at index %d on CPU: %f\n\n", numVals/2, outputValsCpu[numVals/2]);
 
     printf("Speedup on GPU: %f\n", mtimeCpu / mtimeGpu);
-    bool ok = verify(outputVals, outputValsCpu, numVals);
+    ok = verify(outputVals, outputValsCpu, numVals);
     printf("%s\n", ok ? "PASS" : "FAIL");
     free(outputValsCpu);
 
     delete [] values;
     free(outputVals);
   }
+  return ok;
 }
 
 int main( int argc, char** argv)
@@ -347,6 +349,6 @@ int main( int argc, char** argv)
   }
 
   const int repeat = atoi(argv[1]);
-  runBlackScholesAnalyticEngine(repeat);
-  return 0;
+  const bool ok = runBlackScholesAnalyticEngine(repeat);
+  return ok ? 0 : 1;
 }
