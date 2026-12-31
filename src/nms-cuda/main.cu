@@ -247,6 +247,10 @@ int main(int argc, char *argv[])
 
   cudaMemcpy(cpu_pointsbitmap, pointsbitmap, sizeof(unsigned char) * MAX_DETECTIONS, cudaMemcpyDeviceToHost);
 
+  /* The suppression bitmap is needed for the verification */
+  unsigned char* cpu_nmsbitmap = (unsigned char*) malloc(sizeof(unsigned char) * MAX_DETECTIONS * MAX_DETECTIONS);
+  cudaMemcpy(cpu_nmsbitmap, nmsbitmap, sizeof(unsigned char) * MAX_DETECTIONS * MAX_DETECTIONS, cudaMemcpyDeviceToHost);
+
   fp = fopen(argv[2], "w");
   if (!fp)
   {
@@ -270,8 +274,9 @@ int main(int argc, char *argv[])
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
 
-  int errors = nms_mismatches((const float*) cpu_points, cpu_pointsbitmap, ndetections);
-  if (errors) printf("%d detections are wrongly kept or removed\n", errors);
+  int errors = nms_mismatches((const float*) cpu_points, cpu_nmsbitmap, MAX_DETECTIONS,
+                              cpu_pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrong\n", errors);
   printf("%s\n", errors ? "FAIL" : "PASS");
 
   cudaFree(points);
@@ -279,6 +284,7 @@ int main(int argc, char *argv[])
   cudaFree(pointsbitmap);
   free(cpu_points);
   free(cpu_pointsbitmap);
+  free(cpu_nmsbitmap);
 
-  return 0;
+  return errors ? 1 : 0;
 }

@@ -159,9 +159,9 @@ int main(int argc, char *argv[])
   const int limit = get_upper_limit(ndetections, 16);
   const int threads = get_optimal_dim(limit) * get_optimal_dim(limit);
 
-  #pragma omp target data map(to: points[0:MAX_DETECTIONS], \
-                                  nmsbitmap[0:MAX_DETECTIONS * MAX_DETECTIONS]) \
-                          map(tofrom: pointsbitmap[0:MAX_DETECTIONS])
+  #pragma omp target data map(to: points[0:MAX_DETECTIONS]) \
+                          map(tofrom: nmsbitmap[0:MAX_DETECTIONS * MAX_DETECTIONS], \
+                                      pointsbitmap[0:MAX_DETECTIONS])
   {
     auto start = std::chrono::steady_clock::now();
 
@@ -254,13 +254,14 @@ int main(int argc, char *argv[])
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
 
-  int errors = nms_mismatches((const float*) points, pointsbitmap, ndetections);
-  if (errors) printf("%d detections are wrongly kept or removed\n", errors);
+  int errors = nms_mismatches((const float*) points, nmsbitmap, MAX_DETECTIONS,
+                              pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrong\n", errors);
   printf("%s\n", errors ? "FAIL" : "PASS");
 
   free(points);
   free(pointsbitmap);
   free(nmsbitmap);
 
-  return 0;
+  return errors ? 1 : 0;
 }
