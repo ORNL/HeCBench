@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdio>
 #include "kiss.cuh"
+#include "reference.h"
 
 template <class T, class Rng>
 __global__
@@ -80,7 +81,12 @@ int main(int argc, char* argv[])
       printf("%lu\n", data_h[i]);
     }
 
+    // the kernels use one random stream per thread
+    const std::uint64_t errors = verify(data_h, n, seed, 4096 * 256);
+    if (errors) printf("%lu of %lu values are wrong\n", errors, n);
+    printf("%s\n", errors ? "FAIL" : "PASS");
+
     cudaFreeHost(data_h);
     cudaFree(data_d);
-    return 0;
+    return errors ? 1 : 0;
 }
