@@ -32,7 +32,7 @@ obj = $(source:.cu=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -arch=$(ARCH) \
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -gencode arch=$(ARCH:sm_%=compute_%),code=$(ARCH) \
 	  -DTWELL_MIN_ARCH=$(MIN_ARCH) \
 	  --expt-relaxed-constexpr \
 	  --expt-extended-lambda
