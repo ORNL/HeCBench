@@ -293,5 +293,5 @@ int main(int argc, char* argv[])
   sycl::free(ivg_d, q);
   sycl::free(data_threshold_d, q);
 
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -283,5 +283,5 @@ int main(int argc, char* argv[])
   cudaFree(ivg_d);
   cudaFree(data_threshold_d);
 
-  return 0;
+  return ok ? 0 : 1;
 }

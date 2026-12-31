@@ -287,5 +287,5 @@ int main(int argc, char* argv[])
   free(g_h);
   free(f_h);
   free(data_threshold_h);
-  return 0;
+  return ok ? 0 : 1;
 }
