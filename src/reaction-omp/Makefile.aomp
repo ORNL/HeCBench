@@ -56,7 +56,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp kernels.cpp ../reaction-cuda/util.h
+%.o: %.cpp ../reaction-cuda/reference.h kernels.cpp ../reaction-cuda/util.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
