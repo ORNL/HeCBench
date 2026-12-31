@@ -932,6 +932,11 @@ divergence:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+dmrg:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 doh:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]

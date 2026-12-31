@@ -563,6 +563,7 @@ set(HECBENCH_POC_BENCHMARKS
     crossEntropy
     daphne
     dp4a
+    dmrg
     gerbil
     groupnorm
     hadamard
