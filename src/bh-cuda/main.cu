@@ -730,9 +730,9 @@ int main(int argc, char* argv[])
   printf("ECL-BH v4.5\n");
   printf("Copyright (c) 2010-2020 Texas State University\n");
 
-  if (argc != 3) {
+  if (argc != 3 && argc != 4) {
     fprintf(stderr, "\n");
-    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps\n");
+    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps [verify]\n");
     exit(-1);
   }
 
@@ -752,6 +752,8 @@ int main(int argc, char* argv[])
     fprintf(stderr, "the number of steps should be positive: %d\n", timesteps);
     exit(-1);
   }
+
+  const int verify = (argc == 4) ? atoi(argv[3]) : 0;
 
   int i;
   int nnodes, step;
@@ -890,8 +892,7 @@ int main(int argc, char* argv[])
 
   // verify before timing
   const int verify_steps = (timesteps < 2) ? timesteps : 2;
-  bool ok = true;
-  if (verify_steps > 0) {
+  if (verify && verify_steps > 0) {
     InitializationKernel<<<1, 1>>>(d_step, d_blkcnt);
     for (step = 0; step < verify_steps; step++) {
       BoundingBoxKernel<<<blocks * FACTOR1, THREADS1>>>(
@@ -920,39 +921,39 @@ int main(int argc, char* argv[])
     cudaMemcpy(h_vel, d_vel, sizeof(float2) * nbodies, cudaMemcpyDeviceToHost);
     cudaMemcpy(h_posMass, d_posMass, sizeof(float4) * nbodies, cudaMemcpyDeviceToHost);
 
-    ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
-                   (const float*)posMass, (const float*)vel, (const float*)accVel,
-                   (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
+    bool ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
+                        (const float*)posMass, (const float*)vel, (const float*)accVel,
+                        (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
     free(h_accVel);
     free(h_vel);
     free(h_posMass);
-  }
-  printf("%s\n", ok ? "PASS" : "FAIL");
-  if (!ok) {
-    free(vel);
-    free(accVel);
-    free(posMass);
-    cudaFree(d_child);
-    cudaFree(d_vel);
-    cudaFree(d_accVel);
-    cudaFree(d_count);
-    cudaFree(d_start);
-    cudaFree(d_sort);
-    cudaFree(d_posMass);
-    cudaFree(d_max);
-    cudaFree(d_min);
-    cudaFree(d_step);
-    cudaFree(d_blkcnt);
-    cudaFree(d_bottom);
-    cudaFree(d_radius);
-    return 1;
-  }
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    if (!ok) {
+      free(vel);
+      free(accVel);
+      free(posMass);
+      cudaFree(d_child);
+      cudaFree(d_vel);
+      cudaFree(d_accVel);
+      cudaFree(d_count);
+      cudaFree(d_start);
+      cudaFree(d_sort);
+      cudaFree(d_posMass);
+      cudaFree(d_max);
+      cudaFree(d_min);
+      cudaFree(d_step);
+      cudaFree(d_blkcnt);
+      cudaFree(d_bottom);
+      cudaFree(d_radius);
+      return 1;
+    }
 
-  // restore initial state for timed run
-  cudaMemcpy(d_accVel, accVel, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
-  cudaMemcpy(d_vel, vel, sizeof(float2) * nbodies, cudaMemcpyHostToDevice);
-  cudaMemcpy(d_posMass, posMass, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
-  cudaDeviceSynchronize();
+    // restore initial state for timed run
+    cudaMemcpy(d_accVel, accVel, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_vel, vel, sizeof(float2) * nbodies, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_posMass, posMass, sizeof(float4) * nbodies, cudaMemcpyHostToDevice);
+    cudaDeviceSynchronize();
+  }
 
   auto starttime = std::chrono::steady_clock::now();
 

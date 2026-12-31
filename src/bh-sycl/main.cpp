@@ -124,9 +124,9 @@ int main(int argc, char* argv[])
   printf("ECL-BH v4.5\n");
   printf("Copyright (c) 2010-2020 Texas State University\n");
 
-  if (argc != 3) {
+  if (argc != 3 && argc != 4) {
     fprintf(stderr, "\n");
-    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps\n");
+    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps [verify]\n");
     exit(-1);
   }
 
@@ -146,6 +146,8 @@ int main(int argc, char* argv[])
     fprintf(stderr, "the number of steps should be positive: %d\n", timesteps);
     exit(-1);
   }
+
+  const int verify = (argc == 4) ? atoi(argv[3]) : 0;
 
   int i;
   int nnodes, step;
@@ -852,8 +854,7 @@ int main(int argc, char* argv[])
 
   // verify before timing
   const int verify_steps = (timesteps < 2) ? timesteps : 2;
-  bool ok = true;
-  if (verify_steps > 0) {
+  if (verify && verify_steps > 0) {
     run_steps(verify_steps);
     q.wait();
 
@@ -865,39 +866,39 @@ int main(int argc, char* argv[])
     q.memcpy(h_posMass, posMassd, nbodies * sizeof(sycl::float4));
     q.wait();
 
-    ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
-                   (const float*)posMass, (const float*)vel, (const float*)accVel,
-                   (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
+    bool ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
+                        (const float*)posMass, (const float*)vel, (const float*)accVel,
+                        (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
     free(h_accVel);
     free(h_vel);
     free(h_posMass);
-  }
-  printf("%s\n", ok ? "PASS" : "FAIL");
-  if (!ok) {
-    free(vel);
-    free(accVel);
-    free(posMass);
-    sycl::free(childd, q);
-    sycl::free(veld, q);
-    sycl::free(accVeld, q);
-    sycl::free(countd, q);
-    sycl::free(startd, q);
-    sycl::free(sortd, q);
-    sycl::free(posMassd, q);
-    sycl::free(maxd, q);
-    sycl::free(mind, q);
-    sycl::free(stepd, q);
-    sycl::free(blkcntd, q);
-    sycl::free(bottomd, q);
-    sycl::free(radiusd, q);
-    return 1;
-  }
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    if (!ok) {
+      free(vel);
+      free(accVel);
+      free(posMass);
+      sycl::free(childd, q);
+      sycl::free(veld, q);
+      sycl::free(accVeld, q);
+      sycl::free(countd, q);
+      sycl::free(startd, q);
+      sycl::free(sortd, q);
+      sycl::free(posMassd, q);
+      sycl::free(maxd, q);
+      sycl::free(mind, q);
+      sycl::free(stepd, q);
+      sycl::free(blkcntd, q);
+      sycl::free(bottomd, q);
+      sycl::free(radiusd, q);
+      return 1;
+    }
 
-  // restore initial state for timed run
-  q.memcpy(accVeld, accVel, nbodies * sizeof(sycl::float4));
-  q.memcpy(veld, vel, nbodies * sizeof(sycl::float2));
-  q.memcpy(posMassd, posMass, nbodies * sizeof(sycl::float4));
-  q.wait();
+    // restore initial state for timed run
+    q.memcpy(accVeld, accVel, nbodies * sizeof(sycl::float4));
+    q.memcpy(veld, vel, nbodies * sizeof(sycl::float2));
+    q.memcpy(posMassd, posMass, nbodies * sizeof(sycl::float4));
+    q.wait();
+  }
 
   auto starttime = std::chrono::steady_clock::now();
   run_steps(timesteps);

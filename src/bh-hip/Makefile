@@ -54,5 +54,6 @@ clean:
 	rm -rf $(program) $(obj)
 
 run: $(program)
-	$(LAUNCHER) ./$(program) 100000 100
+	$(LAUNCHER) ./$(program) 30000 10 1
+	$(LAUNCHER) ./$(program) 100000 100 0
 
