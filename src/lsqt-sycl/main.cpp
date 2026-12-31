@@ -24,6 +24,10 @@
 #include <fstream>
 #include <iostream>
 #include "lsqt.h"
+#include "model.h"
+#include "hamiltonian.h"
+#include "vector.h"
+#include "../lsqt-cuda/reference.h"
 
 static void print_welcome();
 static void check_argc(int);
@@ -51,11 +55,16 @@ int main(int argc, char* argv[])
 
 
   std::string directory;
+  bool ok = false;
   while (getline(input, directory)) {
     if (directory == "") {
       continue;
     }
     print_start(directory);
+    ok = verify(directory);
+    if (!ok) {
+      break;
+    }
     auto time_begin = std::chrono::steady_clock::now();
     lsqt(directory);
     auto time_finish = std::chrono::steady_clock::now();
@@ -63,7 +72,8 @@ int main(int argc, char* argv[])
     real time_used = time * 1e-9f;
     print_finish(directory, time_used);
   }
-  return 0;
+  std::cout << (ok ? "PASS" : "FAIL") << std::endl;
+  return ok ? 0 : 1;
 }
 
 static void print_welcome()
