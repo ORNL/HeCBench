@@ -19,7 +19,7 @@ using namespace std;
 
 // Forward declaration
 template <class real>
-void RunTest(string testName, OptionParser &op);
+bool RunTest(string testName, OptionParser &op);
 
 // ********************************************************
 // Function: toString
@@ -84,23 +84,24 @@ addBenchmarkSpecOptions(OptionParser &op)
 // Modifications:
 //
 // ****************************************************************************
-void RunBenchmark(OptionParser &op)
+bool RunBenchmark(OptionParser &op)
 {
   auto t1 = std::chrono::high_resolution_clock::now();
-  RunTest<float>("S3D-SP", op);
+  bool ok = RunTest<float>("S3D-SP", op);
   auto t2 = std::chrono::high_resolution_clock::now();
   double total_time = std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
   printf("Total time %lf secs \n", total_time * 1e-9);
 
   t1 = std::chrono::high_resolution_clock::now();
-  RunTest<double>("S3D-DP", op);
+  ok = RunTest<double>("S3D-DP", op) && ok;
   t2 = std::chrono::high_resolution_clock::now();
   total_time = std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
   printf("Total time %lf secs \n", total_time * 1e-9);
+  return ok;
 }
 
 template <class real>
-void RunTest(string testName, OptionParser &op)
+bool RunTest(string testName, OptionParser &op)
 {
   // Number of grid points (specified in header file)
   int probSizes_SP[4] = { 24, 32, 40, 48};
@@ -292,7 +293,8 @@ void RunTest(string testName, OptionParser &op)
       printf("\n");
   }
   printf("\n");
-  printf("%s\n", verify(host_wdot, n) ? "PASS" : "FAIL");
+  const bool ok = verify(host_wdot, n);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // Free host memory
   CUDA_SAFE_CALL(cudaFreeHost(host_t));
@@ -300,4 +302,6 @@ void RunTest(string testName, OptionParser &op)
   CUDA_SAFE_CALL(cudaFreeHost(host_y));
   CUDA_SAFE_CALL(cudaFreeHost(host_wdot));
   CUDA_SAFE_CALL(cudaFreeHost(host_molwt));
+
+  return ok;
 }

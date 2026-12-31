@@ -11,7 +11,7 @@ using namespace std;
 
 // Forward declaration
 template <class real>
-void RunTest(string testName, sycl::queue &q, OptionParser &op);
+bool RunTest(string testName, sycl::queue &q, OptionParser &op);
 
 // ********************************************************
 // Function: toString
@@ -58,7 +58,7 @@ addBenchmarkSpecOptions(OptionParser &op)
   ; // No S3D specific options
 }
 
-void RunBenchmark(OptionParser &op)
+bool RunBenchmark(OptionParser &op)
 {
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
@@ -67,16 +67,17 @@ void RunBenchmark(OptionParser &op)
 #endif
 
   auto t1 = std::chrono::high_resolution_clock::now();
-  RunTest<float>("S3D-SP", q, op);
+  bool ok = RunTest<float>("S3D-SP", q, op);
   auto t2 = std::chrono::high_resolution_clock::now();
   double total_time = std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
   printf("Total time %lf secs \n", total_time * 1e-9);
 
   t1 = std::chrono::high_resolution_clock::now();
-  RunTest<double>("S3D-DP", q, op);
+  ok = RunTest<double>("S3D-DP", q, op) && ok;
   t2 = std::chrono::high_resolution_clock::now();
   total_time = std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
   printf("Total time %lf secs \n", total_time * 1e-9);
+  return ok;
 }
 
 
@@ -109,7 +110,7 @@ template <class T> class rdwdot9;
 template <class T> class rdwdot10; 
 
 template <class real>
-void RunTest(string testName, sycl::queue &q, OptionParser &op)
+bool RunTest(string testName, sycl::queue &q, OptionParser &op)
 {
   // Number of grid points (specified in header file)
   int probSizes_SP[4] = { 8, 16, 32, 64};
@@ -402,11 +403,14 @@ void RunTest(string testName, sycl::queue &q, OptionParser &op)
           printf("\n");
   }
   printf("\n");
-  printf("%s\n", verify(host_wdot, n) ? "PASS" : "FAIL");
+  const bool ok = verify(host_wdot, n);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(host_t);
   free(host_p);
   free(host_y);
   free(host_wdot);
   free(host_molwt);
+
+  return ok;
 }
