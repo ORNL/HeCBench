@@ -123,6 +123,8 @@ int main(int argc, char **argv){
   uint64_t *pcga = (uint64_t*) malloc (sizeof(uint64_t) * N/4 * rpool);
   uint64_t *pcgb = (uint64_t*) malloc (sizeof(uint64_t) * N/4 * rpool);
 
+  bool ok = true;
+
 #pragma omp target data map (alloc: dH[0:N], \
                                     mdlat[0:N*rpool], \
                                     pcga[0:N/4*rpool], \
@@ -309,7 +311,6 @@ int main(int argc, char **argv){
 
   /* verify the energies of the replicas in the last trial, and then replay one
      more sweep of every replica on the host */
-  bool ok = true;
   int *s0 = (int*) malloc (sizeof(int) * N);
   uint64_t *r0 = (uint64_t*) malloc (sizeof(uint64_t) * (N/4));
   #pragma omp target update from (dH[0:N])
@@ -344,5 +345,5 @@ int main(int argc, char **argv){
   free(atrs);
   free(aT);
 
-  return 0;
+  return ok ? 0 : 1;
 }
