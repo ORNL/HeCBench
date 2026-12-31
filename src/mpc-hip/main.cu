@@ -383,6 +383,7 @@ int main(int argc, char *argv[])
   const int blocks = deviceProp.multiProcessorCount * 2;
 
   int dim, insize, outsize;
+  bool ok = true;
 
   std::string name = argv[1];
   long* const input = readFile(name.c_str(), insize);
@@ -449,8 +450,9 @@ int main(int argc, char *argv[])
       if (decomp[i] != input[i]) errors++;
     }
     delete [] decomp;
-    if (errors) printf("%zu of %d values are wrong\n", errors, insize);
-    printf("%s\n", errors ? "FAIL" : "PASS");
+    ok = (errors == 0);
+    if (!ok) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", ok ? "PASS" : "FAIL");
 
     name = "compression.txt";
 
@@ -483,5 +485,5 @@ int main(int argc, char *argv[])
   hipFree(d_out);
   hipFree(d_in);
 
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -377,6 +377,7 @@ int main(int argc, char *argv[])
   //cudaDeviceSetSharedMemConfig(cudaSharedMemBankSizeEightByte);
 
   int dim, insize, outsize;
+  bool ok = true;
 
   std::string name = argv[1];
   long* const input = readFile(name.c_str(), insize);
@@ -437,8 +438,9 @@ int main(int argc, char *argv[])
       if (decomp[i] != input[i]) errors++;
     }
     delete [] decomp;
-    if (errors) printf("%zu of %d values are wrong\n", errors, insize);
-    printf("%s\n", errors ? "FAIL" : "PASS");
+    ok = (errors == 0);
+    if (!ok) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", ok ? "PASS" : "FAIL");
 
     name = "compression.txt";
 
@@ -468,5 +470,5 @@ int main(int argc, char *argv[])
   cudaFree(d_out);
   cudaFree(d_in);
 
-  return 0;
+  return ok ? 0 : 1;
 }
