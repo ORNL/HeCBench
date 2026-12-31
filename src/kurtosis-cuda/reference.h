@@ -33,7 +33,7 @@ inline bool verify(const storeElement *elem, int n, const kurtosisResult &r)
   bool ok = r.count == n;
   for (int k = 0; k < 4; k++) {
     // NaN and infinity have all the exponent bits set
-    union { double d; unsigned long long u; } x;
+    volatile union { double d; unsigned long long u; } x;
     x.d = err[k];
     if (((x.u >> 52) & 0x7ff) == 0x7ff || err[k] > 1e-5) ok = false;
   }
