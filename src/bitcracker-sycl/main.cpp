@@ -68,6 +68,7 @@ int main (int argc, char **argv)
   char * input_hash = NULL;
   char * input_dictionary = NULL;
   const char * expected_pswd = NULL;
+  bool ok = false;
   unsigned char *nonce = NULL;
   unsigned char *vmk = NULL;
   unsigned char *mac = NULL;
@@ -182,7 +183,7 @@ int main (int argc, char **argv)
   std::cout << "                  Attack\n";
   std::cout << "================================================\n";
 
-  attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, expected_pswd, q);
+  ok = attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, expected_pswd, q);
 
 cleanup:
   free(input_hash);
@@ -191,5 +192,5 @@ cleanup:
   if (d_w_words_uint32 != NULL) {
     sycl::free(d_w_words_uint32, q);
   }
-  return 0;
+  return ok ? 0 : 1;
 }

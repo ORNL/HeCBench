@@ -49,6 +49,7 @@ int main (int argc, char **argv)
   char * input_hash = NULL;
   char * input_dictionary = NULL;
   const char * expected_pswd = NULL;
+  bool ok = false;
   unsigned char *nonce;
   unsigned char *vmk;
   unsigned char *mac;
@@ -155,7 +156,7 @@ int main (int argc, char **argv)
   std::cout << "                  Attack\n";
   std::cout << "================================================\n";
 
-  attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, expected_pswd);
+  ok = attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, expected_pswd);
 
 cleanup:
   free(input_hash);
@@ -164,5 +165,5 @@ cleanup:
   if (d_w_words_uint32 != NULL) {
     CUDA_CHECK( cudaFree(d_w_words_uint32) );
   }
-  return 0;
+  return ok ? 0 : 1;
 }
