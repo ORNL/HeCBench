@@ -6,6 +6,9 @@
 #include "utils.hpp"
 #include "kernels.cu"
 
+// cleared when a kernel result differs from the CPU reference
+static bool ok = true;
+
 long benchmark(
     complex_t *sigma_in,
     complex_t *sigma_out,
@@ -317,6 +320,15 @@ long benchmark(
     // measure the differences between the CPU and GPU results 
     deviation = compare_matrices(sigma_out, sigma_reference_transformed, dim, num);
 
+    // the summed deviation is relative to the summed magnitude of the reference
+    real_t magnitude = 0;
+    for (size_t i = 0; i < size_sigma; i++) magnitude += std::abs(sigma_reference_transformed[i]);
+    const real_t tolerance = (sizeof(real_t) == 8 ? 1e-12 : 1e-5) * magnitude;
+    if (!(deviation <= tolerance)) { // also catches NaN
+      std::cout << "Kernel " << look_up(kernel_id) << " exceeds the tolerance " << tolerance << std::endl;
+      ok = false;
+    }
+
     std::cout << "Deviation of kernel " << look_up(kernel_id) << ": " << deviation;
   } else {
     // the deviation of an empty kernel does not make sense
@@ -418,6 +430,7 @@ int main(int argc, char* argv[])
   ktime += BENCHMARK(24, 2, NO_TRANSFORM, SCALE_HAMILT, NO_TRANSFORM);
 
   printf("Total kernel time for all benchmarks %lf (s)\n", ktime * 1e-9);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(hamiltonian);
   free(sigma_in);
@@ -425,5 +438,5 @@ int main(int argc, char* argv[])
   free(sigma_reference);
   free(sigma_reference_transformed);
 
-  return 0;
+  return ok ? 0 : 1;
 }
