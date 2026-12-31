@@ -304,7 +304,7 @@ int main(int argc, const char** argv) {
   real* r_str = (real*) malloc (sizeof(real)*ncdps*ns);
   real* r_stk = (real*) malloc (sizeof(real)*ncdps*ns);
 
-  int err_ctr = 0;
+  int err_ctr = 0, err_stk = 0;
 
   h_init_c(nc, h_c, inc, c0);
 
@@ -322,22 +322,25 @@ int main(int argc, const char** argv) {
     h_redux_semblances(h_num, h_stt, r_ctr, r_str, r_stk, nc, cdp_id, ns);
 
     // Rounding may select another C when semblances are nearly equal, so a
-    // different C is accepted when its reference semblance is also the maximum
+    // different C is accepted when its reference semblance is also the maximum.
+    // The stack is compared with the reference stack of the selected C. Its values
+    // are at most 4e-4 for the default input and the largest error seen is 1e-8.
     for (int t0 = 0; t0 < ns; t0++) {
       const int i = cdp_id*ns + t0;
       const int c = h_ctr[i];
       if (c != r_ctr[i] &&
           (c < 0 || c >= nc || !(std::fabs(h_num[t0*nc + c] - r_str[i]) <= 1e-3))) err_ctr++;
+      const real stk = (c >= 0 && c < nc) ? h_stt[t0*nc + c] : 0;
+      if (!(std::fabs(stk - h_stk[i]) <= 1e-7)) err_stk++; // also catches NaN
     }
 #ifdef DEBUG
     std::cout << "Progress: " + std::to_string(cdp_id) + "/" + std::to_string(ncdps) << std::endl;
 #endif
   }
 
-  int err_str = 0, err_stk = 0;
+  int err_str = 0;
   for (int i = 0; i < ncdps*ns; i++) {
    if (!(std::fabs(r_str[i] - h_str[i]) <= 1e-3)) err_str++; // also catches NaN
-   if (!(std::fabs(r_stk[i] - h_stk[i]) <= 1e-3)) err_stk++; // also catches NaN
   }
   float err_ctr_rate = (float)err_ctr / (ncdps * ns);
   float err_str_rate = (float)err_str / (ncdps * ns); 
