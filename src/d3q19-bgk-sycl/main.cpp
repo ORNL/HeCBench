@@ -68,6 +68,7 @@ void init_and_allocate_data(sycl::queue &q, BoxCU &domain, lbm_vars *h_vars, lbm
 
   // Initialization of flags according to wall
   q.memset(d_vars->boundary_flag, type_b::fluid, nl * sizeof(flag_type));
+  q.memset(d_vars->boundary_values, 0, nl * sizeof(int));
 
   q.submit([&](sycl::handler &cgh) {
 
@@ -274,5 +275,5 @@ int main(int argc, char* argv[]) {
     printf("%.4f\n", mlups[i]);
   }
 
-  return 0;
+  return ok ? 0 : 1;
 }

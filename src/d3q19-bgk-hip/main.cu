@@ -76,6 +76,7 @@ void init_and_allocate_data(BoxCU &domain, lbm_vars *h_vars, lbm_vars *d_vars){
 
   // Initialization of flags according to wall
   HANDLE_ERROR(hipMemset(d_vars->boundary_flag, type_b::fluid,  nl*sizeof(flag_type)));
+  HANDLE_ERROR(hipMemset(d_vars->boundary_values, 0, nl*sizeof(int)));
 
   HANDLE_KERNEL_ERROR(make_flag<<<dim3(1, domain.ny, domain.nz), domain.nx>>>(
     d_vars->boundary_flag, d_vars->boundary_values, d_vars->boundary_dirs, domain, wall, domain.nx, domain.ny, domain.nz, 0));
@@ -236,5 +237,5 @@ int main(int argc, char* argv[]) {
     printf("%.4f\n", mlups[i]);
   }
 
-  return 0;
+  return ok ? 0 : 1;
 }
