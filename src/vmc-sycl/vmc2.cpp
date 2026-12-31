@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cmath>
 #include <sycl/sycl.hpp>
+#include "../vmc-cuda/reference.h"
 
 using FLOAT = float;
 
@@ -311,6 +312,9 @@ int main(int argc, char* argv[]) {
 
   printf("Average execution time of kernels: %f (s)\n", (time * 1e-9f) / Nsample);
 
+  const bool ok = verify(Nsample, r1_tot, r2_tot, r12_tot,
+                         naccept/double(Npoint)/double(Ngen_per_block)/double(Nsample));
+
   sycl::free(d_x1, q);
   sycl::free(d_y1, q);
   sycl::free(d_z1, q);
@@ -322,5 +326,5 @@ int main(int argc, char* argv[]) {
   sycl::free(d_blocksums, q);
   sycl::free(d_statsum, q);
   sycl::free(d_ranstates, q);
-  return 0;
+  return ok ? 0 : 1;
 }

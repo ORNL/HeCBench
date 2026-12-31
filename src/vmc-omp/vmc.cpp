@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <omp.h>
+#include "../vmc-cuda/reference.h"
 
 // Number of threads per block
 #define NTHR_PER_BLK 256
@@ -208,6 +209,8 @@ int main(int argc, char* argv[]) {
   FLOAT *blocksums = (FLOAT*) malloc(NBLOCK * sizeof(FLOAT));
   unsigned int *ranstates = (unsigned int*) malloc(Npoint * sizeof(unsigned int));
 
+  bool ok = false;
+
   #pragma omp target data map(alloc:x1[0:Npoint],\
                                     y1[0:Npoint],\
                                     z1[0:Npoint],\
@@ -288,6 +291,9 @@ int main(int argc, char* argv[]) {
       100.0*naccept/double(Npoint)/double(Ngen_per_block)/double(Nsample));
   
     printf("Average execution time of kernels: %f (s)\n", (time * 1e-9f) / Nsample);
+
+    ok = verify(Nsample, r1_tot, r2_tot, r12_tot,
+                naccept/double(Npoint)/double(Ngen_per_block)/double(Nsample));
   }
 
   free(x1);
@@ -301,5 +307,5 @@ int main(int argc, char* argv[]) {
   free(blocksums);
   free(statsum);
   free(ranstates);
-  return 0;
+  return ok ? 0 : 1;
 }
