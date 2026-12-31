@@ -59,4 +59,4 @@ clean:
 run: $(program)
 	$(LAUNCHER) ./$(program) 1024 128 18 250 4 100 9766 1024 100
 	$(LAUNCHER) ./$(program) 512 115 19 250 4 100 195312 512 100
-	$(LAUNCHER) ./$(program) 512 115 1 250 4 100 133330 100000 100
+	$(LAUNCHER) ./$(program) 512 115 1 250 4 100 133330 100000 5
