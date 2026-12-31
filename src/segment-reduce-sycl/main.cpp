@@ -6,7 +6,7 @@
 
 #define VALUE 1
 
-void segreduce (const size_t num_elements, const int repeat ) {
+bool segreduce (const size_t num_elements, const int repeat ) {
   printf("num_elements = %zu\n", num_elements);
 
   int *h_in = new int[num_elements];
@@ -90,6 +90,8 @@ void segreduce (const size_t num_elements, const int repeat ) {
   delete[] h_keys;
   sycl::free(d_in, q);
   sycl::free(d_keys, q);
+
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -102,6 +104,5 @@ int main(int argc, char* argv[]) {
   const int repeat = atoi(argv[2]);
 
   size_t num_elements = 16384 * size_t(multiplier);
-  segreduce(num_elements, repeat);
-  return 0;
+  return segreduce(num_elements, repeat) ? 0 : 1;
 }
