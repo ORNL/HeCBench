@@ -43,26 +43,23 @@ int main(int argc, char** argv) {
            (double*)cons_1, (double*)cons_2, (double*)cons_3, (double*)cons_4,
            (double*)q_1, (double*)q_2, (double*)q_3, (double*)q_4, dxinv[0], dxinv[1], dxinv[2], D, D, D, repeat);
 
-  double error;
+  bool ok = true;
   printf("Check flux_0\n");
-  error = checkError3D<double> (D, D, (double*)flux_0, (double*)flux_gold_0, 4, D-4, 4, D-4, 4, D-4);
-  printf("RMS Error : %e\n", error);
+  ok &= checkError3D<double> (D, D, (double*)flux_0, (double*)flux_gold_0, 4, D-4, 4, D-4, 4, D-4);
 
   printf("Check flux_1\n");
-  error = checkError3D<double> (D, D, (double*)flux_1, (double*)flux_gold_1, 4, D-4, 4, D-4, 4, D-4);
-  printf("RMS Error : %e\n", error);
+  ok &= checkError3D<double> (D, D, (double*)flux_1, (double*)flux_gold_1, 4, D-4, 4, D-4, 4, D-4);
 
   printf("Check flux_2\n");
-  error = checkError3D<double> (D, D, (double*)flux_2, (double*)flux_gold_2, 4, D-4, 4, D-4, 4, D-4);
-  printf("RMS Error : %e\n", error);
+  ok &= checkError3D<double> (D, D, (double*)flux_2, (double*)flux_gold_2, 4, D-4, 4, D-4, 4, D-4);
 
   printf("Check flux_3\n");
-  error = checkError3D<double> (D, D, (double*)flux_3, (double*)flux_gold_3, 4, D-4, 4, D-4, 4, D-4);
-  printf("RMS Error : %e\n", error);
+  ok &= checkError3D<double> (D, D, (double*)flux_3, (double*)flux_gold_3, 4, D-4, 4, D-4, 4, D-4);
 
   printf("Check flux_4\n");
-  error = checkError3D<double> (D, D, (double*)flux_4, (double*)flux_gold_4, 4, D-4, 4, D-4, 4, D-4);
-  printf("RMS Error : %e\n", error);
+  ok &= checkError3D<double> (D, D, (double*)flux_4, (double*)flux_gold_4, 4, D-4, 4, D-4, 4, D-4);
+
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   delete[] cons_1;
   delete[] cons_2;
@@ -83,5 +80,5 @@ int main(int argc, char** argv) {
   delete[] flux_gold_3;
   delete[] flux_gold_4;
  
-  return 0;
+  return ok ? 0 : 1;
 }

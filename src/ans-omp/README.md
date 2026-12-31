@@ -33,4 +33,4 @@ To compile the test program, configure the Makefile as described above. For exam
 
 #### Running the test program
 
-`./bin/demo <size of input in megabytes>`
+`./main <size of input in megabytes>`

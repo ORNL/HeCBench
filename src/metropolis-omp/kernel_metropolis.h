@@ -94,9 +94,9 @@ kernel_metropolis(const int N, const int L, int *s, const int *H,
       // load the spins into shared memory
       ss[sC(sx, sy1, sz, sLx, sLy)] = s[C(x, y1, z, L)];
       ss[sC(sx, sy2, sz, sLx, sLy)] = s[C(x, y2, z, L)];
-      // get the h1,h2 values for y1 y2_
-      const int h1 = H[C(x, y1, z, L)];
-      const int h2 = H[C(x, y2, z, L)];
+      // get the field h1 of the white site and h2 of the black site
+      const int h1 = H[C(x, ((sx + sz) & 1) ? y2 : y1, z, L)];
+      const int h2 = H[C(x, ((sx + sz) & 1) ? y1 : y2, z, L)];
       //printf("thread %i   h1=%i   h2=%i\n", tid, h1, h2);
 
       // ------------------------------------------------

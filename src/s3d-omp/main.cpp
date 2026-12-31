@@ -8,7 +8,7 @@ using namespace std;
 
 // Forward Declarations
 void addBenchmarkSpecOptions(OptionParser &op);
-void RunBenchmark(OptionParser &op);
+bool RunBenchmark(OptionParser &op);
 
 // ****************************************************************************
 // Function: main
@@ -56,7 +56,7 @@ int main(int argc, char *argv[])
             return (op.HelpRequested() ? 0 : 1);
         }
         // Run the benchmark
-        RunBenchmark(op);
+        if (!RunBenchmark(op)) ret = 1;
     }
     catch( std::exception& e )
     {

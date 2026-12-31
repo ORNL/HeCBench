@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "WKFUtils.h"
+#include "../clenergy-cuda/reference.h"
 
 #define MAXATOMS 4000
 
@@ -173,12 +174,14 @@ int main(int argc, char** argv) {
     // RUN the kernel...
     wkf_timer_start(runtimer);
 
-    #pragma omp target teams distribute parallel for map(to:volsize) collapse(2) // nowait
+    #pragma omp target teams distribute parallel for map(to:volsize) collapse(3) // nowait
     for (unsigned int yindex = 0; yindex < volsize.y; yindex++) { 
-      for (unsigned int xindex = 0; xindex < volsize.x / UNROLLX; xindex++) { 
-      unsigned int outaddr = yindex * volsize.x + xindex; 
+      for (unsigned int xb = 0; xb < volsize.x; xb += BLOCKSIZEX * UNROLLX) {
+      for (unsigned int xt = 0; xt < BLOCKSIZEX; xt++) {
+      unsigned int x = xb + xt;
+      unsigned int outaddr = yindex * volsize.x + x;
       float coory = gridspacing * yindex;
-      float coorx = gridspacing * xindex;
+      float coorx = gridspacing * x;
 
       float energyvalx1=0.0f;
       float energyvalx2=0.0f;
@@ -227,6 +230,7 @@ int main(int argc, char** argv) {
       energy[outaddr+6*BLOCKSIZEX] += energyvalx7;
       energy[outaddr+7*BLOCKSIZEX] += energyvalx8;
       }
+      }
     }
     wkf_timer_stop(runtimer);
     runtotal += wkf_timer_time(runtimer);
@@ -250,6 +254,9 @@ int main(int argc, char** argv) {
     printf("\n");
   }
 
+  const bool ok = verify(energy, atoms, atomcount, volsize.x, volsize.y, gridspacing);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   printf("Final calculation required %d iterations of %d atoms\n", iterations, MAXATOMS);
   printf("Copy time: %f seconds, %f per iteration\n", copytotal, copytotal / (float) iterations);
   printf("Kernel time: %f seconds, %f per iteration\n", runtotal, runtotal / (float) iterations);
@@ -267,5 +274,5 @@ int main(int argc, char** argv) {
   free(atoms);
   free(atominfo);
   free(energy);
-  return 0;
+  return ok ? 0 : 1;
 }

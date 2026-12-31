@@ -19,6 +19,7 @@
 #endif
 
 #include "headers.h"
+#include "../amgmk-cuda/reference.h"
 
 // CUDA/HIP block size or OpenCL work-group size
 #define BLOCK_SIZE 256
@@ -28,9 +29,9 @@ const int testIter   = 500;
 double totalWallTime = 0.0;
 
 // 
-void test_Matvec();
-void test_Relax();
-void test_Axpy();
+bool test_Matvec();
+bool test_Relax();
+bool test_Axpy();
 
 //
 int main(int argc, char *argv[])
@@ -77,7 +78,7 @@ int main(int argc, char *argv[])
   // Matvec
   totalWallTime = 0.0;
  
-  test_Matvec();
+  bool ok = test_Matvec();
 
   printf("\n");
   printf("//------------ \n");
@@ -92,7 +93,7 @@ int main(int argc, char *argv[])
   // Relax
   totalWallTime = 0.0;
 
-  test_Relax();
+  ok &= test_Relax();
 
   printf("\n");
   printf("//------------ \n");
@@ -107,7 +108,7 @@ int main(int argc, char *argv[])
   // Axpy
   totalWallTime = 0.0;
  
-  test_Axpy();
+  ok &= test_Axpy();
 
   printf("\n");
   printf("//------------ \n");
@@ -129,11 +130,12 @@ int main(int argc, char *argv[])
 
 
   printf("\nTotal Wall time = %f seconds. \n", del_wtime);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return  0;
+  return ok ? 0 : 1;
 }
 
-void test_Matvec()
+bool test_Matvec()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -185,9 +187,11 @@ void test_Matvec()
   sol_data = hypre_VectorData(sol);
 
   error = 0;
+  bool ok = true;
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(y_data[i]-sol_data[i]);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -199,9 +203,33 @@ void test_Matvec()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Relax()
+static void relax(const double *A_diag_data, const int *A_diag_i, const int *A_diag_j,
+                  double *u_data, const double *f_data, const int n)
+{
+  #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE)
+  for (int i = 0; i < n; i++)
+  {
+    /*-----------------------------------------------------------
+    * If diagonal is nonzero, relax point i; otherwise, skip it.
+    *-----------------------------------------------------------*/
+
+    if ( A_diag_data[A_diag_i[i]] != 0.0)
+    {
+      double res = f_data[i];
+      for (int jj = A_diag_i[i]+1; jj < A_diag_i[i+1]; jj++)
+      {
+        int ii = A_diag_j[jj];
+        res -= A_diag_data[jj] * u_data[ii];
+      }
+      u_data[i] = res / A_diag_data[A_diag_i[i]];
+    }
+  }
+}
+
+bool test_Relax()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -243,10 +271,26 @@ void test_Relax()
 
   int             grid_size = nx*ny*nz;
 
+  bool ok;
+
   #pragma omp target data map(to: A_diag_data[0:nonzero], \
                                   A_diag_i[0:grid_size+1], A_diag_j[0:nonzero], \
-                                  f_data[0:grid_size]) map(from: u_data[0:grid_size])
+                                  f_data[0:grid_size]) map(tofrom: u_data[0:grid_size])
   {
+
+  // check one sweep that starts away from the solution
+  double *u0 = hypre_CTAlloc(double, grid_size);
+  relax_initial_guess(u0, nx, ny, nz);
+  for (int i = 0; i < grid_size; i++) u_data[i] = u0[i];
+  #pragma omp target update to (u_data[0:grid_size])
+  relax(A_diag_data, A_diag_i, A_diag_j, u_data, f_data, n);
+  #pragma omp target update from (u_data[0:grid_size])
+  ok = relax_check_sweep(A_diag_data, A_diag_i, A_diag_j, f_data, u0, u_data, n);
+  hypre_TFree(u0);
+
+  if (ok) {
+  hypre_SeqVectorSetConstantValues(x,1);
+  #pragma omp target update to (u_data[0:grid_size])
 
 #ifdef _OPENMP
   t0 = omp_get_wtime();
@@ -255,24 +299,7 @@ void test_Relax()
 #endif
 
   for (int ti = 0; ti < testIter; ++ti) {
-    #pragma omp target teams distribute parallel for thread_limit(BLOCK_SIZE) 
-    for (int i = 0; i < n; i++)
-    {
-      /*-----------------------------------------------------------
-      * If diagonal is nonzero, relax point i; otherwise, skip it.
-      *-----------------------------------------------------------*/
-      
-      if ( A_diag_data[A_diag_i[i]] != 0.0)
-      {
-        double res = f_data[i];
-        for (int jj = A_diag_i[i]+1; jj < A_diag_i[i+1]; jj++)
-        {
-          int ii = A_diag_j[jj];
-          res -= A_diag_data[jj] * u_data[ii];
-        }
-        u_data[i] = res / A_diag_data[A_diag_i[i]];
-      }
-    } 
+    relax(A_diag_data, A_diag_i, A_diag_j, u_data, f_data, n);
   }
 #ifdef _OPENMP
   t1 = omp_get_wtime();
@@ -282,6 +309,7 @@ void test_Relax()
   std::chrono::duration<double> tdiff = t1 - t0;
   totalWallTime += tdiff.count();
 #endif
+  }
 
   }
 
@@ -289,6 +317,7 @@ void test_Relax()
   for (int i=0; i < nx*ny*nz; i++)
   {
       diff = fabs(u_data[i]-1);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -300,9 +329,10 @@ void test_Relax()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Axpy()
+bool test_Axpy()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -345,9 +375,11 @@ void test_Axpy()
 
   y_data = hypre_VectorData(y);
   error = 0;
+  bool ok = true;
   for (i=0; i < nx; i++)
   {
     diff = fabs(y_data[i]-1-0.5*(double)testIter);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -363,5 +395,6 @@ void test_Axpy()
   hypre_SeqVectorDestroy(x);
   hypre_SeqVectorDestroy(y);
 
+  return ok;
 }
 

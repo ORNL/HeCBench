@@ -52,7 +52,7 @@ ifeq ($(VENDOR), AdaptiveCpp)
 endif
 
 # Linker Flags
-LDFLAGS = 
+LDFLAGS = -lpthread
 
 ifeq ($(CUDA), yes)
   CFLAGS += -fsycl-targets=nvptx64-nvidia-cuda \
@@ -90,7 +90,7 @@ gpu_permutation_testing.o: gpu_permutation_testing.cpp \
                            kernel_functions.hpp device_functions.hpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
-%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h
+%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h ../permutate-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: ../permutate-cuda/bzip/%.cpp

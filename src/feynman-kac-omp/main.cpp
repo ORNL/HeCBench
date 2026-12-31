@@ -94,6 +94,7 @@
 #include <chrono>
 #include <omp.h>
 #include "util.h"
+#include "../feynman-kac-cuda/reference.h"
 
 int main ( int argc, char **argv )
 {
@@ -163,8 +164,8 @@ int main ( int argc, char **argv )
       auto start = std::chrono::steady_clock::now();
       #pragma omp target teams distribute parallel for collapse(2) thread_limit(256) \
                                                        reduction(+: err, n_inside) 
-      for (int j = 0; j < nj; j++) {
-        for (int i = 0; i < ni; i++) {
+      for (int j = 1; j <= nj; j++) {
+        for (int i = 1; i <= ni; i++) {
           double x = ( ( double ) ( nj - j     ) * ( - a )
                      + ( double ) (      j - 1 ) *     a )
                      / ( double ) ( nj     - 1 );
@@ -185,6 +186,7 @@ int main ( int argc, char **argv )
           double w_exact;
           double we;
           double wt;
+          int seed_ij = seed; // each grid point has its own random sequence
           double chk = pow ( x / a, 2.0 ) + pow ( y / b, 2.0 );
 
           if ( 1.0 < chk )
@@ -204,10 +206,10 @@ int main ( int argc, char **argv )
               chk = 0.0;
               while ( chk < 1.0 )
               {
-                ut = r8_uniform_01 ( &seed );
+                ut = r8_uniform_01 ( &seed_ij );
                 if ( ut < 1.0 / 2.0 )
                 {
-                  us = r8_uniform_01 ( &seed ) - 0.5;
+                  us = r8_uniform_01 ( &seed_ij ) - 0.5;
                   if ( us < 0.0)
                     dx = - rth;
                   else
@@ -218,10 +220,10 @@ int main ( int argc, char **argv )
                   dx = 0.0;
                 }
 
-                ut = r8_uniform_01 ( &seed );
+                ut = r8_uniform_01 ( &seed_ij );
                 if ( ut < 1.0 / 2.0 )
                 {
-                  us = r8_uniform_01 ( &seed ) - 0.5;
+                  us = r8_uniform_01 ( &seed_ij ) - 0.5;
                   if ( us < 0.0 )
                     dy = - rth;
                   else
@@ -258,10 +260,12 @@ int main ( int argc, char **argv )
   err = sqrt ( err / ( double ) ( n_inside ) );
   printf ( "\n" );
   printf ( "  RMS absolute error in solution = %e\n", err );
+  const bool ok = verify(err, n_inside, a, b, ni, nj);
+  printf ( "%s\n", ok ? "PASS" : "FAIL" );
   printf ( "\n" );
   printf ( "FEYNMAN_KAC_2D:\n" );
   printf ( "  Normal end of execution.\n" );
   printf ( "\n" );
 
-  return 0;
+  return ok ? 0 : 1;
 }

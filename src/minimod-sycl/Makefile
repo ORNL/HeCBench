@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp constants.h grid.h pml.h data_setup.h
+%.o: %.cpp constants.h grid.h pml.h data_setup.h ../minimod-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

@@ -45,7 +45,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu ../feynman-kac-cuda/util.h ../feynman-kac-cuda/kernel.h Makefile
+%.o: %.cu ../feynman-kac-cuda/reference.h ../feynman-kac-cuda/util.h ../feynman-kac-cuda/kernel.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

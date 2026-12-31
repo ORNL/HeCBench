@@ -81,7 +81,7 @@ Option.o: Option.cpp Option.h
 
 OptionParser.o: OptionParser.cpp OptionParser.h Utility.h
 
-S3D.o: S3D.cpp S3D.h OptionParser.h *.sycl
+S3D.o: S3D.cpp ../s3d-cuda/reference.h S3D.h OptionParser.h *.sycl
 
 clean:
 	rm -rf $(program) $(obj)

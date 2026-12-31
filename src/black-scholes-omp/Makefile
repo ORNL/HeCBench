@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp blackScholesAnalyticEngineStructs.h \
+%.o: %.cpp ../black-scholes-cuda/reference.h blackScholesAnalyticEngineStructs.h \
            blackScholesAnalyticEngineKernels.cpp \
            blackScholesAnalyticEngineKernelsCpu.cpp
 	$(CC) $(CFLAGS) -c $< -o $@

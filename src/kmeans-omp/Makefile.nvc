@@ -48,7 +48,7 @@ cluster.o: cluster.c kmeans.h
 
 getopt.o: getopt.c getopt.h
 
-read_input.o: read_input.c kmeans.h
+read_input.o: read_input.c kmeans.h ../kmeans-cuda/reference.h
 
 rmse.o: rmse.c kmeans.h
 

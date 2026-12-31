@@ -93,7 +93,7 @@ Each benchmark falls into a single category. While such classification is not ac
     daphne
 
 ### Bandwidth
-    allreduce, cmembench, babelstream, ccl, memcpy, memtest, p2p, pingpong, putget, randomAccess, reshapeKVCache, sdma, shmembench, storeKVCache, threadcpy, triad, vadd
+    allreduce, cmembench, babelstream, ccl, memcpy, memtest, p2p, p2p-sync, pingpong, putget, randomAccess, reshapeKVCache, sdma, shmembench, storeKVCache, threadcpy, triad, vadd
 
 ### Bioinformatics
     all-pairs-distance, bsw, ccs, cm, deredundancy, diamond, epistasis, extend2, frna, fsm, ga, gerbil, local-ht, logan, minibude, minimap2, nbnxm, nw, pcc, prna, sa, snake
@@ -120,13 +120,13 @@ Each benchmark falls into a single category. While such classification is not ac
     cc, floydwarshall, floydwarshall2, gc, graphB+, hbc, hungarian, kclique, mis, sssp, rsmt
 
 ### Language and kernel features
-    adjacent, aligned-types, assert, asta, asyncAllocation, awbarrier, blockAccess, blockexchange, blockScan, clock, collision, concurrentKernels, conversion, dispatch, dp4a, graphExecution, ert, interleave, intrinsics-cast, intrinsics-simd, kernelLaunch, layout, mallocFree, maxFlops, mixbench, nosync, openmp, overlap, pad, pitch, popcount, pointerchase, prefetch, reverse, ring, saxpy-ompt, shuffle, simpleMultiDevice, streamCreateCopyDestroy, streamOrderedAllocation, streamPriority, streamUM, tensorAccessor, threadfence, warpexchange, vote, wmma, wordcount, zerocopy
+    adjacent, aligned-types, assert, asta, asyncAllocation, awbarrier, blockAccess, blockexchange, blockScan, clock, collision, concurrentKernels, conversion, dispatch, dp4a, graphExecution, ert, interleave, intrinsics-cast, intrinsics-simd, kernelLaunch, layout, mallocFree, maxFlops, mixbench, nosync, openmp, overlap, pad, pitch, popcount, pointerchase, prefetch, reverse, ring, saxpy-ompt, shuffle, simpleMultiDevice, streamCreateCopyDestroy, streamOrderedAllocation, streamPriority, streamUM, tensorAccessor, threadfence, warpexchange, vote, wavefront, wmma, wordcount, zerocopy
 
 ### Machine learning  
-    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gbdt, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, hadamard-fp4, heun, hisparse, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
+    accuracy, adam, adamw, addBiasQKV, addBiasResidualLayerNorm, attention, attention-paged, attentionMergeState, attentionMultiHead, attentionMultiHeadKVCache, backprop, bincount, bmf, bn, channelShuffle, channelSum, clink, concat, crossEntropy, dense-embedding, dropout, dwconv, dwconv1d, expdist, flip, gbdt, gd, gelu, ge-spmm, geglu, gis, glu, gmm, gru, gru2, hadamard-fp4, heun, hisparse, index-shuffle, kalman, kda, kmc, kmeans, knn, layernorm, lda, lif, logprob, lr, lrn, mace, mask, matern, maxpool3d, mcpr, meanshift, megablocks, megakernel, mergeVS, mf-sgd, mlaDecode, mlp, mmcsf, mnist, moe, moe-align, moe-combine, moe-sum, mrc, multinomial, muon, nlll, nn, nonzero, overlay, p4, page-rank, permute, perplexity, pointwise, pool, qkv, qtclustering, remap, relu, resnet-kernels, rmsnorm, rmsnorm-quant, rmsnorm-rope, rowwiseMoments, rotary, sampling, scel, shampoo, silu, snicit, softmax, softmax-fused, softmax-online, ssm, ssm2, stddev, streamcluster, swiglu-oai, tbe, trimul, tsne, twell, unfold, vol2col, wedford, winograd, word2vec
 
 ### Math
-    atan2, axpby, bgmv, bicgstab, blas-dot, blas-fp4gemm, blas-fp8gemm, blas-gemm, blas-gemmBatched, blas-gemmStridedBatched, blas-gemmEx, blas-gemmEx2, blas-groupgemm, blas-mxfp6gemm, blas-mxfp8gemm, blas-zgemm, braycurtis, complex, cross, determinant, divergence, dp, eigenvalue, f16max, f16sp, f8cast, fresnel, fwt, gaussian, geam, gels, gemv, hadamard, hellinger, hmm, idivide, interval, jaccard, jacobi, jacobian, kurtosis, lanczos, langevin, langford, lci, lebesgue, leukocyte, lfib4, log2, lud, ludb, lut-gemm, michalewicz, matrix-rotate, matrixT, minkowski, mr, mrg32k3a, norm2, nqueen, ntt, oziMMU, phmm, pnpoly, quant3MatMul, reverse2D, rfs, romberg, rsc, schur-complement, sddmm-batch, secp256k1, simpleSpmv, slu, spaxpby, spd2s, spgeam, spgemm, spmm, spmv, spnnz, sps2d, spsm, spsort, sptrsv, svd3x3, thomas, vdi, wyllie, zeropoint
+    atan2, axpby, bgmv, bicgstab, blas-dot, blas-fp4gemm, blas-fp8gemm, blas-gemm, blas-gemmBatched, blas-gemmStridedBatched, blas-gemmEx, blas-gemmEx2, blas-groupgemm, blas-mxfp6gemm, blas-mxfp8gemm, blas-zgemm, braycurtis, complex, cross, determinant, divergence, dmrg, dp, eigenvalue, f16max, f16sp, f8cast, fresnel, fwt, gaussian, geam, gels, gemv, gemvAWQ, hadamard, hellinger, hmm, idivide, interval, jaccard, jacobi, jacobian, kurtosis, lanczos, langevin, langford, lci, lebesgue, leukocyte, lfib4, log2, lud, ludb, lut-gemm, michalewicz, matrix-rotate, matrixT, minkowski, mr, mrg32k3a, norm2, nqueen, ntt, oziMMU, phmm, pnpoly, quant3MatMul, reverse2D, rfs, romberg, rsc, schur-complement, sddmm-batch, secp256k1, simpleSpmv, slu, spaxpby, spd2s, spgeam, spgemm, spmm, spmv, spnnz, sps2d, spsm, spsort, sptrsv, svd3x3, thomas, vdi, wyllie, zeropoint
    
 ### Random number generation
     mt, permutate, qrg, rng-wallace, sobol, urng
@@ -138,13 +138,13 @@ Each benchmark falls into a single category. While such classification is not ac
     extrema, fft, lombscargle, sosfil, zmddft
 
 ### Simulation
-    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
+    abacus, ace, adv, amgmk, axhelm, bh, bspline-vgh, burger, cfd, cooling, ccsd-trpdrv, che, chemv, chi2, clenergy, cmp, cobahh, condor, curlcurl, d2q9-bgk, d3q19-bgk, damage, ddbp, dslash, easyWave, eikonal, fdtd3d, feynman-kac, fhd, fluidSim, gibbs, gjk, goulash, gpp, grrt, gsplat4d, haccmk, halo-finder, heartwall, heat, heat2d, henry, hexciton, hotspot, hotspot3D, hpl, hwt1d, hypterm, ising, iso2dfd, laghos-force, laplace, laplace3d, lavaMD, lid-driven-cavity, logic-resim, logic-rewrite, loopback, lsqt, lulesh, mcmd, md, mdh, metropolis, miniDGS, miniFE, minimod, minisweep, miniWeather, multimaterial, mxfp4, myocyte, nbody, particle-diffusion, particlefilter, particles, pathfinder, pns, projectile, pso, qem, quicksilver, rainflow, rayleighBenardConvection, reaction, rsbench, rtm8, rushlarsen, s3d, su3, sundials, sheath, simplemoc, slit, sparkler, sph, stiff-ode, svt, sw4ck, tensorT, testSNAP, tissue, tpacf, tqs, tridiagonal, tsa, vanGenuchten, vmc, wenofv, wlcpow, wsm5, xlqc, xsbench
 
 ### Sorting
     bitonic-sort, hybridsort, is, merge, quicksort, radixsort, radixsort2, segsort, sort, sortKV, split, topk, warpsort
 
 ### Robotics
-    bha, bsc, inversek2j, rodrigues
+    bha, bsc, inversek2j, inversek7j, rodrigues
 
 
 # Run a benchmark
@@ -720,6 +720,9 @@ Early results are shown [here](results/README.md)
 ### divergence (cuda)
   CPU and GPU divergence test (https://github.com/E3SM-Project/divergence_cmdvse)
 
+### dmrg (cuda)
+  Mixed-precision FP64 emulation for density matrix renormalization group: INT8 Ozaki-scheme DGEMM, Lanczos, density-matrix eigensolver, and two-site sweeps (https://arxiv.org/abs/2510.04795)
+
 ### doh (cuda)
   Determinant of a Hessian matrix (https://github.com/rapidsai/cucim)
 
@@ -873,6 +876,9 @@ Early results are shown [here](results/README.md)
 ### gemv (cuda)
   Low-precision matrix-vector multiply functions (https://github.com/wangsiping97/FastGEMV)
 
+### gemvAWQ (cuda)
+  Activation-aware Weight Quantization (AWQ) INT4 matrix-vector multiplication (https://github.com/NVIDIA/TensorRT-LLM)
+
 ### geodesic (opencl)
   Geodesic distance (https://www.osti.gov/servlets/purl/1576565)
 
@@ -884,6 +890,9 @@ Early results are shown [here](results/README.md)
 
 ### gibbs (cuda)
   Implementation of a Gibbs-Metropolis sampling algorithm (https://github.com/arendsee/cuda-gibbs-example)
+
+### gjk (cuda)
+  Batched convex collision detection with GJK, EPA, and multicontact (https://github.com/google-deepmind/mujoco_warp)
 
 ### glu (cuda)
   The gated linear unit function (https://pytorch.org/docs/stable/generated/torch.nn.GLU.html)
@@ -1014,6 +1023,9 @@ Early results are shown [here](results/README.md)
 
 ### inversek2j (cuda)
   The inverse kinematics for 2-joint arm (http://axbench.org/)
+
+### inversek7j (cuda)
+  Batched multi-seed damped-least-squares inverse kinematics for a 7-joint arm (https://github.com/nvidia-isaac/isaac-os)
 
 ### is (cuda)
   Integer sort (https://github.com/GMAP/NPB-GPU)
@@ -1228,6 +1240,9 @@ Early results are shown [here](results/README.md)
 ### megablocks (torch)
   Evaluation of per-loop GEMM and grouped GEMM in the mixture-of-experts workload (https://github.com/databricks/megablocks/)
   
+### megakernel (cuda)
+  Low-latency Llama-1B decode in a single persistent megakernel compared with a kernel per operation (https://github.com/HazyResearch/Megakernels)
+  
 ### mergeVS (cuda)
   Convert vertical and slash indices to block and column representations (https://github.com/sgl-project/sglang/tree/main)
   
@@ -1402,6 +1417,9 @@ Early results are shown [here](results/README.md)
 ### p2p (cuda)
   Simple peer-to-peer accesses (https://docs.nvidia.com/cuda/cuda-samples/index.html)
 
+### p2p-sync (cuda)
+  Round-trip latency of a 120-byte exchange between two GPUs using synchronization protocols (https://github.com/uccl-project/uccl)
+
 ### p4 (cuda)
   PointPillar post-processing (https://github.com/NVIDIA-AI-IOT/CUDA-PointPillars)
 
@@ -1506,6 +1524,9 @@ Early results are shown [here](results/README.md)
 
 ### quant3MatMul (cuda)
   A 3-bit quantized matrix full-precision vector product (https://github.com/IST-DASLab/gptq)
+
+### quicksilver (cuda)
+  Quicksilver Monte Carlo particle transport proxy application (https://github.com/LLNL/Quicksilver)
 
 ### quicksort (sycl)
   Quicksort (https://software.intel.com/content/www/us/en/develop/download/code-for-the-parallel-universe-article-gpu-quicksort-from-opencl-to-data-parallel-c.html)
@@ -1945,6 +1966,9 @@ Early results are shown [here](results/README.md)
 
 ### warpsort (cuda)
   Sort small numbers (https://github.com/facebookarchive/fbcuda)
+
+### wavefront (hip)
+  Wavefront lane reads, rotations, reductions, and ballot compaction (https://rocm-handbook.amd.com/projects/amd-rocm-optimization-guide/en/latest)
 
 ### wedford (cuda)
   Compute mean and variance using the Welford algorithm (https://github.com/hpcaitech/ColossalAI)

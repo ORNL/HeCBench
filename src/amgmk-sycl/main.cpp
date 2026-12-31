@@ -20,6 +20,7 @@
 #endif
 
 #include "headers.h"
+#include "../amgmk-cuda/reference.h"
 
 // CUDA/HIP block size or OpenCL work-group size
 #define BLOCK_SIZE 256
@@ -29,9 +30,9 @@ const int testIter   = 500;
 double totalWallTime = 0.0;
 
 // 
-void test_Matvec();
-void test_Relax();
-void test_Axpy();
+bool test_Matvec();
+bool test_Relax();
+bool test_Axpy();
 
 //
 int main(int argc, char *argv[])
@@ -78,7 +79,7 @@ int main(int argc, char *argv[])
   // Matvec
   totalWallTime = 0.0;
  
-  test_Matvec();
+  bool ok = test_Matvec();
 
   printf("\n");
   printf("//------------ \n");
@@ -93,7 +94,7 @@ int main(int argc, char *argv[])
   // Relax
   totalWallTime = 0.0;
 
-  test_Relax();
+  ok &= test_Relax();
 
   printf("\n");
   printf("//------------ \n");
@@ -108,7 +109,7 @@ int main(int argc, char *argv[])
   // Axpy
   totalWallTime = 0.0;
  
-  test_Axpy();
+  ok &= test_Axpy();
 
   printf("\n");
   printf("//------------ \n");
@@ -130,11 +131,12 @@ int main(int argc, char *argv[])
 
 
   printf("\nTotal Wall time = %f seconds. \n", del_wtime);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return  0;
+  return ok ? 0 : 1;
 }
 
-void test_Matvec()
+bool test_Matvec()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -186,9 +188,11 @@ void test_Matvec()
   sol_data = hypre_VectorData(sol);
 
   error = 0;
+  bool ok = true;
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = std::fabs(y_data[i]-sol_data[i]);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -200,9 +204,10 @@ void test_Matvec()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Relax()
+bool test_Relax()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -260,7 +265,6 @@ void test_Relax()
   q.memcpy(d_A_diag_j, A_diag_j, sizeof(int)*nonzero);
 
   double *d_u_data = sycl::malloc_device<double>(grid_size, q); 
-  q.memcpy(d_u_data, u_data, sizeof(double)*grid_size);
 
   double *d_f_data = sycl::malloc_device<double>(grid_size, q); 
   q.memcpy(d_f_data, f_data, sizeof(double)*grid_size);
@@ -269,13 +273,7 @@ void test_Relax()
   sycl::range<1> lws (BLOCK_SIZE);
   sycl::range<1> gws ((n + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE);
 
-#ifdef _OPENMP
-  t0 = omp_get_wtime();
-#else
-  auto t0 = std::chrono::steady_clock::now();
-#endif
-
-  for (i = 0; i < testIter; ++i) {
+  auto relax_sweep = [&] () {
     q.submit([&](sycl::handler& cgh) {
       cgh.parallel_for<class relax>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
@@ -298,6 +296,30 @@ void test_Relax()
           }
        });
     });
+  };
+
+  // check one sweep that starts away from the solution
+  double *u0 = hypre_CTAlloc(double, grid_size);
+  double *u1 = hypre_CTAlloc(double, grid_size);
+  relax_initial_guess(u0, nx, ny, nz);
+  q.memcpy(d_u_data, u0, sizeof(double)*grid_size);
+  relax_sweep();
+  q.memcpy(u1, d_u_data, sizeof(double)*grid_size).wait();
+  bool ok = relax_check_sweep(A_diag_data, A_diag_i, A_diag_j, f_data, u0, u1, n);
+  hypre_TFree(u0);
+  hypre_TFree(u1);
+
+  if (ok) {
+  q.memcpy(d_u_data, u_data, sizeof(double)*grid_size).wait();
+
+#ifdef _OPENMP
+  t0 = omp_get_wtime();
+#else
+  auto t0 = std::chrono::steady_clock::now();
+#endif
+
+  for (i = 0; i < testIter; ++i) {
+    relax_sweep();
   } // for
 
   q.wait();
@@ -310,6 +332,7 @@ void test_Relax()
   std::chrono::duration<double> tdiff = t1 - t0;
   totalWallTime += tdiff.count();
 #endif
+  }
 
   q.memcpy(u_data, d_u_data, sizeof(double)*grid_size).wait();
 
@@ -323,6 +346,7 @@ void test_Relax()
   for (i=0; i < nx*ny*nz; i++)
   {
       diff = std::fabs(u_data[i]-1);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -334,9 +358,10 @@ void test_Relax()
   hypre_SeqVectorDestroy(y);
   hypre_SeqVectorDestroy(sol);
 
+  return ok;
 }
 
-void test_Axpy()
+bool test_Axpy()
 {
 #ifdef _OPENMP
   double t0 = 0.0,
@@ -379,9 +404,11 @@ void test_Axpy()
 
   y_data = hypre_VectorData(y);
   error = 0;
+  bool ok = true;
   for (i=0; i < nx; i++)
   {
     diff = std::fabs(y_data[i]-1-0.5*(double)testIter);
+      if (!(diff <= 1e-12)) ok = false;
       if (diff > error) error = diff;
   }
      
@@ -397,4 +424,5 @@ void test_Axpy()
   hypre_SeqVectorDestroy(x);
   hypre_SeqVectorDestroy(y);
 
+  return ok;
 }

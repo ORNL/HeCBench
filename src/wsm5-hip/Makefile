@@ -45,7 +45,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu ../wsm5-cuda/kernel.h \
+%.o: %.cu ../wsm5-cuda/kernel.h ../wsm5-cuda/reference.h \
           ../wsm5-cuda/spt.h \
           ../wsm5-cuda/constants.h utils.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@

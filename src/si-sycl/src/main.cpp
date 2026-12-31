@@ -7,11 +7,13 @@
 #include "io.hpp"
 #include "util.hpp"
 #include "host_timer.hpp"
+#include "../../si-cuda/include/reference.h"
 
 void populateBinaryMatrix(float* input, Dataset* dataset, unsigned int start, unsigned int end);
 void populateBinaryTransposeMatrix(float* input, Dataset* dataset, unsigned int partition, unsigned int start, unsigned int end);
 
 int main(int argc, char **argv) {
+  bool ok = false;
   try {
 
     // MKL blas gemm on host or device
@@ -153,9 +155,9 @@ int main(int argc, char **argv) {
         try {
           gemm_done = oneapi::mkl::blas::gemm(q, transA, transB, 
               B.length, A.length, d->universe, // m, n, k, 
-              alpha, devInvInput, B.length,    // alpha, A, ldA, 
+              alpha, devInvInput, partition,     // alpha, A, ldA, 
               devInput, d->universe, beta,     // B, ldB, beta,
-              devOutput, B.length,
+              devOutput, partition,
               {copyA, copyB});
         }
         catch(sycl::exception const& e) {
@@ -184,6 +186,9 @@ int main(int argc, char **argv) {
     HostTimer::finish(device_offload);
     hostTimer.print();
 
+    ok = verify(d, runs, partition, counts);
+    fmt::print("{}\n", ok ? "PASS" : "FAIL");
+
     if (!output.empty()) {
       fmt::print("Writing result to file {}\n", output);
       writeResult<float, true>(runs, partition, counts, output);
@@ -198,7 +203,7 @@ int main(int argc, char **argv) {
     fmt::print("{}\n", e.what());
     return 1;
   }
-  return 0;
+  return ok ? 0 : 1;
 }
 
 

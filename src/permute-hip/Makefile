@@ -46,7 +46,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu ../qkv-hip/common.h Makefile
+%.o: %.cu ../permute-cuda/reference.h ../qkv-hip/common.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

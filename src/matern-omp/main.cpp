@@ -1,15 +1,25 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <algorithm>
 #include <chrono>
 #include <omp.h>
 #include "reference.h"
 
 //
-// Assumption 
-// There are many more evaluation(target) points than sources for the subsequent code. 
-// Each thread block will perform the evaluation for a small chunk of the target points and all source points. 
-// 
+// Assumption
+// There are many more evaluation (target) points than sources for the subsequent code.
+//
+// matern_kernel:  one team per target; the sources are reduced by the threads
+//                 of the team. Not used by main(), kept for reference.
+// matern_kernel2: mirrors the CUDA, HIP and SYCL kernels. Each team evaluates a
+//                 small chunk of SX target points and all source points, staging
+//                 the data in team-local arrays.
+// matern_kernel3: one thread per target point. Each thread loops over all the
+//                 sources, so no team-local arrays or barriers are needed.
+//
+// The kernels do not copy the results back; the caller does.
+//
 void matern_kernel (
   const int ntargets,
   const float l,
@@ -35,7 +45,6 @@ void matern_kernel (
     }
     result[t] = sum;
   }
-  #pragma omp target update from(result[0:ntargets])
 }
 
 void matern_kernel2 (
@@ -113,7 +122,39 @@ void matern_kernel2 (
       }
     }
   }
-  #pragma omp target update from(result[0:ntargets])
+}
+
+void matern_kernel3 (
+  const int ntargets,
+  const float l,
+  const float *__restrict sources,
+  const float *__restrict targets,
+  const float *__restrict weights,
+        float *__restrict result)
+
+{
+  // All threads read the same small set of sources and weights. The result
+  // does not depend on the number of threads the implementation provides.
+  #pragma omp target teams distribute parallel for thread_limit(256)
+  for (int t = 0; t < ntargets; t++) {
+    const float tx = targets[t * 3];
+    const float ty = targets[t * 3 + 1];
+    const float tz = targets[t * 3 + 2];
+    float sum = 0.f;
+    for (int s = 0; s < nsources; s++) {
+      const float dx = sources[s * 3] - tx;
+      const float dy = sources[s * 3 + 1] - ty;
+      const float dz = sources[s * 3 + 2] - tz;
+      float squared_diff = 0.f;
+      squared_diff += dx * dx;
+      squared_diff += dy * dy;
+      squared_diff += dz * dz;
+      float diff = sqrtf(squared_diff);
+      sum += (1.f + sqrtf(5.f) * diff / l + 5.f * squared_diff / (3.f * l * l)) *
+             expf(-sqrtf(5.f) * diff / l) * weights[s];
+    }
+    result[t] = sum;
+  }
 }
 
 int main(int argc, char* argv[])
@@ -162,25 +203,32 @@ int main(int argc, char* argv[])
     float l = 0.1f; // length scale lower bound
 
     // quickly verify the results using a small problem size
-    const int ntargets_small = 16*16*16;
+    const int ntargets_small = std::min(ntargets, 16*16*16);
     printf("------------------------------------------------------------\n");
-    printf("Verifying the kernel results with the problem size (16 cube)\n");
+    printf("Verifying the kernel results for %d targets\n", ntargets_small);
     printf("------------------------------------------------------------\n");
 
     while (l <= 1e5f) {
       matern_kernel_reference(nsources, ntargets_small, l, sources, targets, weights, result_ref);
 
-      matern_kernel2(ntargets_small, l, sources, targets, weights, result);
+      for (int k = 2; k <= 3; k++) {
+        if (k == 2)
+          matern_kernel2(ntargets_small, l, sources, targets, weights, result);
+        else
+          matern_kernel3(ntargets_small, l, sources, targets, weights, result);
 
-      bool ok = true;
-      for (int i = 0; i < ntargets_small; i++) {
-        if (fabsf(result[i] - result_ref[i]) > 1e-3f) {
-          printf("@%d actual=%f expected=%f\n", i, result[i] , result_ref[i]);
-          ok = false;
-          break;
+        #pragma omp target update from(result[0:ntargets_small])
+
+        bool ok = true;
+        for (int i = 0; i < ntargets_small; i++) {
+          if (!(fabsf(result[i] - result_ref[i]) <= 1e-3f)) {
+            printf("@%d actual=%f expected=%f\n", i, result[i] , result_ref[i]);
+            ok = false;
+            break;
+          }
         }
+        printf("Length scale = %.1e kernel%d check = %s\n", l, k, ok ? "PASS" : "FAIL");
       }
-      printf("Length scale = %.1e check = %s\n", l, ok ? "PASS" : "FAIL");
       l = l * 10.f;
     }
 
@@ -188,11 +236,13 @@ int main(int argc, char* argv[])
     printf("Timing the kernel execution with the problem size (%d cube)\n", npoints);
     printf("--------------------------------------------------------------------\n");
 
+    // The results are not copied back to the host inside the timed regions.
     l = 0.1f;
     while (l <= 1e5f) {
       printf("Warmup..\n");
       for (int i = 0; i < repeat; i++) {
         matern_kernel2(ntargets, l, sources, targets, weights, result);
+        matern_kernel3(ntargets, l, sources, targets, weights, result);
       }
 
       auto start = std::chrono::steady_clock::now();
@@ -204,7 +254,18 @@ int main(int argc, char* argv[])
       auto end = std::chrono::steady_clock::now();
       auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
       printf("Length scale = %.1e ", l);
-      printf("Average kernel execution time: %f (us)\n", (time * 1e-3f) / repeat);
+      printf("Average kernel2 execution time: %f (us)\n", (time * 1e-3f) / repeat);
+
+      start = std::chrono::steady_clock::now();
+
+      for (int i = 0; i < repeat; i++) {
+        matern_kernel3(ntargets, l, sources, targets, weights, result);
+      }
+
+      end = std::chrono::steady_clock::now();
+      time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+      printf("Length scale = %.1e ", l);
+      printf("Average kernel3 execution time: %f (us)\n", (time * 1e-3f) / repeat);
 
       l = l * 10.f;
     }

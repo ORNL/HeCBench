@@ -123,7 +123,7 @@ void calculateForceKernel(
       double k[3], k_sq, fourPI = 4.0*M_PI;
       invV =  basis[0] * (basis[4]*basis[8] - basis[7]*basis[5] );
       invV += basis[3] * (basis[7]*basis[2] - basis[1]*basis[8] );
-      invV += basis[6] * (basis[1]*basis[5] - basis[5]*basis[2] );
+      invV += basis[6] * (basis[1]*basis[5] - basis[4]*basis[2] );
       invV = 1.0/invV;
 
       for (j=0; j<N; j++) {

@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp vectorized.hpp reverse.hpp
+%.o: %.cpp vectorized.hpp reverse.hpp ../reverse2D-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

@@ -10,7 +10,7 @@ SOURCES = main.cu lsqt.cu sigma.cu vector.cu hamiltonian.cu model.cu \
 _OBJ = main.o lsqt.o sigma.o vector.o hamiltonian.o model.o model_general.o \
 	model_lattice.o anderson.o charge.o
 
-HEADERS = sigma.h vector.h lsqt.h hamiltonian.h model.h anderson.h charge.h common.h
+HEADERS = sigma.h vector.h lsqt.h hamiltonian.h model.h anderson.h charge.h common.h ../lsqt-cuda/reference.h
 
 
 ODIR = obj_gpu

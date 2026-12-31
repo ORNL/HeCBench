@@ -82,14 +82,20 @@ int main(int argc, char *argv[])
 
   cudaMemcpy(states2, d_states, states_size, cudaMemcpyDeviceToHost);
 
-  double rmse = 0.0;
+  double rmse = 0.0, max_err = 0.0;
+  bool ok = true;
   for (size_t i = 0; i < total_num_states; i++) {
     rmse += (states2[i] - states[i]) * (states2[i] - states[i]);
+    // relative error of each state; the negated comparison also catches NaN
+    const double err = fabs(states2[i] - states[i]) / (fabs(states[i]) + 1e-12);
+    if (err > max_err) max_err = err;
+    if (!(err <= 1e-12)) ok = false;
 #ifdef VERBOSE
     printf("state[%d] = %lf\n", i, states[i]);
 #endif
   }
-  printf("RMSE = %lf\n", sqrt(rmse / (total_num_states)));
+  printf("RMSE = %e, maximum relative error = %e\n", sqrt(rmse / (total_num_states)), max_err);
+  printf("%s\n", ok ? "PASS" : "FAIL");
  
   free(states);
   free(states2);
@@ -97,5 +103,5 @@ int main(int argc, char *argv[])
   cudaFree(d_states);
   cudaFree(d_parameters);
 
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -49,6 +49,8 @@ $(program): $(obj) Makefile
 %.o: %.cu Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
+main.o: ../amgmk-cuda/reference.h
+
 clean:
 	rm -rf $(program) $(obj)
 

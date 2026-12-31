@@ -17,6 +17,7 @@
 #include <math.h>
 #include <cuda.h>
 #include "util.h"
+#include "reference.h"
 
 /*
  * Options 
@@ -444,7 +445,7 @@ int main(int argc, char** argv){
     {
       // duplicate the last element
       h_elements_surrounding_elements[i + j*nelr] = h_elements_surrounding_elements[last + j*nelr];  
-      for(int k = 0; k < NDIM; k++) h_normals[last + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
+      for(int k = 0; k < NDIM; k++) h_normals[i + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
     }
   }
 
@@ -503,33 +504,45 @@ int main(int argc, char** argv){
   dim3 gridDim3 ((nelr + BLOCK_SIZE_3 - 1)/BLOCK_SIZE_3);
   dim3 gridDim4 ((nelr + BLOCK_SIZE_4 - 1)/BLOCK_SIZE_4);
 
+  auto solve = [&](const int steps) {
+    initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_variables, d_ff_variable);
+    initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_old_variables, d_ff_variable);
+    initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_fluxes, d_ff_variable);
+    initialize_buffer<<<gridDim1, BLOCK_SIZE_1>>>(d_step_factors, 0, nelr);
+
+    // Begin iterations
+    for(int n = 0; n < steps; n++){
+      copy(d_old_variables, d_variables, nelr*NVAR);
+
+      // for the first iteration we compute the time step
+      compute_step_factor<<<gridDim2, BLOCK_SIZE_2>>>(nelr, d_variables, d_areas, d_step_factors);
+
+#ifdef DEBUG
+      cudaMemcpy(h_step_factors, d_step_factors, sizeof(float)*nelr, cudaMemDeviceToHost);
+      for (int i = 0; i < 16; i++) printf("step factor: i=%d %f\n", i, h_step_factors[i]);
+#endif
+      for(int j = 0; j < RK; j++){
+        compute_flux<<<gridDim3, BLOCK_SIZE_3>>>(nelr, d_elements_surrounding_elements, d_normals,
+            d_variables, d_ff_variable, d_fluxes, d_ff_flux_contribution_density_energy, \
+            d_ff_flux_contribution_momentum_x, d_ff_flux_contribution_momentum_y,
+            d_ff_flux_contribution_momentum_z);
+        time_step<<<gridDim4, BLOCK_SIZE_4>>>(j, nelr, d_old_variables, d_variables, d_step_factors, d_fluxes);
+      }
+    }
+  };
+
+  // check the first steps; this is excluded from the offloading time
+  auto check_start = std::chrono::steady_clock::now();
+  solve(CHECK_STEPS);
+  cudaMemcpy(h_variables, d_variables, sizeof(float)*nelr*NVAR, cudaMemcpyDeviceToHost);
+  const bool ok = verify_euler(nel, nelr, h_areas, h_elements_surrounding_elements,
+                               h_normals, h_ff_variable, h_variables);
+  offload_start += std::chrono::steady_clock::now() - check_start;
+
   cudaDeviceSynchronize();
   auto kernel_start = std::chrono::steady_clock::now();
 
-  initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_variables, d_ff_variable);
-  initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_old_variables, d_ff_variable);  
-  initialize_variables<<<gridDim1, BLOCK_SIZE_1>>>(nelr, d_fluxes, d_ff_variable);    
-  initialize_buffer<<<gridDim1, BLOCK_SIZE_1>>>(d_step_factors, 0, nelr);
-
-  // Begin iterations
-  for(int n = 0; n < iterations; n++){
-    copy(d_old_variables, d_variables, nelr*NVAR);
-
-    // for the first iteration we compute the time step
-    compute_step_factor<<<gridDim2, BLOCK_SIZE_2>>>(nelr, d_variables, d_areas, d_step_factors);
-
-#ifdef DEBUG
-    cudaMemcpy(h_step_factors, d_step_factors, sizeof(float)*nelr, cudaMemDeviceToHost);
-    for (int i = 0; i < 16; i++) printf("step factor: i=%d %f\n", i, h_step_factors[i]);
-#endif
-    for(int j = 0; j < RK; j++){
-      compute_flux<<<gridDim3, BLOCK_SIZE_3>>>(nelr, d_elements_surrounding_elements, d_normals, 
-          d_variables, d_ff_variable, d_fluxes, d_ff_flux_contribution_density_energy, \
-          d_ff_flux_contribution_momentum_x, d_ff_flux_contribution_momentum_y, 
-          d_ff_flux_contribution_momentum_z);
-      time_step<<<gridDim4, BLOCK_SIZE_4>>>(j, nelr, d_old_variables, d_variables, d_step_factors, d_fluxes);
-    }
-  }
+  if (ok) solve(iterations);
 
   cudaDeviceSynchronize();
   auto kernel_end = std::chrono::steady_clock::now();
@@ -571,5 +584,5 @@ int main(int argc, char** argv){
 
   std::cout << "Done..." << std::endl;
 
-  return 0;
+  return ok ? 0 : 1;
 }

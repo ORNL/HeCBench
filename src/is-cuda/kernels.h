@@ -215,8 +215,8 @@ __global__ void rank_gpu_kernel_3(
 }
 
 __global__ void rank_gpu_kernel_4(
-    const int*__restrict__ source,
-    int*__restrict__ destiny,
+    const int* source,
+    int* destiny,
     int*__restrict__ sum,
     int number_of_blocks,
     int amount_of_work)
@@ -249,8 +249,8 @@ __global__ void rank_gpu_kernel_4(
 }
 
 __global__ void rank_gpu_kernel_5(
-    const int*__restrict__ source,
-    int*__restrict__ destiny,
+    const int* source,
+    int* destiny,
     int number_of_blocks,
     int amount_of_work)
 {
@@ -273,8 +273,8 @@ __global__ void rank_gpu_kernel_5(
 }
 
 __global__ void rank_gpu_kernel_6(
-    const int*__restrict__ source,
-    int*__restrict__ destiny,
+    const int* source,
+    int* destiny,
     const int*__restrict__ offset,
     int number_of_blocks,
     int amount_of_work)

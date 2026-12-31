@@ -38,6 +38,7 @@
 #include <time.h>
 #include "utilits.h"
 #include "easywave.h"
+#include "../easyWave-cuda/reference.h"
 #include "cOgrd.h"
 #include "cOkadaEarthquake.h"
 
@@ -832,6 +833,10 @@ int main( int argc, char **argv )
   Log.print("Starting main loop...");
 
   timespec start, inter, end;
+  float* node_ref = (float*)malloc(grid_size_bytes);
+  memcpy(node_ref, node, grid_size_bytes);
+  int Imin_ref = Imin, Imax_ref = Imax, Jmin_ref = Jmin, Jmax_ref = Jmax;
+
   clock_gettime(CLOCK_MONOTONIC, &start);
 
   #pragma omp target data map(tofrom: node[0:grid_size]) \
@@ -1132,6 +1137,14 @@ int main( int argc, char **argv )
   }
   fclose( fp );
 
+  bool ok = easywave_verify(
+      node, node_ref, R6, C1, C2, C3, C4,
+      Imin_ref, Jmin_ref, Imax_ref, Jmax_ref,
+      Imin, Jmin, Imax, Jmax,
+      NLat, NLon, Par.dt, Par.timeMax,
+      Par.sshZeroThreshold, Par.sshArrivalThreshold, Par.sshClipThreshold);
+  free( node_ref );
+
   free( node );
   free( R6 );
   free( C1 );
@@ -1140,7 +1153,8 @@ int main( int argc, char **argv )
   free( C4 );
 
   printf_v("Runtime: %.3lf\n", diff(start, end) * 1000.0);
-  return 0;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  return ok ? 0 : 1;
 }
 
 

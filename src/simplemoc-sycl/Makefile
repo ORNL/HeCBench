@@ -76,7 +76,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp SimpleMOC-kernel_header.h
+%.o: %.cpp SimpleMOC-kernel_header.h ../simplemoc-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

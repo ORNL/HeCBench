@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <chrono>
 #include <math.h>
 #include <omp.h>
+#include "../rodrigues-cuda/reference.h"
 
 typedef struct __attribute__((__aligned__(16)))
 {
@@ -108,7 +110,13 @@ int main(int argc, char* argv[])
     h2[i] = {a/d, b/d, c/d, 0.f};
   }
 
-  #pragma omp target data map(to: h[0:n], h2[0:n])
+  // initial points for verification
+  float3 *in = (float3*) malloc (sizeof(float3) * n);
+  float4 *in2 = (float4*) malloc (sizeof(float4) * n);
+  memcpy(in, h, sizeof(float3) * n);
+  memcpy(in2, h2, sizeof(float4) * n);
+
+  #pragma omp target data map(tofrom: h[0:n], h2[0:n])
   {
     auto start = std::chrono::steady_clock::now();
 
@@ -131,7 +139,13 @@ int main(int argc, char* argv[])
     printf("Average kernel execution time (float4): %f (us)\n", (time * 1e-3f) / repeat);
   }
 
+  bool ok = verify(n, repeat, angle, wx, wy, wz, (const float*)in, (const float*)h, sizeof(float3) / sizeof(float));
+  ok = verify(n, repeat, angle, wx, wy, wz, (const float*)in2, (const float*)h2, sizeof(float4) / sizeof(float)) && ok;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  free(in);
+  free(in2);
   free(h);
   free(h2);
-  return 0;
+  return ok ? 0 : 1;
 }

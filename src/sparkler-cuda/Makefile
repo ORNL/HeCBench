@@ -53,7 +53,7 @@ endif
 $(program): $(obj) Makefile
 	$(LD) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu Makefile
+%.o: %.cu reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

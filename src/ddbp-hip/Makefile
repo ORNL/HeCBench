@@ -46,7 +46,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-$(obj): main.cu
+$(obj): main.cu ../ddbp-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

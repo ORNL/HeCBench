@@ -61,7 +61,7 @@ $(program): fileio.o fluid.o geometry.o
 fileio.o : fileio.cpp particles.stamp
 	$(CC) $(CFLAGS) -c $< -o $@
 
-fluid.o : fluid.cpp particles.stamp
+fluid.o : fluid.cpp ../sph-cuda/reference.h particles.stamp
 	$(CC) $(CFLAGS) -c $< -o $@
 
 geometry.o : geometry.cpp particles.stamp

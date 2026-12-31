@@ -5,6 +5,9 @@
 
 #include "utils.hpp"
 
+// cleared when a kernel result differs from the CPU reference
+static bool ok = true;
+
 long benchmark(
     sycl::queue &q,
     complex_t *sigma_in,
@@ -1333,16 +1336,16 @@ long benchmark(
                   const int kj = id_2d_to_1d(k, j);
 
                   // Reassemble real_2_t elements from local memory: 'vector processing' gives better performance here
-                  s1 = (real_2_t)(sigma_local_real[0][sub_group_id][kj], sigma_local_real[1][sub_group_id][kj]);
-                  s2 = (real_2_t)(sigma_local_imag[0][sub_group_id][kj], sigma_local_imag[1][sub_group_id][kj]);
+                  s1 = real_2_t(sigma_local_real[0][sub_group_id][kj], sigma_local_real[1][sub_group_id][kj]);
+                  s2 = real_2_t(sigma_local_imag[0][sub_group_id][kj], sigma_local_imag[1][sub_group_id][kj]);
                   snew1_ij += ham_local_real[ik] * s2;
                   snew1_ij += ham_local_imag[ik] * s1;
                   snew2_ij -= ham_local_real[ik] * s1;
                   snew2_ij += ham_local_imag[ik] * s2;
 
                   // Reassemble real_2_t elements from local memory: 'vector processing' gives better performance here
-                  s1 = (real_2_t)(sigma_local_real[0][sub_group_id][ik], sigma_local_real[1][sub_group_id][ik]);
-                  s2 = (real_2_t)(sigma_local_imag[0][sub_group_id][ik], sigma_local_imag[1][sub_group_id][ik]);
+                  s1 = real_2_t(sigma_local_real[0][sub_group_id][ik], sigma_local_real[1][sub_group_id][ik]);
+                  s2 = real_2_t(sigma_local_imag[0][sub_group_id][ik], sigma_local_imag[1][sub_group_id][ik]);
                   snew1_ij -= ham_local_real[kj] * s2;
                   snew1_ij += ham_local_imag[kj] * s1;
                   snew2_ij += ham_local_real[kj] * s1;
@@ -1350,8 +1353,8 @@ long benchmark(
                 }
 
                 // Write output sigma matrices 'm' and 'm+1', element (i,j)
-                d_sigma_out[sigma_id(i, j, m)] = (real_2_t)(snew1_ij.x(), snew2_ij.x());
-                d_sigma_out[sigma_id(i, j, m + 1)] = (real_2_t)(snew1_ij.y(), snew2_ij.y());
+                d_sigma_out[sigma_id(i, j, m)] = real_2_t(snew1_ij.x(), snew2_ij.x());
+                d_sigma_out[sigma_id(i, j, m + 1)] = real_2_t(snew1_ij.y(), snew2_ij.y());
               }
             }
 
@@ -1385,6 +1388,15 @@ long benchmark(
 
     // measure the differences between the CPU and GPU results 
     deviation = compare_matrices(sigma_out, sigma_reference_transformed, dim, num);
+
+    // the summed deviation is relative to the summed magnitude of the reference
+    real_t magnitude = 0;
+    for (size_t i = 0; i < size_sigma; i++) magnitude += std::abs(sigma_reference_transformed[i]);
+    const real_t tolerance = (sizeof(real_t) == 8 ? 1e-12 : 1e-5) * magnitude;
+    if (!(deviation <= tolerance)) { // also catches NaN
+      std::cout << "Kernel " << look_up(kernel_id) << " exceeds the tolerance " << tolerance << std::endl;
+      ok = false;
+    }
 
     std::cout << "Deviation of kernel " << look_up(kernel_id) << ": " << deviation << std::endl;
   } else {
@@ -1493,6 +1505,7 @@ int main(int argc, char* argv[])
   ktime += BENCHMARK(24, 2, NO_TRANSFORM, SCALE_HAMILT, NO_TRANSFORM);
 
   printf("Total kernel time for all benchmarks %lf (s)\n", ktime * 1e-9);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   free(hamiltonian);
   free(sigma_in);
@@ -1500,5 +1513,5 @@ int main(int argc, char* argv[])
   free(sigma_reference);
   free(sigma_reference_transformed);
 
-  return 0;
+  return ok ? 0 : 1;
 }
