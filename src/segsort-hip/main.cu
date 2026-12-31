@@ -264,5 +264,5 @@ int main()
 
     printf("%s\n", errors == 0 ? "PASS" : "FAIL");
 
-    return 0;
+    return errors == 0 ? 0 : 1;
 }
