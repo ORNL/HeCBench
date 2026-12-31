@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp utils.h
+%.o: %.cpp utils.h ../wlcpow-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

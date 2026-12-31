@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cmath>
 #include <cuda.h>
+#include "reference.h"
 
 using namespace std;
 
@@ -273,6 +274,9 @@ int main(int argc, char* argv[]) {
 
   printf("Average execution time of kernels: %f (s)\n", (time * 1e-9f) / Nsample);
 
+  const bool ok = verify(Nsample, r1_tot, r2_tot, r12_tot,
+                         naccept/double(Npoint)/double(Ngen_per_block)/double(Nsample));
+
   CHECK(cudaFree(x1));
   CHECK(cudaFree(y1));
   CHECK(cudaFree(z1));
@@ -284,6 +288,6 @@ int main(int argc, char* argv[]) {
   CHECK(cudaFree(blocksums));
   CHECK(cudaFree(statsum));
   CHECK(cudaFree(ranstates));
-  return 0;
+  return ok ? 0 : 1;
 }
 

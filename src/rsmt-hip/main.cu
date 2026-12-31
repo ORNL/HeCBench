@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <chrono>
 #include "utils.h"
+#include "../rsmt-cuda/reference.h"
 
 static __device__ int currpos1 = 0;
 static __device__ int currpos2 = 0;
@@ -465,6 +466,8 @@ int main(int argc, char* argv[])
   }
   printf("total wirelength: %ld\n", total_len);
   printf("total pins: %ld\n", total_pin);
+  bool ok = verify(idxin, xin, yin, idxout, xout, yout, edges, numnets);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   // clean up
   free_memory(g, n);
@@ -476,5 +479,5 @@ int main(int argc, char* argv[])
   GPU_CHECK(hipHostFree(xin));
   GPU_CHECK(hipHostFree(idxin));
 
-  return 0;
+  return ok ? 0 : 1;
 }

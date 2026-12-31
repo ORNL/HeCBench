@@ -47,7 +47,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu ../che-cuda/kernels.h
+%.o: %.cu ../che-cuda/kernels.h ../che-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

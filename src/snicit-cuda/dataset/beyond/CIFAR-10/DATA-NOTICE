@@ -1,0 +1,27 @@
+DATA NOTICE: snicit (CIFAR-10)
+
+Data files (not stored by HeCBench):
+  cifar-input.txt (9,220,405 bytes, downloaded by fetch.sh)
+  cifar-label.bin (30,730,000 bytes, downloaded by fetch.sh)
+
+What:
+  Preprocessed CIFAR-10 inputs and labels used by snicit benchmark D
+  (`./main -k D`).
+
+Source:
+  SNICIT, https://github.com/IDEA-CUHK/SNICIT (dataset/beyond/CIFAR-10/).
+  fetch.sh downloads both files from `main`, checks their sizes and
+  SHA-256 checksums, and moves them into place atomically; CMake runs it
+  at configure time via FETCHDATA and the Makefiles run it before
+  `make run`.
+
+License:
+  The SNICIT repository is MIT-licensed (see src/snicit-cuda/LICENSE).
+  HeCBench does not redistribute these data files; each user downloads
+  them from the upstream repository.
+
+Used by:
+  snicit-cuda, snicit-hip, snicit-sycl
+
+This data keeps its upstream terms. HeCBench's top-level BSD-3-Clause
+LICENSE does not apply to it.

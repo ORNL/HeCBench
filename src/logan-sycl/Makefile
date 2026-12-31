@@ -76,7 +76,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-src/main.o: src/main.cpp src/logan.hpp
+src/main.o: src/main.cpp src/logan.hpp ../logan-cuda/src/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 src/seed.o: src/seed.cpp src/seed.hpp

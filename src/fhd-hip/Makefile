@@ -47,7 +47,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu Makefile
+%.o: %.cu ../fhd-cuda/reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
@@ -57,4 +57,4 @@ test: $(program)
 	./$(program) 1000 8192 1
 
 run: $(program)
-	$(LAUNCHER) ./$(program) 100000 2097152 0
+	$(LAUNCHER) ./$(program) 100000 2097152 1

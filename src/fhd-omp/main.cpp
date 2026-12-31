@@ -4,6 +4,8 @@
 #include <chrono>
 #include <omp.h>
 
+#include "../fhd-cuda/reference.h"
+
 #define CHUNK_S 4096
 
 int main(int argc, char* argv[]) {
@@ -72,7 +74,10 @@ int main(int argc, char* argv[]) {
       float xn = h_x[n];
       float yn = h_y[n];
       float zn = h_z[n];
-      #pragma omp parallel for simd reduction(+:r,i)
+      // Use simd instead of nested parallel for simd inside target teams distribute parallel for:
+      // nested parallel for simd causes nvc++ to hang at compile time and AMD clang to produce
+      // intermittent wrong results or GPU memory access faults.
+      #pragma omp simd reduction(+:r,i)
       for (int m = 0; m < voxels; m++) {
         float e = 2.f * (float)M_PI * 
                   (h_kx[m] * xn + h_ky[m] * yn + h_kz[m] * zn);
@@ -90,33 +95,10 @@ int main(int argc, char* argv[]) {
     printf("Device execution time %f (s)\n", time * 1e-9f);
   }
   
+  bool ok = true;
   if (verify) {
-    printf("Computing root mean square error between host and device results.\n");
-    printf("This will take a while..\n");
-
-    #pragma omp parallel for 
-    for (int n = 0; n < samples; n++) {
-      float r = h_rfhd[n];
-      float i = h_ifhd[n];
-      #pragma omp parallel for simd reduction(+:r,i)
-      for (int m = 0; m < voxels; m++) {
-        float e = 2.f * (float)M_PI * 
-                  (h_kx[m] * h_x[n] + h_ky[m] * h_y[n] + h_kz[m] * h_z[n]);
-        float c = cosf(e);
-        float s = sinf(e);
-        r += h_rmu[m] * c - h_imu[m] * s;
-        i += h_imu[m] * c + h_rmu[m] * s;
-      }
-      h_rfhd[n] = r;
-      h_ifhd[n] = i;   
-    }
-
-    float err = 0.f;
-    for (int i = 0; i < samples; i++) {
-      err += (h_rfhd[i] - rfhd[i]) * (h_rfhd[i] - rfhd[i]) +
-             (h_ifhd[i] - ifhd[i]) * (h_ifhd[i] - ifhd[i]) ;
-    }
-    printf("RMSE = %f\n", sqrtf(err / (2*samples)));
+    ok = verify_fhd(samples, voxels, h_rmu, h_imu, h_kx, h_ky, h_kz,
+                    h_x, h_y, h_z, rfhd, ifhd);
   }
  
   free(h_rmu);
@@ -132,5 +114,5 @@ int main(int argc, char* argv[]) {
   free(h_y);
   free(h_z);
 
-  return 0;
+  return ok ? 0 : 1;
 }

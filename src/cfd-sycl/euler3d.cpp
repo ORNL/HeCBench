@@ -17,6 +17,7 @@
 #include <math.h>
 #include <sycl/sycl.hpp>
 #include "util.h"
+#include "../cfd-cuda/reference.h"
 
 /*
  * Options 
@@ -310,7 +311,7 @@ int main(int argc, char** argv){
     {
       // duplicate the last element
       h_elements_surrounding_elements[i + j*nelr] = h_elements_surrounding_elements[last + j*nelr];	
-      for(int k = 0; k < NDIM; k++) h_normals[last + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
+      for(int k = 0; k < NDIM; k++) h_normals[i + (j + k*NNB)*nelr] = h_normals[last + (j + k*NNB)*nelr];
     }
   }
 
@@ -359,33 +360,46 @@ int main(int argc, char** argv){
 
   float *d_step_factors = sycl::malloc_device<float>(nelr, q);
 
+  auto solve = [&](const int steps) {
+    initialize_variables(q, nelr, d_variables, d_ff_variable);
+    initialize_variables(q, nelr, d_old_variables, d_ff_variable);
+    initialize_variables(q, nelr, d_fluxes, d_ff_variable);
+    initialize_buffer(q, d_step_factors, 0, nelr);
+
+    // these need to be computed the first time in order to compute time step
+    //std::cout << "Starting..." << std::endl;
+
+    // Begin iterations
+    for(int i = 0; i < steps; i++){
+      copy(q, d_old_variables, d_variables, nelr*NVAR);
+      // for the first iteration we compute the time step
+      compute_step_factor(q, nelr, d_variables, d_areas, d_step_factors);
+      for(int j = 0; j < RK; j++){
+        compute_flux(q, nelr, d_elements_surrounding_elements, d_normals,
+                     d_variables, d_ff_variable, d_fluxes,
+                     d_ff_flux_contribution_density_energy, \
+                     d_ff_flux_contribution_momentum_x,
+                     d_ff_flux_contribution_momentum_y,
+                     d_ff_flux_contribution_momentum_z);
+        time_step(q, j, nelr, d_old_variables, d_variables, d_step_factors, d_fluxes);
+      }
+    }
+  };
+
+  // check the first steps; this is excluded from the offloading time
+  auto check_start = std::chrono::steady_clock::now();
+  solve(CHECK_STEPS);
+  copy(q, h_variables, d_variables, nelr * NVAR);
+  q.wait();
+  const bool ok = verify_euler(nel, nelr, h_areas, h_elements_surrounding_elements,
+                               h_normals, h_ff_variable, h_variables);
+  offload_start += std::chrono::steady_clock::now() - check_start;
+
   q.wait();
 
   auto kernel_start = std::chrono::steady_clock::now();
 
-  initialize_variables(q, nelr, d_variables, d_ff_variable);
-  initialize_variables(q, nelr, d_old_variables, d_ff_variable);	
-  initialize_variables(q, nelr, d_fluxes, d_ff_variable);		
-  initialize_buffer(q, d_step_factors, 0, nelr);
-
-  // these need to be computed the first time in order to compute time step
-  //std::cout << "Starting..." << std::endl;
-
-  // Begin iterations
-  for(int i = 0; i < iterations; i++){
-    copy(q, d_old_variables, d_variables, nelr*NVAR);
-    // for the first iteration we compute the time step
-    compute_step_factor(q, nelr, d_variables, d_areas, d_step_factors);
-    for(int j = 0; j < RK; j++){
-      compute_flux(q, nelr, d_elements_surrounding_elements, d_normals, 
-                   d_variables, d_ff_variable, d_fluxes,
-                   d_ff_flux_contribution_density_energy, \
-                   d_ff_flux_contribution_momentum_x,
-                   d_ff_flux_contribution_momentum_y, 
-                   d_ff_flux_contribution_momentum_z);
-      time_step(q, j, nelr, d_old_variables, d_variables, d_step_factors, d_fluxes);
-    }
-  }
+  if (ok) solve(iterations);
 
   q.wait();
 
@@ -425,5 +439,5 @@ int main(int argc, char** argv){
   delete[] h_variables;
   std::cout << "Done..." << std::endl;
 
-  return 0;
+  return ok ? 0 : 1;
 }

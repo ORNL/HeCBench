@@ -78,7 +78,7 @@ heap.o: heap.cpp heap.h
 
 utils.o: utils.cpp heap.h utils.h
 
-main.o: main.cpp utils.h kernel_metropolis.h kernel_prng.h kernel_reduction.h  
+main.o: main.cpp utils.h kernel_metropolis.h kernel_prng.h kernel_reduction.h ../metropolis-cuda/reference.h
 
 clean:
 	rm -rf $(program) $(obj)

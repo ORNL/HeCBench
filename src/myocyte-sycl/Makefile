@@ -81,6 +81,7 @@ $(program): $(obj)
 	kernel_cam.cpp \
 	kernel_fin.cpp \
 	define.h \
+	../myocyte-cuda/reference.h \
 	file.c
 	$(CC) $(CFLAGS) -c $< -o $@
 

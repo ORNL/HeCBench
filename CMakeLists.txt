@@ -34,7 +34,7 @@ option(HECBENCH_ENABLE_SYCL "Enable SYCL benchmarks" ON)
 option(HECBENCH_ENABLE_OPENMP "Enable OpenMP benchmarks" ON)
 
 # Architecture options
-set(HECBENCH_CUDA_ARCH "sm_80" CACHE STRING "CUDA architecture (e.g., sm_60, sm_70, sm_80, sm_90)")
+set(HECBENCH_CUDA_ARCH "80" CACHE STRING "CUDA architecture (e.g., 60, 70, 80, 90)")
 set(HECBENCH_HIP_ARCH "gfx90a" CACHE STRING "HIP architecture (e.g., gfx908, gfx90a, gfx942)")
 
 # Build configuration

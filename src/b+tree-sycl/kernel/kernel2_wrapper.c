@@ -48,6 +48,7 @@ kernel2_wrapper(
   q.memcpy(RecstartD_acc, recstart, sizeof(int) * count);
 
   int *ReclenD_acc = sycl::malloc_device<int>(count, q);
+  q.memcpy(ReclenD_acc, reclength, sizeof(int) * count);
 
   size_t local_work_size[1];
 #ifdef USE_GPU

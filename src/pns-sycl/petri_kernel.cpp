@@ -19,6 +19,7 @@ void fire_transition(sycl::nd_item<1> &item,
 {
   int val1, val2, val3, to_update;
   int mark1, mark2;
+  int tag = (step << BLOCK_SIZE_BITS) | (int)item.get_local_id(0);
 
   to_update = 0;
   if (item.get_local_id(0)<thd_thrd)
@@ -32,7 +33,8 @@ void fire_transition(sycl::nd_item<1> &item,
       if ( (mark1>0) && (mark2>0) )
 	{
 	  to_update = 1;
-	  conflict_array[tr*N+tc] = step;
+	  // tag the transition with the step and the thread that fires it
+	  conflict_array[tr*N+tc] = tag;
 	}
     }
   __syncthreads();
@@ -41,9 +43,11 @@ void fire_transition(sycl::nd_item<1> &item,
     {
       // If there are conflicts, transitions on even/odd rows are
       // kept when the step is even/odd
-      to_update = ((step & 0x01) == (tr & 0x01) ) ||
-	( (conflict_array[val1*N+val2]!=step) &&
-	  (conflict_array[val3*N+((val2==0)? N-1: val2-1)]!=step) );
+      // A transition selected by several threads is fired by one of them
+      to_update = (conflict_array[tr*N+tc] == tag) &&
+	( ((step & 0x01) == (tr & 0x01) ) ||
+	  ( ((conflict_array[val1*N+val2]>>BLOCK_SIZE_BITS)!=step) &&
+	    ((conflict_array[val3*N+((val2==0)? N-1: val2-1)]>>BLOCK_SIZE_BITS)!=step) ) );
     }
 
   // now update state
@@ -57,6 +61,11 @@ void fire_transition(sycl::nd_item<1> &item,
   if (to_update)
     {
       g_places[val3*N+val2]++;  // the place below
+    }
+  __syncthreads();
+  // a separate step as two transitions may output to the same place
+  if (to_update)
+    {
       g_places[tr*N+(tc==N-1? 0: tc+1)]++; // the place on the right
     }
   __syncthreads();
@@ -79,6 +88,10 @@ void initialize_grid(sycl::nd_item<1> &item, uint32* mt, int* g_places, int nsqu
     {
       g_places[threadIdx_x+(loop_num<<BLOCK_SIZE_BITS)] = 0x01010101;
     }
+
+  // clear the tags left by the previous trajectory
+  for (i=threadIdx_x; i<nsquare2; i+=BLOCK_SIZE)
+    g_places[(nsquare2>>2)+i] = 0;
 
   RandomInit(item, mt, item.get_group(0)+seed);
 }

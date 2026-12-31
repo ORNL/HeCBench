@@ -27,7 +27,10 @@ struct kurtosis_unary_op
 
 struct kurtosis_binary_op {
   kurtosisResult operator()(const kurtosisResult& x, const kurtosisResult& y) const {
-    float count  = x.count + y.count;
+    // products of the integer counts overflow for more than 46340 elements
+    float xc = x.count;
+    float yc = y.count;
+    float count  = xc + yc;
     float count2 = count  * count;
     float count3 = count2 * count;
 
@@ -37,7 +40,7 @@ struct kurtosis_binary_op {
     float delta4 = delta3 * delta;
 
     kurtosisResult result;
-    result.count = count;
+    result.count = x.count + y.count;
 
     result.mean = x.mean + delta * y.count / count;
 
@@ -49,8 +52,8 @@ struct kurtosis_binary_op {
     result.m3 += 3.0f * delta * (x.count * y.m2 - y.count * x.m2) / count;
 
     result.m4  = x.m4 + y.m4;
-    result.m4 += delta4 * x.count * y.count * (x.count * x.count - x.count * y.count + y.count * y.count) / count3;
-    result.m4 += 6.0f * delta2 * (x.count * x.count * y.m2 + y.count * y.count * x.m2) / count2;
+    result.m4 += delta4 * x.count * y.count * (xc * xc - xc * yc + yc * yc) / count3;
+    result.m4 += 6.0f * delta2 * (xc * xc * y.m2 + yc * yc * x.m2) / count2;
     result.m4 += 4.0f * delta * (x.count * y.m3 - y.count * x.m3) / count;
 
     return result;

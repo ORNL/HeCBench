@@ -118,7 +118,7 @@ int main(int argc, char* argv[]) {
       num_input,
       is_cifar
     );
-    SNICIT_obj.infer(input_path);
+    bool ok = SNICIT_obj.infer(input_path);
 
-  return 0;
+  return ok ? 0 : 1;
 }

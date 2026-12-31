@@ -14,6 +14,7 @@
 #include <string.h>
 #include <chrono>
 #include <cublas_v2.h>
+#include "reference.h"
 
 // Parameters.  These may change from run-to-run
 #define M         (500)         // vertical dimension of the temperature array
@@ -857,80 +858,101 @@ int main(int argc, char* argv[]) {
   //=============================================================================
 
   // Begin timestep computation.
-  float frames = 0.f;
-  int tstep = 0;
+  auto run = [&](const int endstep) {
+    float frames = 0.f;
+    int tstep = 0;
 
-  // Variable to store timing information
-  auto start = std::chrono::steady_clock::now();
+    for(int c = STARTSTEP; c < endstep; c++) {
+      // Use SHORTG macro to call g succinctly.
+      // x = g(T,0)
+      // z = g(T + (dt/3)*x, 0)
+      // z = g(T + (2*dt/3)*z, 1)
+      // T = T + (dt/4)*(x + 3z)
+      // Store the first part of RK3 in d_xrk3
+      SHORTG(d_T, 1, d_xrk3, c);
 
-  for(int c = STARTSTEP; c < ENDSTEP; c++) {
-    // Use SHORTG macro to call g succinctly.
-    // x = g(T,0)
-    // z = g(T + (dt/3)*x, 0)
-    // z = g(T + (2*dt/3)*z, 1)
-    // T = T + (dt/4)*(x + 3z)
-    // Store the first part of RK3 in d_xrk3
-    SHORTG(d_T, 1, d_xrk3, c);
+      // add (dt/3)*d_xrk3 to T, store the result in T temporarily.
+      //    cublasSaxpy(h, N*(M-2), (dt/3.f), d_xrk3, 1, d_T, 1);
+      //DEBUG
+      cublasScopy(h, N*(M-2), d_T, 1, d_temp,  1);
+      alpha = dt/3.f;
+      cublasSaxpy(h, N*(M-2), &alpha, d_xrk3, 1, d_temp, 1);
+      // Compute d_yrk3 = g(T + (dt/3)*d_xrk3, 0) by using the updated T.
+      //    SHORTG(d_T, 0, d_yrk3);
 
-    // add (dt/3)*d_xrk3 to T, store the result in T temporarily.
-    //    cublasSaxpy(h, N*(M-2), (dt/3.f), d_xrk3, 1, d_T, 1);
-    //DEBUG
-    cublasScopy(h, N*(M-2), d_T, 1, d_temp,  1);
-    alpha = dt/3.f;
-    cublasSaxpy(h, N*(M-2), &alpha, d_xrk3, 1, d_temp, 1);
-    // Compute d_yrk3 = g(T + (dt/3)*d_xrk3, 0) by using the updated T.
-    //    SHORTG(d_T, 0, d_yrk3);
+      //DEBUG
+      SHORTG(d_temp, 0, d_yrk3, 0);
 
-    //DEBUG
-    SHORTG(d_temp, 0, d_yrk3, 0);
+      // return d_T to its original state by subtracting (dt/3)*x
+      //    cublasSaxpy(h, N*(M-2), (-(dt/3.f)), d_xrk3, 1, d_T, 1);
+      // Add (2*dt/3)*d_yrk3 to T, store the result in T temporarily.
+      //    cublasSaxpy(h, N*(M-2), (2.f*(dt/3)), d_yrk3, 1, d_T, 1);
+      //DEBUG
+      cublasScopy(h, N*(M-2), d_T, 1, d_temp, 1);
+      alpha = 2.f*(dt/3.f);
+      cublasSaxpy(h, N*(M-2), &alpha, d_yrk3, 1, d_temp, 1);
+      // Compute d_zrk3 = g(T + (2*dt/3)*d_yrk3) by using the updated T.
+      //    SHORTG(d_T, 1, d_zrk3);
 
-    // return d_T to its original state by subtracting (dt/3)*x
-    //    cublasSaxpy(h, N*(M-2), (-(dt/3.f)), d_xrk3, 1, d_T, 1);
-    // Add (2*dt/3)*d_yrk3 to T, store the result in T temporarily.
-    //    cublasSaxpy(h, N*(M-2), (2.f*(dt/3)), d_yrk3, 1, d_T, 1);
-    //DEBUG
-    cublasScopy(h, N*(M-2), d_T, 1, d_temp, 1);
-    alpha = 2.f*(dt/3.f);
-    cublasSaxpy(h, N*(M-2), &alpha, d_yrk3, 1, d_temp, 1);
-    // Compute d_zrk3 = g(T + (2*dt/3)*d_yrk3) by using the updated T.
-    //    SHORTG(d_T, 1, d_zrk3);
+      //DEBUG
+      SHORTG(d_temp, 0, d_zrk3, 0);
 
-    //DEBUG
-    SHORTG(d_temp, 0, d_zrk3, 0);
+      // return d_T to its original state by subtracting (2*dt/3)*d_yrk3
+      //    cublasSaxpy(h, N*(M-2), (-(2.f*(dt/3))), d_yrk3, 1, d_T, 1);
+      // T+= (dt/4)*(x + 3z)
+      // Add (dt/4)*d_xrk3 to d_T
+      //    cublasSaxpy(h, N*(M-2), (dt/4.f), d_xrk3, 1, d_T, 1);
+      // Add 3*(dt/4)*d_zrk3 to d_T
+      //    cublasSaxpy(h, N*(M-2), (3.f*(dt/4.f)), d_zrk3, 1, d_T, 1);
+      //DEBUG
+      alpha = dt/4.f;
+      cublasSaxpy(h, N*(M-2), &alpha, d_xrk3, 1, d_T, 1);
+      alpha = 3.f * alpha;
+      cublasSaxpy(h, N*(M-2), &alpha, d_zrk3, 1, d_T, 1);
 
-    // return d_T to its original state by subtracting (2*dt/3)*d_yrk3
-    //    cublasSaxpy(h, N*(M-2), (-(2.f*(dt/3))), d_yrk3, 1, d_T, 1);
-    // T+= (dt/4)*(x + 3z)
-    // Add (dt/4)*d_xrk3 to d_T
-    //    cublasSaxpy(h, N*(M-2), (dt/4.f), d_xrk3, 1, d_T, 1);
-    // Add 3*(dt/4)*d_zrk3 to d_T
-    //    cublasSaxpy(h, N*(M-2), (3.f*(dt/4.f)), d_zrk3, 1, d_T, 1);
-    //DEBUG
-    alpha = dt/4.f;
-    cublasSaxpy(h, N*(M-2), &alpha, d_xrk3, 1, d_T, 1);
-    alpha = 3.f * alpha;
-    cublasSaxpy(h, N*(M-2), &alpha, d_zrk3, 1, d_T, 1);
+      // update the value of dt (in host) from d_dt (in device)
+      cublasGetVector(1, sizeof(float), d_dt, 1, &h_dt, 1);
+      dt = h_dt;
+      frames += dt;
 
-    // update the value of dt (in host) from d_dt (in device)
-    cublasGetVector(1, sizeof(float), d_dt, 1, &h_dt, 1);
-    dt = h_dt;
-    frames += dt;
-
-    // keeps track of several Nu samples.
-    if(frames > FRAMESIZE) {
-      tstep++;
-      // Calculate the nusselt number throughout the array and save
-      float nunum = NusseltCompute(h, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu);
-      printf("Nusselt number: %.1f\n", nunum);
-      frames = 0.f;
+      // keeps track of several Nu samples.
+      if(frames > FRAMESIZE) {
+        tstep++;
+        // Calculate the nusselt number throughout the array and save
+        float nunum = NusseltCompute(h, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu);
+        printf("Nusselt number: %.1f\n", nunum);
+        frames = 0.f;
+      }
     }
-  }
+  };
 
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  auto time_sec = time * 1e-9f;
-  printf("Total compute time: %f (s)\n", time_sec);
-  printf("Average compute time per step: %f (s)\n", time_sec / ENDSTEP);
+  // Compare a few steps from a rough temperature field with the host reference
+  float* h_Tcheck = (float*)malloc(N*(M-2)*sizeof(float));
+  check_temperature(N*(M-2), h_Tcheck);
+  cublasSetVector(N*(M-2), sizeof(float), h_Tcheck, 1, d_T, 1);
+  run(STARTSTEP + CHECK_STEPS);
+  cublasGetVector(N*(M-2), sizeof(float), d_T, 1, h_Tcheck, 1);
+  const bool ok = verify_convection(M-2, N, RA, DT_START, h_Tcheck,
+                                    NusseltCompute(h, d_T, d_nutop, d_ztop, d_zbot, d_nubot, d_trnu));
+  free(h_Tcheck);
+
+  if (ok) {
+    // Restore the initial state
+    cublasSetVector(N*(M-2), sizeof(float), h_T, 1, d_T, 1);
+    dt = h_dt = DT_START;
+    cublasSetVector(1, sizeof(float), &h_dt, 1, d_dt, 1);
+
+    // Variable to store timing information
+    auto start = std::chrono::steady_clock::now();
+
+    run(ENDSTEP);
+
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    auto time_sec = time * 1e-9f;
+    printf("Total compute time: %f (s)\n", time_sec);
+    printf("Average compute time per step: %f (s)\n", time_sec / ENDSTEP);
+  }
 
   free(h_X);
   free(h_Z);
@@ -971,5 +993,5 @@ int main(int argc, char* argv[]) {
 
   cublasDestroy(h);
   printf("Done.\n");
-  return 0;
+  return ok ? 0 : 1;
 }

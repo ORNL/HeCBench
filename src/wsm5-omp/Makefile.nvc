@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp ../wsm5-cuda/constants.h spt.h utils.h kernel.h
+%.o: %.cpp ../wsm5-cuda/constants.h ../wsm5-cuda/reference.h spt.h utils.h kernel.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

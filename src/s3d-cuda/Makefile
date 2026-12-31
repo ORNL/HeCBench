@@ -58,7 +58,7 @@ Option.o: Option.cu Option.h
 OptionParser.o: OptionParser.cu OptionParser.h  Utility.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-S3D.o: S3D.cu S3D.h OptionParser.h gr_base.h ratt.h \
+S3D.o: S3D.cu reference.h S3D.h OptionParser.h gr_base.h ratt.h \
        ratt2.h ratx.h qssa.h qssa2.h rdwdot.h 
 	$(CC) $(CFLAGS) -c $< -o $@
 

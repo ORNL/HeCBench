@@ -44,6 +44,7 @@ int main(int argc, char** argv) {
   data.setItersPerBlock(itersPerBlock);
   data.setSeeds({ { { { 0, 0, 0 } } } }); // set 0 0 0 voxel to zero
   data.solveEikonal();
+  const bool ok = data.verify();
   data.writeNRRD(name);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -33,11 +33,11 @@ endif
 ./main:	./main.o \
 	./kernel/kernel_wrapper.o \
 	./util/file/file.o \
-	./util/num/num.o \
+	./util/num/num.o
 	$(CC) $(CFLAGS) ./main.o \
 		./kernel/kernel_wrapper.o \
 		./util/file/file.o \
-		./util/num/num.o
+		./util/num/num.o \
 		$(LDFLAGS) \
 		-o main
 
@@ -54,7 +54,8 @@ endif
 	./kernel/embedded_fehlberg_7_8.c \
 	./kernel/master.c \
 	./kernel/kernel_cam.h \
-	./kernel/kernel_ecc.h
+	./kernel/kernel_ecc.h \
+	../myocyte-cuda/reference.h
 	$(CC) $(CFLAGS)	./kernel/kernel_wrapper.c \
 		-c \
 		-o ./kernel/kernel_wrapper.o 

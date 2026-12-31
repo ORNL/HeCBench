@@ -46,7 +46,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu petri.h petri_kernel.cu rand_gen.cu randomc.h Makefile
+%.o: %.cu petri.h petri_kernel.cu rand_gen.cu randomc.h reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

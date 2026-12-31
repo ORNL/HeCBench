@@ -1,6 +1,7 @@
 # diamond-hip/CMakeLists.txt
 
 set(DMND_PATH "${CMAKE_CURRENT_LIST_DIR}/../diamond-sycl")
+FETCHDATA("${DMND_PATH}/fetch.sh")
 
 add_hecbench_benchmark(
     NAME diamond

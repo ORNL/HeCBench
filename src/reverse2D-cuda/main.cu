@@ -2,9 +2,10 @@
 #include <stdlib.h>
 #include <random>
 #include "reverse.cuh"
+#include "reference.h"
 
 template <typename T>
-void eval_case(T* d_in, T* h_in, T* d_out, T* h_out, 
+bool eval_case(T* d_in, T* h_in, T* d_out, T* h_out, 
                bool rowMajor, bool alongRows,
                int nrows, int ncols, const int repeat)
 { 
@@ -15,23 +16,30 @@ void eval_case(T* d_in, T* h_in, T* d_out, T* h_out,
   const size_t matrix_size = (size_t)nrows * ncols;
   const size_t elem_size = sizeof(T) * matrix_size;
   cudaMemcpy(d_in, h_in, elem_size, cudaMemcpyHostToDevice);
+  // clear the result of the previous case
+  cudaMemset(d_out, 0, elem_size);
 
   long time = 0;
   for (int i = 0; i < repeat; i++)
     time += reverse(d_out, d_in, nrows, ncols, rowMajor, alongRows, 0);
   printf("Average kernel execution time: %f (ms)\n", time * 1e-6f / repeat);
 
-#ifdef DEBUG
   cudaMemcpy(h_out, d_out, elem_size, cudaMemcpyDeviceToHost);
+
+#ifdef DEBUG
   for (size_t i = 1; i <= matrix_size; i++) {
     printf("%d ", h_out[i-1]);
     if (i % ncols == 0) printf("\n");
   }
 #endif
+
+  const size_t errors = reverse_mismatches(h_out, h_in, nrows, ncols, rowMajor, alongRows);
+  if (errors) printf("%zu of %zu elements are wrong\n", errors, matrix_size);
+  return errors == 0;
 }
 
 template <typename T>
-void eval(const int nrows, const int ncols, const int repeat)
+bool eval(const int nrows, const int ncols, const int repeat)
 {
   const size_t matrix_size = (size_t)nrows * ncols;
   const size_t elem_size = sizeof(T) * matrix_size;
@@ -57,15 +65,18 @@ void eval(const int nrows, const int ncols, const int repeat)
   }
  
   // specify the number of test cases
-  eval_case(d_in, h_in, d_out, h_out, true, true, nrows, ncols, repeat); 
-  eval_case(d_in, h_in, d_out, h_out, true, false, nrows, ncols, repeat); 
-  eval_case(d_in, h_in, d_out, h_out, false, true, nrows, ncols, repeat); 
-  eval_case(d_in, h_in, d_out, h_out, false, false, nrows, ncols, repeat); 
+  bool ok = true;
+  ok &= eval_case(d_in, h_in, d_out, h_out, true, true, nrows, ncols, repeat);
+  ok &= eval_case(d_in, h_in, d_out, h_out, true, false, nrows, ncols, repeat);
+  ok &= eval_case(d_in, h_in, d_out, h_out, false, true, nrows, ncols, repeat);
+  ok &= eval_case(d_in, h_in, d_out, h_out, false, false, nrows, ncols, repeat);
   
   free(h_in);
   free(h_out);
   cudaFree(d_in);
   cudaFree(d_out);
+
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -79,14 +90,17 @@ int main(int argc, char* argv[]) {
   const int ncols = atoi(argv[2]);
   const int repeat = atoi(argv[3]);
 
+  bool ok = true;
   printf("\nThe size of each matrix element is %zu byte\n", sizeof(unsigned char));
-  eval<unsigned char>(nrows, ncols, repeat);
+  ok &= eval<unsigned char>(nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(ushort));
-  eval<ushort>(nrows, ncols, repeat);
+  ok &= eval<ushort>(nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(uint));
-  eval<uint>(nrows, ncols, repeat);
+  ok &= eval<uint>(nrows, ncols, repeat);
   printf("\nThe size of each matrix element is %zu bytes\n", sizeof(ulong));
-  eval<ulong>(nrows, ncols, repeat);
+  ok &= eval<ulong>(nrows, ncols, repeat);
 
-  return 0;
+  printf("\n%s\n", ok ? "PASS" : "FAIL");
+
+  return ok ? 0 : 1;
 }

@@ -4,12 +4,16 @@ Data files tracked by DVC in this directory (fetch with `dvc pull`):
   data.tar.gz -> data.csv
 
 What:
-  Two-column numeric samples for the Gibbs-Metropolis example.
+  Bladder cancer deaths in US counties, 2000-2004, for the Gibbs-Metropolis
+  example. Column 1 is the number of deaths (integer y), column 2 the number of
+  person-years divided by 100,000 (float n).
 
 Source:
   https://github.com/arendsee/cuda-gibbs-example,
-  sample-data/prepared-data.csv (byte-identical at upstream commit
-  f1c74810ee6d, checked 2026-11-19)
+  sample-data/full-dataset.csv at commit f1c74810ee6d, converted with
+    awk 'BEGIN{FS=","} NR > 2 {print $8, $6/100000}' full-dataset.csv > data.csv
+  The upstream sample-data/prepared-data.csv is not used: it has the columns in
+  the opposite order and the mortality rate instead of the number of deaths.
 
 Copyright:
   The cuda-gibbs-example author (GitHub: arendsee).

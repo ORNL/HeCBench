@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp bondsKernelsGpu.cpp bondsKernelsCpu.cpp \
+%.o: %.cpp ../bonds-cuda/reference.h bondsKernelsGpu.cpp bondsKernelsCpu.cpp \
            bondsKernelsCpu.h bondsKernelsGpu.h bondsStructs.h 
 	$(CC) $(CFLAGS) -c $< -o $@
 

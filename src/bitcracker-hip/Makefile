@@ -57,4 +57,4 @@ clean:
 run: $(program)
 	$(LAUNCHER) ./$(program) -f ../bitcracker-cuda/hash_pass/img_win8_user_hash.txt \
                      -d ../bitcracker-cuda/hash_pass/user_passwords_60000.txt \
-                     -b 60000
+                     -b 60000 -e paperino

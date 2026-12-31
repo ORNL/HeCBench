@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cuda.h>
 #include <curand_kernel.h>
+#include "reference.h"
 
 #define CUDA_CALL(x) do { if((x) != cudaSuccess) { \
   printf("Error at %s:%d\n",__FILE__,__LINE__); \
@@ -279,6 +280,7 @@ int main(int argc, char *argv[])
 
   double mean_a = 0.0, mean_b = 0.0;
   double total_time = 0.0;
+  std::vector<Trial> history; // for verification
 
   for(int i = 0; i < trials; i++) {
     auto start = std::chrono::steady_clock::now();
@@ -309,6 +311,8 @@ int main(int argc, char *argv[])
       log_sum += host_lpsum[j];
     }
 
+    Trial trial = {a, b, flat_sum, log_sum, 0, 0};
+
     // Sample one random value from a's distribution
     a = sample_a(a, b, N, log_sum);
     mean_a += a;
@@ -316,10 +320,18 @@ int main(int argc, char *argv[])
     // And then from b's distribution given the new a
     b = sample_b(a, N, flat_sum);
     mean_b += b;
+
+    trial.a_next = a;
+    trial.b_next = b;
+    history.push_back(trial);
   }
 
   printf("Average execution time of kernels: %f (us)\n", (total_time * 1e-3f) / trials);
   printf("a = %lf (avg), b = %lf (avg)\n", mean_a / trials, mean_b / trials);
+
+  std::vector<float> theta(N);
+  CUDA_CALL(cudaMemcpy(theta.data(), dev_theta, n_size, cudaMemcpyDeviceToHost));
+  const bool ok = verify(history, theta.data(), y, n, N);
 
   /*------ Free Memory -------------------------------------------*/
 
@@ -334,5 +346,5 @@ int main(int argc, char *argv[])
   free(y);
   free(n);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

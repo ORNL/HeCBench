@@ -27,6 +27,8 @@ public:
   *       The defaults are used if nothing is provided.
   */
   void solveEikonal();
+  // compares the answer with the discrete eikonal equation
+  bool verify();
   //public member for answer
   std::vector<std::vector<std::vector<double> > > answer_;
 private:

@@ -52,7 +52,7 @@ clean:
 	rm -rf $(program) $(obj)
 
 ../data/ge-spmm/amazon0302/amazon0302.mtx: ../data/ge-spmm/amazon0302.tar.gz
-	tar -xzmf $< -C ../data/ge-spmm
+	tar --no-same-owner -xzmf $< -C ../data/ge-spmm
 
 run: $(program) ../data/ge-spmm/amazon0302/amazon0302.mtx
 	$(LAUNCHER) ./$(program) ../data/ge-spmm/amazon0302/amazon0302.mtx 8 1000

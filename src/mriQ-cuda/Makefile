@@ -46,7 +46,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cu computeQ.cu Makefile
+main.o: main.cu computeQ.cu reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 file.o: file.cc file.h Makefile

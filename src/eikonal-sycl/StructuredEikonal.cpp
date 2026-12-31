@@ -1,4 +1,5 @@
 #include "StructuredEikonal.h"
+#include "../eikonal-cuda/reference.h"
 
 StructuredEikonal::StructuredEikonal(sycl::queue &q, bool verbose) 
   :verbose_(verbose), isGpuMemCreated_(false),
@@ -292,6 +293,10 @@ void StructuredEikonal::solveEikonal() {
   this->useSeeds();
   runEikonalSolverSimple(q, this->memoryStruct_);
   this->get_solution();
+}
+
+bool StructuredEikonal::verify() {
+  return verify_eikonal(this->answer_, this->speeds_, this->seeds_);
 }
 
 std::vector< std::vector< std::vector<double> > > 

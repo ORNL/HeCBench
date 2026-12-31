@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cpp computeQ.cpp
+main.o: main.cpp computeQ.cpp ../mriQ-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 file.o: ../mriQ-cuda/file.cc ../mriQ-cuda/file.h  

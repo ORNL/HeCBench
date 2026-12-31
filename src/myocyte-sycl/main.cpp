@@ -91,7 +91,5 @@ int main(int argc, char *argv []){
     }
   }
 
-  work(xmax, workload);
-
-  return 0;
+  return work(xmax, workload);
 }

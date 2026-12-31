@@ -4,7 +4,9 @@
 #include <iostream>
 #include <random>
 #include <fstream>
+#include <algorithm>
 #include <omp.h>
+#include "../che-cuda/reference.h"
 
 //define the data set size for a cubic volume
 #define DATAXSIZE 256
@@ -271,50 +273,71 @@ int main(int argc, char *argv[])
   double *f  = (double*) fold;
   double *cn  = (double*) cnew;
 
+  const std::vector<double> c_init(co, co + vol);
+  bool ok = false;
+
 #pragma omp target data map(to: co[0:vol]) \
                         map(alloc: cn[0:vol], mu[0:vol], f[0:vol])
 
 {
-  auto start = std::chrono::steady_clock::now();
-  double integral_c = 0.0;
-  double integral_mu = 0.0;
-  double integral_f = 0.0;
-
-  for (int t = 0; t < t_f; t++) {
-
+  // compare a few steps with the reference before timing, then restore the initial data
+  const int check_steps = 3;
+  for (int t = 0; t < check_steps; t++) {
     chemicalPotential(cold,muold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     localFreeEnergyFunctional(cold,fold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     cahnHilliard(cnew,cold,muold,D,dt,dx,dy,dz);
-
-    if (t > 0 && t % (t_freq - 1) == 0) {
-      #pragma omp target update from(cn[0:vol])
-      #pragma omp target update from(mu[0:vol])
-      #pragma omp target update from(f[0:vol])
-
-      integral_c = integral(cnew,nx,ny,nz);
-
-      ofile_c << t << "," << integral_c << "\n";
-
-      integral_mu = integral(muold,nx,ny,nz);
-
-      ofile_mu << t << "," << integral_mu << "\n";
-
-      integral_f = integral(fold,nx,ny,nz);
-
-      ofile_f << t << "," << integral_f << "\n";
-    }
-
     Swap(cnew, cold);
   }
+  #pragma omp target update from(co[0:vol])
+  #pragma omp target update from(mu[0:vol])
+  #pragma omp target update from(f[0:vol])
+  ok = verify_che(c_init.data(), co, mu, f,
+                  nx, ny, nz, check_steps, dx, dy, dz, dt, e_AA, e_BB, e_AB, gamma, D);
+  std::copy(c_init.begin(), c_init.end(), co);
+  #pragma omp target update to(co[0:vol])
 
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  if (ok) {
+    auto start = std::chrono::steady_clock::now();
+    double integral_c = 0.0;
+    double integral_mu = 0.0;
+    double integral_f = 0.0;
+
+    for (int t = 0; t < t_f; t++) {
+
+      chemicalPotential(cold,muold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+      localFreeEnergyFunctional(cold,fold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+      cahnHilliard(cnew,cold,muold,D,dt,dx,dy,dz);
+
+      if (t > 0 && t % (t_freq - 1) == 0) {
+        #pragma omp target update from(cn[0:vol])
+        #pragma omp target update from(mu[0:vol])
+        #pragma omp target update from(f[0:vol])
+
+        integral_c = integral(cnew,nx,ny,nz);
+
+        ofile_c << t << "," << integral_c << "\n";
+
+        integral_mu = integral(muold,nx,ny,nz);
+
+        ofile_mu << t << "," << integral_mu << "\n";
+
+        integral_f = integral(fold,nx,ny,nz);
+
+        ofile_f << t << "," << integral_f << "\n";
+      }
+
+      Swap(cnew, cold);
+    }
+
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  }
 }
 
   free(cnew);
   free(cold);
   free(muold);
   free(fold);
-  return 0;
+  return ok ? 0 : 1;
 }

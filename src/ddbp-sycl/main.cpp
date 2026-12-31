@@ -38,6 +38,7 @@ Original author: Rodrigo de Barros Vimieiro
 #include <math.h>
 #include <chrono>
 #include <sycl/sycl.hpp>
+#include "../ddbp-cuda/reference.h"
 
 // thread block size
 #define BLOCK_SIZE 256
@@ -148,40 +149,45 @@ void img_integration_kernel(
   const int py = ty + offsetY;
   const int pz = item.get_global_id(0);
 
-  if (px >= nPixY || py >= nPixX || pz >= nSlices) return;
+  // all threads must reach the barriers
+  const bool valid = px < nPixY && py < nPixX && pz < nSlices;
 
   if (direction == integrateXcoord) {
 
     for (int s = 1; s <= item.get_local_range(1); s *= 2) {
 
-      int spot = ty - s;
+      int spot = valid ? ty - s : -1;
 
       double val = 0;
 
       if (spot >= 0) {
         val = d_img[(pz*nPixY*nPixX) + (offsetY + spot) * nPixY + px];
       }
+      item.barrier(sycl::access::fence_space::global_space);
 
       if (spot >= 0) {
         d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
       }
+      item.barrier(sycl::access::fence_space::global_space);
     }
   }
   else
   {
     for (int s = 1; s <= item.get_local_range(2); s *= 2) {
 
-      int spot = tx - s;
+      int spot = valid ? tx - s : -1;
 
       double val = 0;
 
       if (spot >= 0) {
         val = d_img[(pz*nPixY*nPixX) + py * nPixY + spot + offsetX];
       }
+      item.barrier(sycl::access::fence_space::global_space);
 
       if (spot >= 0) {
         d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
       }
+      item.barrier(sycl::access::fence_space::global_space);
     }
   }
 }
@@ -516,13 +522,14 @@ void backprojectionDDb(
   gws[1] = 4;
   gws[0] = 8 * (int)ceilf((float)nProj / 8);
 
-  int Xk = (int)ceilf((float)nDetXMap / (8 - 1));
+  // consecutive blocks overlap by one row, which carries the sum of the previous rows
+  int Xk = (int)ceilf((float)nDetXMap / (4 - 1));
   for (int k = 0; k < Xk; k++) {
 
     q.submit([&] (sycl::handler &cgh) {
       cgh.parallel_for<class img_integralX>(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
         img_integration_kernel(item, d_pProj,
-          nDetXMap, nDetYMap, integrateXcoord, 0, k * 9, nProj);
+          nDetXMap, nDetYMap, integrateXcoord, 0, k * (4 - 1), nProj);
       });
     });
   }
@@ -536,13 +543,13 @@ void backprojectionDDb(
   gws[1] = 8 * (int)ceilf((float)nDetXMap / (8 - 1));
   gws[0] = 8 * (int)ceilf((float)nProj / 8);
 
-  int Yk = (int)ceilf((float)nDetYMap / (8 - 1));
+  int Yk = (int)ceilf((float)nDetYMap / (4 - 1));
   for (int k = 0; k < Yk; k++) {
 
     q.submit([&] (sycl::handler &cgh) {
       cgh.parallel_for<class img_integralY>(sycl::nd_range<3>(gws, lws), [=] (sycl::nd_item<3> item) {
         img_integration_kernel(item, d_pProj,
-            nDetXMap, nDetYMap, integrateYcoord, k * 9, 0, nProj);
+            nDetXMap, nDetYMap, integrateYcoord, k * (4 - 1), 0, nProj);
       });
     });
   }
@@ -756,9 +763,13 @@ int main()
     checkSum += h_pVolume[i];
   printf("checksum = %lf\n", checkSum);
 
+  const bool ok = verify_ddbp(h_pVolume, h_pProj, h_pTubeAngle, h_pDetAngle, nProj,
+                              nPixX, nPixY, nSlices, nDetX, nDetY,
+                              dx, dy, dz, du, dv, DSD, DDR, DAG);
+
   free(h_pVolume);
   free(h_pTubeAngle);
   free(h_pDetAngle);
   free(h_pProj);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -72,6 +72,8 @@ struct Particle
   bool alive; /*flag to avoid removing particles*/
 };
 
+#include "reference.h"
+
 /* Data structure to hold species information*/
 struct Species
 {
@@ -185,6 +187,9 @@ int main(int argc, char* argv[])
     AddParticle(&electrons, x, v);
   }
 
+  /*keep the initial state for verification*/
+  Reference ref(ions.part, electrons.part);
+
   /*copy particles to the GPU*/
   CUDA_ERROR(cudaMemcpy(ions_part_gpu, ions.part,
     NUM_IONS * sizeof(Particle), cudaMemcpyHostToDevice));
@@ -205,6 +210,13 @@ int main(int argc, char* argv[])
 
   RewindSpecies(&ions, ions_part_gpu, ef_gpu);
   RewindSpecies(&electrons, electrons_part_gpu, ef_gpu);
+
+  /*check the rewound velocities*/
+  CUDA_ERROR(cudaMemcpy(ions.part, ions_part_gpu,
+    NUM_IONS * sizeof(Particle), cudaMemcpyDeviceToHost));
+  CUDA_ERROR(cudaMemcpy(electrons.part, electrons_part_gpu,
+    NUM_ELECTRONS * sizeof(Particle), cudaMemcpyDeviceToHost));
+  ref.check_rewind(ions.part, electrons.part, ef);
 
   /*OUTPUT*/
   file_res = fopen("result.dat", "w");
@@ -251,6 +263,13 @@ int main(int argc, char* argv[])
 
   fclose(file_res);
 
+  /*compare the final state with the host reference*/
+  CUDA_ERROR(cudaMemcpy(ions.part, ions_part_gpu,
+    NUM_IONS * sizeof(Particle), cudaMemcpyDeviceToHost));
+  CUDA_ERROR(cudaMemcpy(electrons.part, electrons_part_gpu,
+    NUM_ELECTRONS * sizeof(Particle), cudaMemcpyDeviceToHost));
+  const bool ok = verify(ref, ions.part, electrons.part, ndi, nde, phi, ef);
+
   /*free up memory*/
   delete phi;
   delete rho;
@@ -274,7 +293,7 @@ int main(int argc, char* argv[])
   /* call cudaDeviceReset for correct profiling data*/
   CUDA_ERROR(cudaDeviceReset());
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 /***** HELPER FUNCTIONS *********************************************************/

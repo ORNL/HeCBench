@@ -6,7 +6,6 @@
 #include <vector>
 #include <iostream>
 #include <string>
-#include <cassert>
 #include <cmath>
 #include <complex>
 #include <chrono>
@@ -153,6 +152,7 @@ int main(int argc, char **argv)
   fflush(stdout);
 
   // Verification of the result
+  size_t errors = 0;
   for (int i=0;i<total_sites;++i) for(int j=0;j<4;++j)  for(int k=0;k<3;++k)  for(int l=0;l<3;++l) {
     Complx cc = {0.0, 0.0};
     for(int m=0;m<3;m++) {
@@ -164,12 +164,14 @@ int main(int argc, char **argv)
     }
 
     #ifdef MILC_COMPLEX
-       assert(almost_equal(c[i].link[j].e[k][l].real, cc.real, 1E-6));
-       assert(almost_equal(c[i].link[j].e[k][l].imag, cc.imag, 1E-6));
+       if (!almost_equal(c[i].link[j].e[k][l].real, cc.real, 1E-6)) errors++;
+       if (!almost_equal(c[i].link[j].e[k][l].imag, cc.imag, 1E-6)) errors++;
     #else
-       assert(almost_equal(c[i].link[j].e[k][l], cc, 1E-6));
+       if (!almost_equal(c[i].link[j].e[k][l], cc, 1E-6)) errors++;
     #endif
   }
+  if (errors > 0) printf("%zu values do not match the reference\n", errors);
+  printf("%s\n", errors == 0 ? "PASS" : "FAIL");
 
   // check memory usage
   if (verbose >= 2) {
@@ -178,5 +180,6 @@ int main(int argc, char **argv)
     if (getrusage(RUSAGE_SELF, &usage) == 0)
       printf("Approximate memory usage = %.3f MiB\n", (float)usage.ru_maxrss/1024.0);
   }
-}
 
+  return errors == 0 ? 0 : 1;
+}

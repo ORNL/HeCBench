@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <sycl/sycl.hpp>
 #include "WKFUtils.h"
+#include "../clenergy-cuda/reference.h"
 
 #define MAXATOMS 4000
 
@@ -40,7 +41,8 @@ int copyatoms(sycl::queue &q, float *atoms, int count, float zplane, sycl::float
     atompre[i].w() = atoms[i*4 + 3];
   }
 
-  q.memcpy(atominfo, atompre, count * 4 * sizeof(float));
+  // atompre is a local variable, so the copy must complete before the function returns
+  q.memcpy(atominfo, atompre, count * 4 * sizeof(float)).wait();
   return 0;
 }
 
@@ -246,6 +248,9 @@ int main(int argc, char** argv) {
     printf("\n");
   }
 
+  const bool ok = verify(energy, atoms, atomcount, volsize.x(), volsize.y(), gridspacing);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   printf("Final calculation required %d iterations of %d atoms\n", iterations, MAXATOMS);
   printf("Copy time: %f seconds, %f per iteration\n", copytotal, copytotal / (float) iterations);
   printf("Kernel time: %f seconds, %f per iteration\n", runtotal, runtotal / (float) iterations);
@@ -264,5 +269,5 @@ int main(int argc, char** argv) {
   free(energy);
   sycl::free(doutput, q);
   sycl::free(datominfo, q);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -67,13 +67,13 @@ clean:
 # The inputs are tracked by DVC (run `dvc pull` first). They are extracted here and
 # shared by prna-* and frna-*.
 data_tables: data_tables.tar.gz
-	tar -xzmf $<
+	tar --no-same-owner -xzmf $<
 
 HIV1-NL43.seq: HIV1-NL43.tar.gz
-	tar -xzmf $<
+	tar --no-same-owner -xzmf $<
 
 test.seq: test.tar.gz
-	tar -xzmf $<
+	tar --no-same-owner -xzmf $<
 
 data_tables.tar.gz HIV1-NL43.tar.gz test.tar.gz:
 	@echo "$@ is missing: run 'dvc pull' in the repository root" >&2; false

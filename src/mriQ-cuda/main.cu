@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cuda.h>
 #include "file.h"
+#include "reference.h"
 #include "computeQ.cu"
 
 static void
@@ -154,6 +155,9 @@ int main (int argc, char *argv[]) {
   cleanupMemoryGPU(numX, sizeof(float), Qr_d, Qr);
   cleanupMemoryGPU(numX, sizeof(float), Qi_d, Qi);
   
+  bool ok = verify(Qr, Qi, x, y, z, kx, ky, kz, phiR, phiI, numX, numK);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   outputData(outputFileName, Qr, Qi, numX);
 
   free(phiMag);
@@ -168,5 +172,5 @@ int main (int argc, char *argv[]) {
   free (kVals);
   free (Qr);
   free (Qi);
-  return 0;
+  return ok ? 0 : 1;
 }

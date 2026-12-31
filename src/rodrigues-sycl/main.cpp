@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <sycl/sycl.hpp>
+#include "../rodrigues-cuda/reference.h"
 
 using float3 = sycl::float3;
 using float4 = sycl::float4;
@@ -146,9 +147,22 @@ int main(int argc, char* argv[])
   time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Average kernel execution time (float4): %f (us)\n", (time * 1e-3f) / repeat);
 
+  // copy the results back for verification
+  float3 *r = (float3*) malloc (sizeof(float3) * n);
+  float4 *r2 = (float4*) malloc (sizeof(float4) * n);
+  q.memcpy(r, d, sizeof(float3) * n);
+  q.memcpy(r2, d2, sizeof(float4) * n);
+  q.wait();
+
+  bool ok = verify(n, repeat, angle, wx, wy, wz, (const float*)h, (const float*)r, sizeof(float3) / sizeof(float));
+  ok = verify(n, repeat, angle, wx, wy, wz, (const float*)h2, (const float*)r2, sizeof(float4) / sizeof(float)) && ok;
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   sycl::free(d, q);
   sycl::free(d2, q);
+  free(r);
+  free(r2);
   free(h);
   free(h2);
-  return 0;
+  return ok ? 0 : 1;
 }
