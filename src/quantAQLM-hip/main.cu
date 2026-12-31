@@ -242,4 +242,6 @@ int main() {
   free(h_codes);
   free(h_codebook);
   //free(h_scale);
+
+  return ok ? 0 : 1;
 }
