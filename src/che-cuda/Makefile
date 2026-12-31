@@ -48,7 +48,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu kernels.h
+%.o: %.cu kernels.h reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
