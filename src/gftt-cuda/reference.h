@@ -1,7 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -71,4 +74,12 @@ inline void gftt_reference(
       dst[x] = std::log(std::max(e_min, 0.f) + 1.f);
     }
   }
+}
+
+// Absolute error, or FLT_MAX when the result is NaN or infinite. The exponent is
+// tested because a compiler may assume that there is no NaN.
+inline float gftt_abs_error(float out, float ref) {
+  uint32_t bits;
+  std::memcpy(&bits, &out, sizeof(bits));
+  return ((bits & 0x7f800000u) == 0x7f800000u) ? FLT_MAX : std::fabs(out - ref);
 }

@@ -249,8 +249,8 @@ int main(int argc, char* argv[]) {
   float max_abs_err = 0.f;
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
-      const float err = fabsf(h_out_pitched[static_cast<size_t>(y) * pitch_elems + x] -
-                              h_ref[static_cast<size_t>(y) * width + x]);
+      const float err = gftt_abs_error(h_out_pitched[static_cast<size_t>(y) * pitch_elems + x],
+                                       h_ref[static_cast<size_t>(y) * width + x]);
       if (err > max_abs_err) {
         max_abs_err = err;
       }
