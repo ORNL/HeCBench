@@ -35,7 +35,10 @@ inline short reduce_max(short *input, int dim, int n_threads, sycl::nd_item<1> &
     warpReduce(input, myTId);
 
   item.barrier(sycl::access::fence_space::local_space);
-  return input[0];
+  short result = input[0];
+  // the caller may overwrite input[0] for the next block
+  item.barrier(sycl::access::fence_space::local_space);
+  return result;
 }
 
 inline void updateExtendedSeedL(
@@ -228,7 +231,13 @@ void extendSeedLGappedXDropOneDirectionGlobal(
     rows = offsetTarget[myId]-offsetTarget[myId-1]+1;
   }
 
-  if (rows == 1 || cols == 1) return;
+  if (rows == 1 || cols == 1) {
+    res[myId] = 0;
+    return;
+  }
+
+  // warpReduce() reads 2*WARP_DIM elements
+  if (n_threads == WARP_DIM) temp[myTId + WARP_DIM] = UNDEF;
 
   int minCol = 1;
   int maxCol = 2;
@@ -271,7 +280,7 @@ void extendSeedLGappedXDropOneDirectionGlobal(
                     best, scoreDropOff, cols, rows, minCol, maxCol, antiDiagNo,
                     offset1, offset2, direction, n_threads, item);
     //roofline analysis
-    item.barrier(sycl::access::fence_space::local_space);
+    item.barrier(sycl::access::fence_space::global_and_local);
 
     int tmp, antiDiagBest = UNDEF;
     for(int i=0; i<a3size; i+=n_threads){
@@ -589,7 +598,7 @@ void extendSeedL(std::vector<SeedL> &seeds,
     sycl::range<1> lws (n_threads);
 
     stream_l[i].submit([&](sycl::handler &cgh) {
-      sycl::local_accessor<short> sm (sycl::range<1>(n_threads), cgh);
+      sycl::local_accessor<short> sm (sycl::range<1>(std::max(n_threads, 2*WARP_DIM)), cgh);
 
       auto seed_d_l_i = seed_d_l[i];
       auto prefQ_d_i = prefQ_d[i];
@@ -612,7 +621,7 @@ void extendSeedL(std::vector<SeedL> &seeds,
     });
 
     stream_r[i].submit([&](sycl::handler &cgh) {
-      sycl::local_accessor<short> sm (sycl::range<1>(n_threads), cgh);
+      sycl::local_accessor<short> sm (sycl::range<1>(std::max(n_threads, 2*WARP_DIM)), cgh);
 
       auto seed_d_r_i = seed_d_r[i];
       auto suffQ_d_i = suffQ_d[i];
