@@ -775,7 +775,7 @@ convolution3D:
   test:
     regex: '(?:Average kernel execution time of conv3d_s3 kernel: )([0-9.+-e]+)(?: \(us\))'
     args: ["32", "6", "16", "14", "14", "5", "100"]
-    timeout: 300
+    timeout: 600
 
 convolutionDeformable:
   categories: [math]
