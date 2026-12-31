@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 // Number of time steps to verify: all the warm-up steps before the timer starts,
@@ -12,6 +13,14 @@ inline int verify_steps(const int nx, const int ny, const int max_iters, const i
 {
   const long long limit = (1LL << 27) / ((long long)nx * ny);
   return (int)std::min<long long>(std::min(warmups, max_iters) - 1, std::max(limit, 2LL));
+}
+
+// Look at the exponent bits in memory because fast-math drops NaN tests
+static inline bool is_finite(const float *x)
+{
+  unsigned int bits;
+  memcpy(&bits, x, sizeof(bits));
+  return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
 // Serial double-precision reference, written as the separate accelerate, propagate,
@@ -90,19 +99,21 @@ inline bool verify_d2q9(const int nx, const int ny, const int steps,
 
     double dev_u = 0;
     long long dev_cells = 0;
+    bool finite = true;
     for (int k = 0; k < groups; k++) {
       dev_u += sum_u[(size_t)t * groups + k];
+      finite = finite && is_finite(&sum_u[(size_t)t * groups + k]);
       dev_cells += sum_cells[(size_t)t * groups + k];
     }
     const double err = std::fabs(dev_u - tot_u) / tot_cells;
-    if (!(err <= tol_vel) || dev_cells != tot_cells || !(tot_u > 0)) mismatches++; // also catches NaN
+    if (!finite || !(err <= tol_vel) || dev_cells != tot_cells || !(tot_u > 0)) mismatches++;
     max_vel_err = std::max(max_vel_err, err);
   }
 
   for (size_t c = 0; c < size; c++) {
     for (int k = 0; k < 9; k++) {
       const double err = std::fabs(speeds[k][c] - f[9 * c + k]) / density;
-      if (!(err <= tol_speed)) mismatches++;
+      if (!is_finite(&speeds[k][c]) || !(err <= tol_speed)) mismatches++;
       max_speed_err = std::max(max_speed_err, err);
     }
   }
