@@ -242,6 +242,7 @@ set(HECBENCH_POC_BENCHMARKS
     lci
     lda
     ldpc
+    levmar
     lfib4
     libor
     lid-driven-cavity
