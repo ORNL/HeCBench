@@ -43,6 +43,7 @@ T(r+3,c-1)-> P(r+3,c) -> T(r+3,c)->
 
 #include "rand_gen.cpp"
 #include "petri_kernel.cpp"
+#include "../pns-cuda/reference.h"
 
 static int N, S, T, NSQUARE2;
 uint32 host_mt[MERS_N];
@@ -97,14 +98,19 @@ int main(int argc, char** argv)
 
   compute_statistics();
 
-  free(h_vars);
-  free(h_maxs);
-    
   printf("petri N=%d S=%d T=%d\n", N, S, T);
   printf("mean_vars: %f    var_vars: %f\n", results[0], results[1]);
   printf("mean_maxs: %f    var_maxs: %f\n", results[2], results[3]);
 
-  return 0;
+  const int unit_size = NSQUARE2*(sizeof(int)+sizeof(char))+
+    sizeof(float)+sizeof(int);
+  bool ok = verify(h_vars, h_maxs, N, S, T, MAX_DEVICE_MEM/unit_size);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  free(h_vars);
+  free(h_maxs);
+
+  return ok ? 0 : 1;
 }
 
 void compute_statistics() 
@@ -136,7 +142,7 @@ void PetrinetOnDevice(long long &time)
 
   printf("Number of thread blocks: %d\n", block_num);
 
-  const int places_size_byte = (unit_size - sizeof(float) - sizeof(int))*block_num / sizeof(int);
+  const int places_size_byte = (unit_size - sizeof(float) - sizeof(int))*block_num;
   const int places_size_word =  places_size_byte / sizeof(int);
   int* g_places = (int*) malloc (places_size_byte);
   float* g_vars = (float*) malloc (block_num*sizeof(float));
@@ -165,8 +171,8 @@ void PetrinetOnDevice(long long &time)
       auto end = std::chrono::steady_clock::now();
       time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 
-      #pragma omp target update to (g_maxs[0:block_num])
-      #pragma omp target update to (g_vars[0:block_num])
+      #pragma omp target update from (g_maxs[0:block_num])
+      #pragma omp target update from (g_vars[0:block_num])
       memcpy(p_hmaxs, g_maxs, block_num*sizeof(int));
       memcpy(p_hvars, g_vars, block_num*sizeof(float));
 
@@ -188,8 +194,8 @@ void PetrinetOnDevice(long long &time)
     auto end = std::chrono::steady_clock::now();
     time += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 
-    #pragma omp target update to (g_maxs[0:T-i])
-    #pragma omp target update to (g_vars[0:T-i])
+    #pragma omp target update from (g_maxs[0:T-i])
+    #pragma omp target update from (g_vars[0:T-i])
     memcpy(p_hmaxs, g_maxs, (T-i)*sizeof(int));
     memcpy(p_hvars, g_vars, (T-i)*sizeof(float));
   }

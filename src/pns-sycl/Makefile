@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp petri.h petri_kernel.cpp rand_gen.cpp randomc.h
+%.o: %.cpp petri.h petri_kernel.cpp rand_gen.cpp randomc.h ../pns-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
