@@ -89,5 +89,5 @@ int main(int argc, char* argv[])
 
     hipHostFree(data_h);
     hipFree(data_d);
-    return 0;
+    return errors ? 1 : 0;
 }

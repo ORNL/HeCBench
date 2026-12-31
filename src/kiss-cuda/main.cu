@@ -88,5 +88,5 @@ int main(int argc, char* argv[])
 
     cudaFreeHost(data_h);
     cudaFree(data_d);
-    return 0;
+    return errors ? 1 : 0;
 }

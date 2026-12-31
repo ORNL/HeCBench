@@ -102,5 +102,5 @@ int main(int argc, char* argv[])
 
     sycl::free(data_h, q);
     sycl::free(data_d, q);
-    return 0;
+    return errors ? 1 : 0;
 }
