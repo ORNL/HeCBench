@@ -57,6 +57,7 @@
 
 #include <iostream>
 #include <omp.h>
+#include "../d2q9-bgk-cuda/reference.h"
 
 #define WARMUPS         1000
 #define NSPEEDS         9
@@ -206,6 +207,8 @@ int main(int argc, char* argv[])
   int teams = Nx / LOCALSIZEX * Ny / LOCALSIZEY;
   int threads = LOCALSIZEX * LOCALSIZEY;
 
+  bool ok = false;
+
 #pragma omp target data map(tofrom: speeds0[0:Ny*Nx], \
                                     speeds1[0:Ny*Nx], \
                                     speeds2[0:Ny*Nx], \
@@ -230,7 +233,22 @@ int main(int argc, char* argv[])
   {
   std::chrono::steady_clock::time_point tic, toc;
 
+  const int groups = (Ny/LOCALSIZEY)*(Nx/LOCALSIZEX);
+  const int check_iters = verify_steps(Nx, Ny, MaxIters, WARMUPS);
+
   for (int tt = 0; tt < MaxIters; tt++) {
+    if (tt == check_iters) {
+      // verify the first time steps before the timer starts
+      #pragma omp target update from (tot_up[0:groups*check_iters], tot_cellsp[0:groups*check_iters])
+      #pragma omp target update from (speeds0[0:Ny*Nx], speeds1[0:Ny*Nx], speeds2[0:Ny*Nx])
+      #pragma omp target update from (speeds3[0:Ny*Nx], speeds4[0:Ny*Nx], speeds5[0:Ny*Nx])
+      #pragma omp target update from (speeds6[0:Ny*Nx], speeds7[0:Ny*Nx], speeds8[0:Ny*Nx])
+      const float* speeds[NSPEEDS] = {speeds0, speeds1, speeds2, speeds3, speeds4,
+                                      speeds5, speeds6, speeds7, speeds8};
+      ok = verify_d2q9(Nx, Ny, check_iters, params.density, params.accel, params.omega,
+                       obstacles, cells[0].speeds, speeds, tot_up, tot_cellsp, groups);
+      if (!ok) break;
+    }
     if (tt == WARMUPS - 1) {
       tic = std::chrono::steady_clock::now();
     }
@@ -448,9 +466,11 @@ int main(int argc, char* argv[])
 
   toc = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(toc - tic).count();
-  printf("After warmup for %d iterations, ", WARMUPS);
-  printf("average kernel execution time over %d iterations:\t\t\t%.6lf (us)\n",
-         MaxIters - WARMUPS, time * 1e-3 / (MaxIters - WARMUPS));
+  if (ok) {
+    printf("After warmup for %d iterations, ", WARMUPS);
+    printf("average kernel execution time over %d iterations:\t\t\t%.6lf (us)\n",
+           MaxIters - WARMUPS, time * 1e-3 / (MaxIters - WARMUPS));
+  }
 
   } // omp target 
 
@@ -485,9 +505,11 @@ int main(int argc, char* argv[])
   }
 
   /* write final values and free memory */
-  printf("==done==\n");
-  printf("Reynolds number:\t\t%.12E\n", calc_reynolds(params, cells, obstacles));
-  write_values(params, cells, obstacles, av_vels);
+  if (ok) {
+    printf("==done==\n");
+    printf("Reynolds number:\t\t%.12E\n", calc_reynolds(params, cells, obstacles));
+    write_values(params, cells, obstacles, av_vels);
+  }
   finalise(cells, tmp_cells, obstacles, av_vels);
 
   free(speeds0);
@@ -502,7 +524,7 @@ int main(int argc, char* argv[])
   free(tot_up);
   free(tot_cellsp);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 float av_velocity(const t_param params, t_speed* cells, int* obstacles)

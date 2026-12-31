@@ -55,7 +55,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu
+%.o: %.cu reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
