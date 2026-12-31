@@ -109,5 +109,5 @@ int main(int argc, char* argv[]) {
   }
   std::cout << (ok ? "PASS" : "FAIL") << std::endl;
 
-  return 0;
+  return ok ? 0 : 1;
 }
