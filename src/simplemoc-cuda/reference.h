@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 // Concurrent segments update the same state flux, so their result depends on the
@@ -11,6 +12,14 @@
 inline int verify_segments(const long segments)
 {
   return (int)std::min(segments, 1000L);
+}
+
+// Look at the exponent bits in memory because fast-math drops NaN tests
+static inline bool is_finite(const float *x)
+{
+  unsigned int bits;
+  memcpy(&bits, x, sizeof(bits));
+  return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
 // Serial double-precision reference for "checks" segments that run in order.
@@ -75,10 +84,11 @@ inline bool verify_moc(const int checks, const int regions, const int intervals,
   double max_err = 0;
   size_t mismatches = 0;
   for (size_t i = 0; i < size + egroups; i++) {
+    const float *dev = i < size ? &fine_flux[i] : &state_flux[i - size];
     const double err = i < size ?
-      std::fabs(fine_flux[i] - flux[i]) / mflux[i] :
-      std::fabs(state_flux[i - size] - state[i - size]) / mstate[i - size];
-    if (!(err <= tol)) mismatches++; // also catches NaN
+      std::fabs(*dev - flux[i]) / mflux[i] :
+      std::fabs(*dev - state[i - size]) / mstate[i - size];
+    if (!is_finite(dev) || !(err <= tol)) mismatches++;
     max_err = std::max(max_err, err);
   }
 
