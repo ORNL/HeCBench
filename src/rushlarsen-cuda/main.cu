@@ -89,7 +89,7 @@ int main(int argc, char *argv[])
     // relative error of each state; the negated comparison also catches NaN
     const double err = fabs(states2[i] - states[i]) / (fabs(states[i]) + 1e-12);
     if (err > max_err) max_err = err;
-    if (!(err <= 1e-9)) ok = false;
+    if (!(err <= 1e-12)) ok = false;
 #ifdef VERBOSE
     printf("state[%d] = %lf\n", i, states[i]);
 #endif
