@@ -71,7 +71,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp util.h kernel.h
+%.o: %.cpp util.h ../feynman-kac-cuda/reference.h kernel.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
