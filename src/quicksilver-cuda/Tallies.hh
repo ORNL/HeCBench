@@ -303,6 +303,8 @@ class Tallies
   public:
     Balance                     _balanceCumulative;
     double                      _scalarFluxCumulative = 0.0; // summed over all cycles
+    double                      _firstCycleTrackLength = 0.0; // unweighted path length in cm
+    uint64_t                    _firstCycleCollisions = 0;
     qs_vector<Balance>          _balanceTask;
     qs_vector<ScalarFluxDomain> _scalarFluxDomain;
     qs_vector<CellTallyDomain>  _cellTallyDomain;

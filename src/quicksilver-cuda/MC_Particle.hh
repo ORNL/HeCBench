@@ -108,7 +108,6 @@ public:
    HOST_DEVICE_CUDA
    void Move_Particle(const DirectionCosine & direction_cosine, const double distance);
 
-   HOST_DEVICE_CUDA
    void PrintParticle();
 
    HOST_DEVICE_CUDA
@@ -148,7 +147,6 @@ inline void MC_Particle::Move_Particle( const DirectionCosine &my_direction_cosi
 //----------------------------------------------------------------------------------------------------------------------
 //  Print all of the particles components
 //----------------------------------------------------------------------------------------------------------------------
-HOST_DEVICE_CUDA
 inline void MC_Particle::PrintParticle()
 {
     printf( "coordiante:          %g\t%g\t%g\n", coordinate.x, coordinate.y, coordinate.z );

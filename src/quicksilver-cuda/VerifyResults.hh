@@ -72,6 +72,16 @@ namespace VerifyResults
                         "scattering fraction disagrees with the cross sections");
             ok &= check(withinError(bal._fission, n * pFission, n * pFission * (1.0 - pFission)),
                         "fission fraction disagrees with the cross sections");
+
+            // If the cross section does not depend on the energy either, the
+            // expected number of collisions is the path length times the cross section.
+            const CrossSectionParameters &cp = params.crossSectionParams.at(mp.fissionCrossSection);
+            if (cp.aa == 0.0 && cp.bb == 0.0 && cp.cc == 0.0 && cp.dd == 0.0)
+            {
+               const double expected = monteCarlo->_tallies->_firstCycleTrackLength * mp.totalCrossSection;
+               ok &= check(withinError(monteCarlo->_tallies->_firstCycleCollisions, expected, expected),
+                           "collisions disagree with the scalar flux");
+            }
          }
 
          // Each fission yields floor(nuBar + r) particles, r uniform in (0,1).

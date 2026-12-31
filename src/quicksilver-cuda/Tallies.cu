@@ -135,6 +135,15 @@ void Tallies::PrintSummary(MonteCarlo *monteCarlo)
    _balanceTask[0].Print();
    double sum = ScalarFluxSum(monteCarlo);
    _scalarFluxCumulative += sum;
+   if ( monteCarlo->time_info->cycle == 0 )
+   {
+      // In the first cycle all particles have the same weight: the source
+      // weight rescaled by the population control.
+      const double weight = monteCarlo->source_particle_weight * _balanceTask[0]._source /
+                            monteCarlo->_params.simulationParams.nParticles;
+      _firstCycleTrackLength = sum / weight;
+      _firstCycleCollisions  = _balanceTask[0]._collision;
+   }
    Print0("%14e %14e %14e %14e\n", sum,
       MC_FASTTIMER_GET_LASTCYCLE(MC_Fast_Timer::cycleInit),
       MC_FASTTIMER_GET_LASTCYCLE(MC_Fast_Timer::cycleTracking),
