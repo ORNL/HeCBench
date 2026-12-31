@@ -326,5 +326,5 @@ int main(int argc, char *argv[])
   }
   printf("Average offload time %f (us)\n", (time * 1e-3f) / repeat);
   printf("%s\n", errors ? "FAIL" : "PASS");
-  return 0;
+  return errors ? 1 : 0;
 }
