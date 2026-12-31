@@ -147,9 +147,14 @@ $(program): $(obj)
 clean:
 	rm -rf $(program) $(obj) *.m8
 
-test: $(program)
+# The query reads are downloaded from ENA; see DATA-NOTICE.
+.PHONY: fetch-data
+fetch-data:
+	sh fetch.sh
+
+test: $(program) fetch-data
 	./$(program) blastx -q short.fastq.gz -d ARDB -o short_cur.m8 --tmpdir /dev/shm -p1
 
-run: $(program)
+run: $(program) fetch-data
 	$(LAUNCHER) ./$(program) blastx -q long.fastq.gz -d ARDB -o long_cur.m8 --tmpdir /dev/shm -p1
 
