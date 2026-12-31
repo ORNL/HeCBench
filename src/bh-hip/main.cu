@@ -312,6 +312,7 @@ void TreeBuildingKernel(
     __syncthreads();  // optional barrier for performance
 
     if (skip == 2) {
+      __threadfence();  // new cells must be visible before they are linked
       childd[locked] = patch;
     }
   }
@@ -357,6 +358,9 @@ void SummarizationKernel(
   __shared__ int child[THREADS3 * 8];
   __shared__ float mass[THREADS3 * 8];
 
+  // access the elements as floats because the members of float4 drop the volatile qualifier
+  volatile float* const posMass = (volatile float*)posMassd;
+
   int i, j, ch, cnt;
   float cm, px, py, pz, m;
   int bottom = *bottomd;
@@ -368,11 +372,11 @@ void SummarizationKernel(
   for (j = 0; j < 3; j++) {  // wait-free pre-passes
     // iterate over all cells assigned to thread
     while (k <= nnodesd) {
-      if (posMassd[k].w < 0.0f) {
+      if (posMass[k*4+3] < 0.0f) {
         for (i = 0; i < 8; i++) {
           ch = childd[k*8+i];
           child[i*THREADS3+threadIdx.x] = ch;  // cache children
-          if ((ch >= nbodiesd) && ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) < 0.0f)) {
+          if ((ch >= nbodiesd) && ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) < 0.0f)) {
             break;
           }
         }
@@ -386,10 +390,10 @@ void SummarizationKernel(
           for (i = 0; i < 8; i++) {
             ch = child[i*THREADS3+threadIdx.x];
             if (ch >= 0) {
-              const float chx = posMassd[ch].x;
-              const float chy = posMassd[ch].y;
-              const float chz = posMassd[ch].z;
-              const float chw = posMassd[ch].w;
+              const float chx = posMass[ch*4+0];
+              const float chy = posMass[ch*4+1];
+              const float chz = posMass[ch*4+2];
+              const float chw = posMass[ch*4+3];
               if (ch >= nbodiesd) {  // count bodies (needed later)
                 m = mass[i*THREADS3+threadIdx.x];
                 cnt += countd[ch];
@@ -406,10 +410,11 @@ void SummarizationKernel(
           }
           countd[k] = cnt;
           m = 1.0f / cm;
-          posMassd[k].x = px * m;
-          posMassd[k].y = py * m;
-          posMassd[k].z = pz * m;
-          posMassd[k].w = cm;
+          posMass[k*4+0] = px * m;
+          posMass[k*4+1] = py * m;
+          posMass[k*4+2] = pz * m;
+          __threadfence();  // center of mass must be visible before the cell is marked ready
+          posMass[k*4+3] = cm;
         }
       }
       k += inc;  // move on to next cell
@@ -420,7 +425,7 @@ void SummarizationKernel(
   j = 0;
   // iterate over all cells assigned to thread
   while (k <= nnodesd) {
-    if (posMassd[k].w >= 0.0f) {
+    if (posMass[k*4+3] >= 0.0f) {
       k += inc;
     } else {
       if (j == 0) {
@@ -428,7 +433,7 @@ void SummarizationKernel(
         for (i = 0; i < 8; i++) {
           ch = childd[k*8+i];
           child[i*THREADS3+threadIdx.x] = ch;  // cache children
-          if ((ch < nbodiesd) || ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) >= 0.0f)) {
+          if ((ch < nbodiesd) || ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) >= 0.0f)) {
             j--;
           }
         }
@@ -436,7 +441,7 @@ void SummarizationKernel(
         j = 8;
         for (i = 0; i < 8; i++) {
           ch = child[i*THREADS3+threadIdx.x];
-          if ((ch < nbodiesd) || (mass[i*THREADS3+threadIdx.x] >= 0.0f) || ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) >= 0.0f)) {
+          if ((ch < nbodiesd) || (mass[i*THREADS3+threadIdx.x] >= 0.0f) || ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) >= 0.0f)) {
             j--;
           }
         }
@@ -452,11 +457,10 @@ void SummarizationKernel(
         for (i = 0; i < 8; i++) {
           ch = child[i*THREADS3+threadIdx.x];
           if (ch >= 0) {
-            // four reads due to missing copy constructor for "volatile float4"
-            const float chx = posMassd[ch].x;
-            const float chy = posMassd[ch].y;
-            const float chz = posMassd[ch].z;
-            const float chw = posMassd[ch].w;
+            const float chx = posMass[ch*4+0];
+            const float chy = posMass[ch*4+1];
+            const float chz = posMass[ch*4+2];
+            const float chw = posMass[ch*4+3];
             if (ch >= nbodiesd) {  // count bodies (needed later)
               m = mass[i*THREADS3+threadIdx.x];
               cnt += countd[ch];
@@ -473,11 +477,11 @@ void SummarizationKernel(
         }
         countd[k] = cnt;
         m = 1.0f / cm;
-        // four writes due to missing copy constructor for "volatile float4"
-        posMassd[k].x = px * m;
-        posMassd[k].y = py * m;
-        posMassd[k].z = pz * m;
-        posMassd[k].w = cm;
+        posMass[k*4+0] = px * m;
+        posMass[k*4+1] = py * m;
+        posMass[k*4+2] = pz * m;
+        __threadfence();  // center of mass must be visible before the cell is marked ready
+        posMass[k*4+3] = cm;
         k += inc;
       }
     }

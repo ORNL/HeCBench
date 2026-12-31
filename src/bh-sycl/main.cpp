@@ -494,6 +494,7 @@ int main(int argc, char* argv[])
           item.barrier(sycl::access::fence_space::local_space);  // optional barrier for performance
 
           if (skip == 2) {
+            sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // new cells must be visible before they are linked
             childd_v[locked] = patch;
           }
         }
@@ -581,6 +582,7 @@ int main(int argc, char* argv[])
                 posMassd_v[k*4+0] = px * m;
                 posMassd_v[k*4+1] = py * m;
                 posMassd_v[k*4+2] = pz * m;
+                sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // center of mass must be visible before the cell is marked ready
                 posMassd_v[k*4+3] = cm;
               }
             }
@@ -647,6 +649,7 @@ int main(int argc, char* argv[])
               posMassd_v[k*4+0] = px * m;
               posMassd_v[k*4+1] = py * m;
               posMassd_v[k*4+2] = pz * m;
+              sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // center of mass must be visible before the cell is marked ready
               posMassd_v[k*4+3] = cm;
               k += inc;
             }

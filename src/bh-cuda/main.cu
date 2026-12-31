@@ -312,6 +312,7 @@ void TreeBuildingKernel(
     __syncthreads();  // optional barrier for performance
 
     if (skip == 2) {
+      __threadfence();  // new cells must be visible before they are linked
       childd[locked] = patch;
     }
   }
@@ -409,6 +410,7 @@ void SummarizationKernel(
           posMassd[k].x = px * m;
           posMassd[k].y = py * m;
           posMassd[k].z = pz * m;
+          __threadfence();  // center of mass must be visible before the cell is marked ready
           posMassd[k].w = cm;
         }
       }
@@ -477,6 +479,7 @@ void SummarizationKernel(
         posMassd[k].x = px * m;
         posMassd[k].y = py * m;
         posMassd[k].z = pz * m;
+        __threadfence();  // center of mass must be visible before the cell is marked ready
         posMassd[k].w = cm;
         k += inc;
       }

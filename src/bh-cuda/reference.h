@@ -3,7 +3,16 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
+
+// Look at the exponent bits in memory because fast-math drops NaN tests
+static inline bool is_finite(const float *x)
+{
+  unsigned int bits;
+  memcpy(&bits, x, sizeof(bits));
+  return (bits & 0x7f800000u) != 0x7f800000u;
+}
 
 static inline bool bh_verify(
     int nbodies,
@@ -259,7 +268,7 @@ static inline bool bh_verify(
     for (int c = 0; c < 3; c++) {
       float d = dev_posMass[i * 4 + c];
       float r = posMass[i * 4 + c];
-      if (!std::isfinite(d) || !std::isfinite(r)) return false;
+      if (!is_finite(&d) || !is_finite(&r)) return false;
       double diff = (double)d - (double)r;
       pos_diff_sq += diff * diff;
       pos_ref_sq += (double)r * (double)r;
@@ -267,7 +276,7 @@ static inline bool bh_verify(
     for (int c = 0; c < 2; c++) {
       float d = dev_vel[i * 2 + c];
       float r = vel[i * 2 + c];
-      if (!std::isfinite(d) || !std::isfinite(r)) return false;
+      if (!is_finite(&d) || !is_finite(&r)) return false;
       double diff = (double)d - (double)r;
       vel_diff_sq += diff * diff;
       vel_ref_sq += (double)r * (double)r;
@@ -275,7 +284,7 @@ static inline bool bh_verify(
     {
       float d = dev_accVel[i * 4 + 3];
       float r = accVel[i * 4 + 3];
-      if (!std::isfinite(d) || !std::isfinite(r)) return false;
+      if (!is_finite(&d) || !is_finite(&r)) return false;
       double diff = (double)d - (double)r;
       vel_diff_sq += diff * diff;
       vel_ref_sq += (double)r * (double)r;
@@ -283,7 +292,7 @@ static inline bool bh_verify(
     for (int c = 0; c < 3; c++) {
       float d = dev_accVel[i * 4 + c];
       float r = accVel[i * 4 + c];
-      if (!std::isfinite(d) || !std::isfinite(r)) return false;
+      if (!is_finite(&d) || !is_finite(&r)) return false;
       double diff = (double)d - (double)r;
       acc_diff_sq += diff * diff;
       acc_ref_sq += (double)r * (double)r;
@@ -300,7 +309,7 @@ static inline bool bh_verify(
 
   // Barnes-Hut warp-synchronous cell opening opens slightly more cells than
   // per-body opening, so small relative differences (~1e-4 in acc) are expected.
-  const double pos_tol = 1e-4;
+  const double pos_tol = 2e-6;
   const double vel_tol = 1e-4;
   const double acc_tol = 2e-3;
 
