@@ -1,4 +1,5 @@
 #include "SimpleMOC-kernel_header.h"
+#include "../simplemoc-cuda/reference.h"
 
 // host 
 void attenuate_segment( Input *I, Source *S,
@@ -364,6 +365,13 @@ int main( int argc, char * argv[] )
   float* state_flux_acc = state_flux_device;
   float* v_acc = simd_vecs_debug;
 
+  // verify segments that run one at a time, then restore the initial fluxes
+  const int flux_size = source_3D_regions*fine_axial_intervals*egroups;
+  std::vector<float> fine_flux_init(fine_flux_acc, fine_flux_acc + flux_size);
+  std::vector<float> state_flux_init(state_flux_acc, state_flux_acc + egroups);
+  const int checks = verify_segments(segments);
+  bool ok = false;
+
 #pragma omp target data map(to: QSR_id_acc[0:segments], \
                                 FAI_id_acc[0:segments], \
                                 sigT_acc[0:source_3D_regions*egroups], \
@@ -372,12 +380,27 @@ int main( int argc, char * argv[] )
                                     state_flux_acc[0:egroups]) \
                         map(alloc: v_acc[0:egroups*14])
   {
-    kstart = std::chrono::steady_clock::now();
+    auto vstart = std::chrono::steady_clock::now();
 
-    for (int n = 0; n < I->repeat; n++) {
+    for (int n = -checks; n < I->repeat; n++) {
+      if (n == 0) {
+        #pragma omp target update from (fine_flux_acc[0:flux_size], state_flux_acc[0:egroups])
+        ok = verify_moc(checks, I->source_3D_regions, fine_axial_intervals, egroups,
+                        QSR_id_arr, FAI_id_arr, S2->fine_source, S2->sigT,
+                        fine_flux_init.data(), state_flux_init.data(),
+                        fine_flux_acc, state_flux_acc);
+        if (!ok) break;
+        std::copy(fine_flux_init.begin(), fine_flux_init.end(), fine_flux_acc);
+        std::copy(state_flux_init.begin(), state_flux_init.end(), state_flux_acc);
+        #pragma omp target update to (fine_flux_acc[0:flux_size], state_flux_acc[0:egroups])
+        kstart = std::chrono::steady_clock::now();
+        start += kstart - vstart; // exclude the verification
+      }
+      const int first = n < 0 ? n + checks : 0;
+      const int count = n < 0 ? 1 : segments;
 
       #pragma omp target teams distribute parallel for thread_limit(128)
-      for (int gid = 0; gid < segments; gid++) {
+      for (int gid = 0; gid < count; gid++) {
 
         const float dz = 0.1f;
         const float zin = 0.3f; 
@@ -386,8 +409,8 @@ int main( int argc, char * argv[] )
         const float mu2 = 0.3f;
         const float ds = 0.7f;
 
-        int QSR_id = QSR_id_acc[gid];
-        int FAI_id = FAI_id_acc[gid];
+        int QSR_id = QSR_id_acc[first + gid];
+        int FAI_id = FAI_id_acc[first + gid];
 
         // load fine source region flux vector
         int offset = QSR_id * fine_axial_intervals * egroups;
@@ -565,19 +588,21 @@ int main( int argc, char * argv[] )
 
 #endif
 
-  border_print();
-  center_print("RESULTS SUMMARY", 79);
-  border_print();
+  if (ok) {
+    border_print();
+    center_print("RESULTS SUMMARY", 79);
+    border_print();
 
-  printf("%-25s%.3lf seconds\n", "Total kernel time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
-  printf("%-25s%.3lf seconds\n", "Device offload time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Total kernel time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Device offload time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
 
-  double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
-                (I->repeat) / (double)I->segments / (double) I->egroups;
-  printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
-  border_print();
+    double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
+                  (I->repeat) / (double)I->segments / (double) I->egroups;
+    printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
+    border_print();
+  }
 
   free(simd_vecs.q0);
   free(state_flux);
@@ -594,5 +619,5 @@ int main( int argc, char * argv[] )
   free(S[0].sigT);
   free(S);
   free(I);
-  return 0;
+  return ok ? 0 : 1;
 }
