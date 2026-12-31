@@ -13,6 +13,7 @@ void populateBinaryMatrix(float* input, Dataset* dataset, unsigned int start, un
 void populateBinaryTransposeMatrix(float* input, Dataset* dataset, unsigned int partition, unsigned int start, unsigned int end);
 
 int main(int argc, char **argv) {
+  bool ok = false;
   try {
 
     // MKL blas gemm on host or device
@@ -185,7 +186,7 @@ int main(int argc, char **argv) {
     HostTimer::finish(device_offload);
     hostTimer.print();
 
-    bool ok = verify(d, runs, partition, counts);
+    ok = verify(d, runs, partition, counts);
     fmt::print("{}\n", ok ? "PASS" : "FAIL");
 
     if (!output.empty()) {
@@ -202,7 +203,7 @@ int main(int argc, char **argv) {
     fmt::print("{}\n", e.what());
     return 1;
   }
-  return 0;
+  return ok ? 0 : 1;
 }
 
 
