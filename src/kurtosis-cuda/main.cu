@@ -9,6 +9,7 @@
 #include "StoreTypedefs.h"
 #include "StoreElement.h"
 #include "kurtosis.h"
+#include "reference.h"
 
 int main(int argc, char* argv[]) {
   if (argc != 3) {
@@ -48,7 +49,10 @@ int main(int argc, char* argv[]) {
             << result->m3 << " "
             << result->m4 << std::endl;
 
+  bool ok = verify(elem, elemCount, *result);
+  std::cout << (ok ? "PASS" : "FAIL") << std::endl;
+
   delete [] elem;
   delete result;
-  return 0;
+  return ok ? 0 : 1;
 }
