@@ -16,6 +16,8 @@ bool eval_case(T* d_in, T* h_in, T* d_out, T* h_out,
   const size_t matrix_size = (size_t)nrows * ncols;
   const size_t elem_size = sizeof(T) * matrix_size;
   cudaMemcpy(d_in, h_in, elem_size, cudaMemcpyHostToDevice);
+  // clear the result of the previous case
+  cudaMemset(d_out, 0, elem_size);
 
   long time = 0;
   for (int i = 0; i < repeat; i++)
@@ -100,5 +102,5 @@ int main(int argc, char* argv[]) {
 
   printf("\n%s\n", ok ? "PASS" : "FAIL");
 
-  return 0;
+  return ok ? 0 : 1;
 }
