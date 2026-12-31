@@ -52,7 +52,7 @@ inline bool verify(const float *Qr, const float *Qi,
     if (ei > max_rel) max_rel = ei;
   }
 
-  const double tol = 1e-4;
+  const double tol = 2e-6;
   printf("Maximum relative error over %d pixels: %e (tolerance %e)\n",
          samples, max_rel, tol);
   return max_rel <= tol;
