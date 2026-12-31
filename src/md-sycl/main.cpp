@@ -137,21 +137,23 @@ int main(int argc, char** argv)
 
   std::cout << "Performing Correctness Check (may take several minutes)\n";
 
-  checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
+  const bool ok = checkResults<FPTYPE, FORCEVECTYPE, POSVECTYPE>(force, position, neighborList, nAtom);
 
-  auto start = std::chrono::steady_clock::now();
+  if (ok) {
+    auto start = std::chrono::steady_clock::now();
 
-  for (int i = 0; i < iteration; i++)
-  {
-    q.submit([&](sycl::handler& cgh) {
-      cgh.parallel_for(sycl::nd_range<1>(gws, lws), kFn);
-    });
+    for (int i = 0; i < iteration; i++)
+    {
+      q.submit([&](sycl::handler& cgh) {
+        cgh.parallel_for(sycl::nd_range<1>(gws, lws), kFn);
+      });
+    }
+
+    q.wait();
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
   }
-
-  q.wait();
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  std::cout << "Average kernel execution time " << (time * 1e-9f) / iteration << " (s)\n";
 
   sycl::free(d_position, q);
   sycl::free(d_force, q);
@@ -161,5 +163,5 @@ int main(int argc, char** argv)
   free(force);
   free(neighborList);
 
-  return 0;
+  return ok ? 0 : 1;
 }

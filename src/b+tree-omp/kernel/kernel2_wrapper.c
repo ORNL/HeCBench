@@ -46,7 +46,7 @@ kernel2_wrapper(
                                 lastKnode[0: count],\
                                 offset_2[0: count])\
                         map(tofrom: recstart[0: count])\
-                        map(from: reclength[0: count])
+                        map(tofrom: reclength[0: count])
   {
     auto kstart = std::chrono::steady_clock::now();
 

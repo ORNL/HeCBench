@@ -92,4 +92,4 @@ extern uint32_t max_num_pswd_per_read;
 extern unsigned char * salt;
 
 int evaluate_w_block(unsigned char * salt, uint32_t * d_w_words_uint32, sycl::queue &q);
-void attack(char *dname, uint32_t * d_w_words_uint32, unsigned char * encryptedVMK, unsigned char * nonce, unsigned char * encryptedMAC, int gridBlocks, sycl::queue &q);
+bool attack(char *dname, uint32_t * d_w_words_uint32, unsigned char * encryptedVMK, unsigned char * nonce, unsigned char * encryptedMAC, int gridBlocks, const char *expected_pswd, sycl::queue &q);

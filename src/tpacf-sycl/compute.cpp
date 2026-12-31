@@ -349,13 +349,14 @@ void doComputeGPU(char *dataName, char *randomNames, int nr,
   }
 
   // Correct for error introduced by padding vectors.
-  int padfactor = randomSizePadded - randomSize;
+  long long padfactor = randomSizePadded - randomSize;
   for(int i=0; i<nr; i++) {
     (*RRs)[nBins*i + zeroBin] -= padfactor*randomSize;
     for(int j=0; j<njk; j++) {
       (*DRs)[nBins*njk*i + nBins*j + zeroBin] -= padfactor*jkSizes[j];
     }
   }
+  padfactor = dataSizePadded - dataSize;
   for(int i=0; i<njk; i++) {
     (*DDs)[nBins*i + zeroBin] -= padfactor*jkSizes[i];
   }

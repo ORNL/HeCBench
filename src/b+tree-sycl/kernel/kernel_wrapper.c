@@ -38,6 +38,7 @@ kernel_wrapper(
   q.memcpy(keysD_acc, keys, sizeof(int) * count);
 
   record *ansD_acc = sycl::malloc_device<record>(count, q);
+  q.memcpy(ansD_acc, ans, sizeof(record) * count);
 
   // findK kernel
 

@@ -22,6 +22,8 @@ bool checkResults(forceVecType* d_force, posVecType *position,
     int *neighList, int nAtom)
 {
   T max_error = 0;
+  bool ok = true;
+  const T tol = sizeof(T) == 8 ? 1e-10 : 1e-3;
   for (int i = 0; i < nAtom; i++)
   {
     posVecType ipos = position[i];
@@ -52,17 +54,19 @@ bool checkResults(forceVecType* d_force, posVecType *position,
       }
       j++;
     }
-    // Check the maximum error when the floating-pont results don't exactly match
-    assert(std::isnan(d_force[i].x) == false);
-    assert(std::isnan(d_force[i].y) == false);
-    assert(std::isnan(d_force[i].z) == false);
+    // Track the largest error; the tolerance scales with the reference force
     T fxe = std::fabs(f.x - d_force[i].x);
     T fye = std::fabs(f.y - d_force[i].y);
     T fze = std::fabs(f.z - d_force[i].z);
     if (fxe > max_error) max_error = fxe;
     if (fye > max_error) max_error = fye;
     if (fze > max_error) max_error = fze;
+    // the negated comparisons also catch NaN
+    if (!(fxe <= tol * (1 + std::fabs(f.x))) ||
+        !(fye <= tol * (1 + std::fabs(f.y))) ||
+        !(fze <= tol * (1 + std::fabs(f.z)))) ok = false;
   }
   std::cout << "Max error between host and device: " << max_error <<"\n";
-  return true;
+  std::cout << (ok ? "PASS" : "FAIL") << "\n";
+  return ok;
 }

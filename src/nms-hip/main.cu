@@ -22,6 +22,7 @@
 #include <string.h>
 #include <chrono>
 #include <hip/hip_runtime.h>
+#include "../nms-cuda/reference.h"
 
 #define MAX_DETECTIONS  4096
 #define N_PARTITIONS    32
@@ -246,6 +247,10 @@ int main(int argc, char *argv[])
 
   hipMemcpy(cpu_pointsbitmap, pointsbitmap, sizeof(unsigned char) * MAX_DETECTIONS, hipMemcpyDeviceToHost);
 
+  /* The suppression bitmap is needed for the verification */
+  unsigned char* cpu_nmsbitmap = (unsigned char*) malloc(sizeof(unsigned char) * MAX_DETECTIONS * MAX_DETECTIONS);
+  hipMemcpy(cpu_nmsbitmap, nmsbitmap, sizeof(unsigned char) * MAX_DETECTIONS * MAX_DETECTIONS, hipMemcpyDeviceToHost);
+
   fp = fopen(argv[2], "w");
   if (!fp)
   {
@@ -269,11 +274,17 @@ int main(int argc, char *argv[])
   fclose(fp);
   printf("Detections after NMS: %d\n", totaldets);
 
+  int errors = nms_mismatches((const float*) cpu_points, cpu_nmsbitmap, MAX_DETECTIONS,
+                              cpu_pointsbitmap, ndetections);
+  if (errors) printf("%d detections are wrong\n", errors);
+  printf("%s\n", errors ? "FAIL" : "PASS");
+
   hipFree(points);
   hipFree(nmsbitmap);
   hipFree(pointsbitmap);
   free(cpu_points);
   free(cpu_pointsbitmap);
+  free(cpu_nmsbitmap);
 
-  return 0;
+  return errors ? 1 : 0;
 }

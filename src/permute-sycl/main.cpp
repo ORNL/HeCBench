@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "common.hpp"
+#include "../permute-cuda/reference.h"
 
 // CPU code reference
 void permuate_cpu(float *inp, float *q, float *k, float *v, int B, int T, int C, int NH) {
@@ -112,15 +113,20 @@ int main(int argc, char **argv) {
   d_out = sycl::malloc_device<float>(S * 3, q);
 
   int block_sizes[] = {32, 64, 128, 256, 512, 1024};
+  bool ok = true;
 
   for (int block_size : block_sizes) {
     printf("Checking block size %d.\n", block_size);
+    // clear the output so that a previous result cannot hide an error
+    q.memset(d_out, 0, S * 3 * sizeof(float));
     permute (q, d_out, d_inp, B, T, C, NH, block_size);
-    validate_result(q, d_out, Q, "q", S, 1e-6f);
-    validate_result(q, d_out+B*T*C, K, "k", S, 1e-6f);
-    validate_result(q, d_out+2*B*T*C, V, "v", S, 1e-6f);
+    q.memcpy(out, d_out, S * 3 * sizeof(float)).wait();
+    ok &= verify(out, Q, "q", S);
+    ok &= verify(out + S, K, "k", S);
+    ok &= verify(out + 2 * S, V, "v", S);
   }
-  printf("All results match. Starting benchmarks.\n\n");
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  printf("Starting benchmarks.\n\n");
 
   // benchmark speed of the kernel
   for (int block_size : block_sizes) {
@@ -139,5 +145,5 @@ int main(int argc, char **argv) {
   sycl::free(d_inp, q);
   sycl::free(d_out, q);
 
-  return 0;
+  return ok ? 0 : 1;
 }

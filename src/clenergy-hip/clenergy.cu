@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <hip/hip_runtime.h>
 #include "WKFUtils.h"
+#include "../clenergy-cuda/reference.h"
 
 #define CUERR { hipError_t err; \
   if ((err = hipGetLastError()) != hipSuccess) { \
@@ -262,6 +263,9 @@ int main(int argc, char** argv) {
     printf("\n");
   }
 
+  const bool ok = verify(energy, atoms, atomcount, volsize.x, volsize.y, gridspacing);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
   printf("Final calculation required %d iterations of %d atoms\n", iterations, MAXATOMS);
   printf("Copy time: %f seconds, %f per iteration\n", copytotal, copytotal / (float) iterations);
   printf("Kernel time: %f seconds, %f per iteration\n", runtotal, runtotal / (float) iterations);
@@ -281,5 +285,5 @@ int main(int argc, char** argv) {
   hipFree(doutput);
   hipFree(datominfo);
 
-  return 0;
+  return ok ? 0 : 1;
 }

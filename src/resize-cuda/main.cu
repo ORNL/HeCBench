@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include <cuda.h>
+#include "reference.h"
 
 template <class T, std::size_t CHANNELS_PER_ITER>
 __global__
@@ -125,6 +126,9 @@ __global__ void resize_bilinear(
         int in_offset_r1 = c_start * in_image_size + in_y2 * in_width;
         int out_idx = c_start * out_image_size + y * out_width + x;
 
+        const float w_x = in_x - in_x0;
+        const float w_y = in_y - in_y0;
+
         #pragma unroll 1 /* disable unrolling to reduce register pressure; not sure how but it works */
         for (auto c = c_start; c < c_end; c++) {
             auto v_00 = input[in_offset_r0 + in_x0],
@@ -132,11 +136,10 @@ __global__ void resize_bilinear(
                  v_10 = input[in_offset_r1 + in_x0],
                  v_11 = input[in_offset_r1 + in_x1];
 
-            output[out_idx] =
-                v_00 +
-                T(in_y - in_y0) * T(v_10 - v_00) +
-                T(in_x - in_x0) * T(v_01 - v_00) +
-                T(in_y - in_y0) * T(in_x - in_x0) * T(v_11 - v_01 - v_10 + v_00);
+            /* interpolate in floating point and round to the nearest pixel value */
+            const float top = v_00 + w_x * ((float)v_01 - (float)v_00);
+            const float bottom = v_10 + w_x * ((float)v_11 - (float)v_10);
+            output[out_idx] = static_cast<T>(top + w_y * (bottom - top) + 0.5f);
 
             in_offset_r0 += in_image_size;
             in_offset_r1 += in_image_size;
@@ -146,7 +149,7 @@ __global__ void resize_bilinear(
 }
 
 template <class T>
-void resize_image (
+bool resize_image (
   const int in_width,
   const int in_height,
   const int out_width,
@@ -175,8 +178,8 @@ void resize_image (
   cudaMalloc((void**)&out_images_d, out_size_bytes);
   cudaMemset(out_images_d, 0, out_size_bytes);
 
-  const float fx = in_width / out_width;
-  const float fy = in_height / out_height;
+  const float fx = (float)in_width / out_width;
+  const float fy = (float)in_height / out_height;
 
   cudaDeviceSynchronize();
   auto start = std::chrono::steady_clock::now();
@@ -186,13 +189,13 @@ void resize_image (
     for (int i = 0; i < repeat; i++) {
       resize_bilinear<T, 8> <<<29184, 256>>> (
         out_images_d, out_size, out_height, out_width,
-        in_images_d, in_height, in_width, fx, fy, true);
+        in_images_d, in_height, in_width, fy, fx, true);
     }
   } else {
     for (int i = 0; i < repeat; i++) {
       resize<T, 8> <<<29184, 256>>> (
         out_images_d, out_size, out_height, out_width,
-        in_images_d, in_height, in_width, fx, fy, true, true);
+        in_images_d, in_height, in_width, fy, fx, true, true);
     }
   }
 
@@ -207,8 +210,12 @@ void resize_image (
   cudaFree(in_images_d);
   cudaFree(out_images_d);
 
+  const bool ok = verify(in_images_h, out_images_h, in_width, in_height, out_width, out_height,
+                         num_channels, bilinear);
+
   free(in_images_h);
   free(out_images_h);
+  return ok;
 }
 
 int main(int argc, char* argv[]) {
@@ -229,20 +236,22 @@ int main(int argc, char* argv[]) {
   printf("Resize %d images from (%d x %d) to (%d x %d)\n",
           num_channels, in_width, in_height, out_width, out_height);
 
+  bool ok = true;
   printf("\nThe size of each pixel is 1 byte\n");
-  resize_image<unsigned char>(in_width, in_height, out_width, out_height, num_channels, repeat);
+  ok &= resize_image<unsigned char>(in_width, in_height, out_width, out_height, num_channels, repeat);
   printf("\nBilinear resizing\n");
-  resize_image<unsigned char>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
+  ok &= resize_image<unsigned char>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
 
   printf("\nThe size of each pixel is 2 bytes\n");
-  resize_image<unsigned short>(in_width, in_height, out_width, out_height, num_channels, repeat);
+  ok &= resize_image<unsigned short>(in_width, in_height, out_width, out_height, num_channels, repeat);
   printf("\nBilinear resizing\n");
-  resize_image<unsigned short>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
+  ok &= resize_image<unsigned short>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
 
   printf("\nThe size of each pixel is 4 bytes\n");
-  resize_image<unsigned int>(in_width, in_height, out_width, out_height, num_channels, repeat);
+  ok &= resize_image<unsigned int>(in_width, in_height, out_width, out_height, num_channels, repeat);
   printf("\nBilinear resizing\n");
-  resize_image<unsigned int>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
+  ok &= resize_image<unsigned int>(in_width, in_height, out_width, out_height, num_channels, repeat, true);
 
-  return 0;
+  printf("\n%s\n", ok ? "PASS" : "FAIL");
+  return ok ? 0 : 1;
 }

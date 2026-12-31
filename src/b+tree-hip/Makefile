@@ -43,7 +43,7 @@ main:	./main.o \
 
 
 
-main.o:	./common.h ./main.h ./main.cu
+main.o:	./common.h ../b+tree-cuda/reference.h ./main.h ./main.cu
 	$(CC)	$(CFLAGS) $(KERNEL_DIM) ./main.cu -c -o ./main.o
 
 # ======================================================================================================================================================150

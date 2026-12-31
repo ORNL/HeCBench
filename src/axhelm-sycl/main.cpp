@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -308,12 +309,19 @@ int main(int argc, char **argv){
   const double elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() / Ntests;
 
 
-  dfloat maxDiff = 0;
+  dfloat maxDiff = 0, maxRef = 0;
   for(int n=0;n<Ndim*Np*Nelements;++n){
-    dfloat diff = std::fabs(q[n]-Aq[n]);
-    maxDiff = (maxDiff<diff) ? diff:maxDiff;
+    maxRef = std::max(maxRef, (dfloat)std::fabs(Aq[n]));
+    maxDiff = std::max(maxDiff, (dfloat)std::fabs(q[n]-Aq[n]));
   }
-  std::cout << "Correctness check: maxError = " << maxDiff << "\n";
+  // the error is relative to the largest reference value
+  const dfloat tol = (sizeof(dfloat) == 8 ? 1e-12 : 1e-5) * maxRef;
+  bool ok = maxRef > 0;
+  for(int n=0;n<Ndim*Np*Nelements;++n)
+    if (!(std::fabs(q[n]-Aq[n]) <= tol)) ok = false; // also catches NaN
+  std::cout << "Correctness check: maxError = " << maxDiff
+            << " (tolerance " << tol << ")\n";
+  std::cout << (ok ? "PASS" : "FAIL") << "\n";
   free(ggeo);
   free(q);
   free(Aq);
@@ -339,5 +347,5 @@ int main(int argc, char **argv){
     << " GB/s=" << bw
     << " GFLOPS/s=" << gflops
     << "\n";
-  return 0;
+  return ok ? 0 : 1;
 }

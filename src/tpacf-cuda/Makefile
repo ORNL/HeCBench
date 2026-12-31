@@ -52,7 +52,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cu args.h kernel.h Makefile
+main.o: main.cu args.h kernel.h reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 args.o: args.cu args.h Makefile

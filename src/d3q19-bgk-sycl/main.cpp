@@ -68,6 +68,7 @@ void init_and_allocate_data(sycl::queue &q, BoxCU &domain, lbm_vars *h_vars, lbm
 
   // Initialization of flags according to wall
   q.memset(d_vars->boundary_flag, type_b::fluid, nl * sizeof(flag_type));
+  q.memset(d_vars->boundary_values, 0, nl * sizeof(int));
 
   q.submit([&](sycl::handler &cgh) {
 
@@ -121,7 +122,7 @@ void deallocate_data(sycl::queue &q, lbm_vars *h_vars, lbm_vars *d_vars) {
   sycl::free(d_vars->r, q);
 }
 
-double run_benchmark(sycl::queue &q, BoxCU &domain, lbm_vars h_vars, lbm_vars d_vars) {
+double run_benchmark(sycl::queue &q, BoxCU &domain, lbm_vars h_vars, lbm_vars d_vars, bool &ok) {
   int N = domain.ny;
 
   const int bench_ini_iter = 1000;
@@ -216,6 +217,7 @@ double run_benchmark(sycl::queue &q, BoxCU &domain, lbm_vars h_vars, lbm_vars d_
           printf(": OK\n");
         }
         else {
+          ok = false;
           printf(": FAILED\nExpected the value %f\n", reference_energy);
         }
       }
@@ -250,16 +252,28 @@ int main(int argc, char* argv[]) {
   
   init_and_allocate_data(q, domain, &h_vars, &d_vars);
 
+  bool ok = true;
   double mlups[10];
   for (int i = 0; i < 10; ++i)
-    mlups[i] = run_benchmark(q, domain, h_vars, d_vars);
+    mlups[i] = run_benchmark(q, domain, h_vars, d_vars, ok);
 
   deallocate_data(q, &h_vars, &d_vars);
+
+  // The reference energy is only known for N = 102, so verify the kernels with that size
+  if (N != 102) {
+    printf("\nVerification with N = 102\n");
+    BoxCU ref_domain;
+    ref_domain.nx = ref_domain.ny = ref_domain.nz = 102;
+    init_and_allocate_data(q, ref_domain, &h_vars, &d_vars);
+    run_benchmark(q, ref_domain, h_vars, d_vars, ok);
+    deallocate_data(q, &h_vars, &d_vars);
+  }
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   printf("\nPerformance: MLUPS\n");
   for (int i = 0; i < 10; ++i) {
     printf("%.4f\n", mlups[i]);
   }
 
-  return 0;
+  return ok ? 0 : 1;
 }

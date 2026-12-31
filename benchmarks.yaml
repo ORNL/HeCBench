@@ -932,6 +932,11 @@ divergence:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+dmrg:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  # No test metadata available
+
 doh:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1279,6 +1284,14 @@ gemv:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+gemvAWQ:
+  categories: [ml]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:Average execution time of gemv kernel: )([0-9.+-e]+)(?: \(us\))'
+    args: ["16384", "16384", "1000"]
+    timeout: 300
+
 geodesic:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]
@@ -1301,6 +1314,14 @@ gis:
   categories: [ml]
   models: [cuda, hip, omp, sycl]
   # No test metadata available
+
+gjk:
+  categories: [simulation]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel time: )([0-9.+-e]+)(?: ms)'
+    args: ["65536", "35", "35", "100"]
+    timeout: 300
 
 glu:
   categories: [algorithms]
@@ -1574,7 +1595,7 @@ intrinsics-cast:
 
 intrinsics-simd:
   categories: [algorithms]
-  models: [cuda]
+  models: [cuda, hip, sycl]
   # No test metadata available
 
 inversek2j:
@@ -1583,6 +1604,14 @@ inversek2j:
   test:
     regex: '(?:Average kernel execution time )([0-9.+-e]+)(?: \(us\))'
     args: ["../inversek2j-sycl/coord_in.txt", "100000"]
+    timeout: 300
+
+inversek7j:
+  categories: [robotics]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: '(?:Average kernel execution time: )([0-9.+-e]+)(?: \(us\))'
+    args: ["1024", "1024", "100"]
     timeout: 300
 
 is:
@@ -2379,6 +2408,14 @@ p2p:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+p2p-sync:
+  categories: [bandwidth]
+  models: [cuda, hip, sycl]
+  test:
+    regex: '(?:LL8,120,)([0-9.]+)'
+    args: ["131072"]
+    timeout: 120
 
 p4:
   categories: [algorithms]
@@ -3396,6 +3433,14 @@ warpsort:
   categories: [algorithms]
   models: [cuda, hip, sycl]
   # No test metadata available
+
+wavefront:
+  categories: [algorithms]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["1048576", "2"]
+    timeout: 300
 
 wedford:
   categories: [algorithms]

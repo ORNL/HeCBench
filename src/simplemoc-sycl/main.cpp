@@ -1,4 +1,5 @@
 #include "SimpleMOC-kernel_header.h"
+#include "../simplemoc-cuda/reference.h"
 #include <sycl/sycl.hpp>
 
 // host
@@ -390,17 +391,42 @@ int main( int argc, char * argv[] )
   int egroups = I->egroups;
   int segments = I->segments;
 
-  sycl::range<1> gws ((segments+127)/128*128);
   sycl::range<1> lws (128);
 
-  auto kstart = std::chrono::steady_clock::now();
+  // verify segments that run one at a time, then restore the initial fluxes
+  q.wait();
+  auto vstart = std::chrono::steady_clock::now();
+  auto kstart = vstart;
+  const int checks = verify_segments(segments);
+  bool ok = false;
 
-  for (int n = 0; n < I->repeat; n++) {
+  for (int n = -checks; n < I->repeat; n++) {
+    if (n == 0) {
+      std::vector<float> fine_flux_dev((size_t)I->source_3D_regions * fine_axial_intervals * egroups);
+      std::vector<float> state_flux_dev(egroups);
+      q.memcpy(fine_flux_dev.data(), d_fine_flux, sizeof(float) * fine_flux_dev.size());
+      q.memcpy(state_flux_dev.data(), d_state_flux, sizeof(float) * egroups);
+      q.wait();
+      ok = verify_moc(checks, I->source_3D_regions, fine_axial_intervals, egroups,
+                      QSR_id_arr, FAI_id_arr, S2->fine_source, S2->sigT,
+                      S2->fine_flux, state_flux_device,
+                      fine_flux_dev.data(), state_flux_dev.data());
+      if (!ok) break;
+      q.memcpy(d_fine_flux, S2->fine_flux, sizeof(float) * fine_flux_dev.size());
+      q.memcpy(d_state_flux, state_flux_device, sizeof(float) * egroups);
+      q.wait();
+      kstart = std::chrono::steady_clock::now();
+      start += kstart - vstart; // exclude the verification
+    }
+    const int first = n < 0 ? n + checks : 0;
+    const int count = n < 0 ? 1 : segments;
+    sycl::range<1> gws ((count+127)/128*128);
+
     q.submit([&](sycl::handler &h) {
       h.parallel_for<class attenuate_segment>(
         sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
         int gid = item.get_global_id(0);
-        if (gid >= segments) return;
+        if (gid >= count) return;
 
         const float dz = 0.1f;
         const float zin = 0.3f;
@@ -409,8 +435,8 @@ int main( int argc, char * argv[] )
         const float mu2 = 0.3f;
         const float ds = 0.7f;
 
-        int QSR_id = d_QSR_id[gid];
-        int FAI_id = d_FAI_id[gid];
+        int QSR_id = d_QSR_id[first + gid];
+        int FAI_id = d_FAI_id[first + gid];
 
         // load fine source region flux vector
         int offset = QSR_id * fine_axial_intervals * egroups;
@@ -602,19 +628,21 @@ int main( int argc, char * argv[] )
 
 #endif
 
-  border_print();
-  center_print("RESULTS SUMMARY", 79);
-  border_print();
+  if (ok) {
+    border_print();
+    center_print("RESULTS SUMMARY", 79);
+    border_print();
 
-  printf("%-25s%.3lf seconds\n", "Total kernel time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
-  printf("%-25s%.3lf seconds\n", "Device offload time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Total kernel time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Device offload time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
 
-  double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
-                (I->repeat) / (double)I->segments / (double) I->egroups;
-  printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
-  border_print();
+    double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
+                  (I->repeat) / (double)I->segments / (double) I->egroups;
+    printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
+    border_print();
+  }
 
   free(simd_vecs.q0);
   free(state_flux);
@@ -631,5 +659,5 @@ int main( int argc, char * argv[] )
   free(S[0].sigT);
   free(S);
   free(I);
-  return 0;
+  return ok ? 0 : 1;
 }

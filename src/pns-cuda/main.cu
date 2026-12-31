@@ -49,6 +49,7 @@ T(r+3,c-1)-> P(r+3,c) -> T(r+3,c)->
 
 #include "rand_gen.cu"
 #include "petri_kernel.cu"
+#include "reference.h"
 
 static int N, S, T, NSQUARE2;
 uint32 host_mt[MERS_N];
@@ -107,14 +108,19 @@ int main(int argc, char** argv)
 
   compute_statistics();
 
-  free(h_vars);
-  free(h_maxs);
-    
   printf("petri N=%d S=%d T=%d\n", N, S, T);
   printf("mean_vars: %f    var_vars: %f\n", results[0], results[1]);
   printf("mean_maxs: %f    var_maxs: %f\n", results[2], results[3]);
 
-  return 0;
+  const int unit_size = NSQUARE2*(sizeof(int)+sizeof(char))+
+    sizeof(float)+sizeof(int);
+  bool ok = verify(h_vars, h_maxs, N, S, T, MAX_DEVICE_MEM/unit_size);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  free(h_vars);
+  free(h_maxs);
+
+  return ok ? 0 : 1;
 }
 
 void compute_statistics() 

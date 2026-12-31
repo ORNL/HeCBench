@@ -24,7 +24,7 @@ program = main
 source = main.cpp lsqt.cpp sigma.cpp vector.cpp hamiltonian.cpp model.cpp \
          model_general.cpp model_lattice.cpp anderson.cpp charge.cpp
 
-header = sigma.h vector.h lsqt.h hamiltonian.h model.h anderson.h charge.h
+header = sigma.h vector.h lsqt.h hamiltonian.h model.h anderson.h charge.h ../lsqt-cuda/reference.h
 
 obj = $(source:.cpp=.o)
 
@@ -74,7 +74,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp $(header)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

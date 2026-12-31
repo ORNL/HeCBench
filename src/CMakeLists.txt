@@ -32,6 +32,7 @@ set(HECBENCH_POC_BENCHMARKS
     # Batch 2: G-L alphabetically (15 benchmarks)
     gaussian
     geodesic
+    gjk
     glu
     gmm
     heartwall
@@ -41,6 +42,7 @@ set(HECBENCH_POC_BENCHMARKS
     idivide
     interleave
     inversek2j
+    inversek7j
     ising
     knn
     lebesgue
@@ -177,6 +179,7 @@ set(HECBENCH_POC_BENCHMARKS
     gels
     gelu
     gemv
+    gemvAWQ
     ge-spmm
     gis
     gibbs
@@ -320,6 +323,7 @@ set(HECBENCH_POC_BENCHMARKS
     overlap
     overlay
     p2p
+    p2p-sync
     p4
     pad
     page-rank
@@ -469,6 +473,7 @@ set(HECBENCH_POC_BENCHMARKS
     voxelization
     warpexchange
     warpsort
+    wavefront
     wedford
     winograd
     wlcpow
@@ -559,6 +564,7 @@ set(HECBENCH_POC_BENCHMARKS
     crossEntropy
     daphne
     dp4a
+    dmrg
     gerbil
     groupnorm
     hadamard

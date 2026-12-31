@@ -53,7 +53,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp ../heat-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

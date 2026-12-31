@@ -24,6 +24,8 @@ struct StructureAtom {
   double sigma;  // units: A
 };
 
+#include "../henry-cuda/reference.h"
+
 #pragma omp declare target
 
 // temperature, Kelvin
@@ -69,11 +71,11 @@ double compute(double x, double y, double z,
     const double boxlower = -boxupper;
 
     dx = (dx >  boxupper) ? dx-L : dx;
-    dx = (dx >  boxupper) ? dx-L : dx;
+    dx = (dx <= boxlower) ? dx+L : dx;
     dy = (dy >  boxupper) ? dy-L : dy;
-    dy = (dy <= boxlower) ? dy-L : dy;
-    dz = (dz <= boxlower) ? dz-L : dz;
-    dz = (dz <= boxlower) ? dz-L : dz;
+    dy = (dy <= boxlower) ? dy+L : dy;
+    dz = (dz >  boxupper) ? dz-L : dz;
+    dz = (dz <= boxlower) ? dz+L : dz;
 
     // compute inverse distance
     double rinv = 1.0 / sqrt(dx*dx + dy*dy + dz*dz);
@@ -181,6 +183,8 @@ int main(int argc, char *argv[]) {
 
   double * boltzmannFactors = (double*) malloc (insertionsPerCycle * sizeof(double));
 
+  bool ok = false;
+
   #pragma omp target data map(to: structureAtoms[0:natoms]) \
                           map(alloc: boltzmannFactors[0:insertionsPerCycle])
   {
@@ -231,9 +235,13 @@ int main(int argc, char *argv[]) {
     printf("Number of actual insertions: %d\n", ninsertions);
     printf("Number of times we called the device kernel: %d\n", ncycles);
     printf("Average kernel execution time %f (s)\n", (total_time * 1e-9) / ncycles);
+
+    ok = verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
+                L, R * T, KH);
+    printf("%s\n", ok ? "PASS" : "FAIL");
   }
 
   free(structureAtoms);
   free(boltzmannFactors);
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -89,7 +89,7 @@ void reverseKernel(data_t* out,
   // while reversing along coalesced dimension, also reverse the elements
   if ((rowMajor && !alongRows) || (!rowMajor && alongRows)) {
     #pragma unroll
-    for (int i = 0; i < VecType::Ratio; ++i) {
+    for (int i = 0; i < VecType::Ratio / 2; ++i) {
       swapVals(a.val.data[i], a.val.data[VecType::Ratio - i - 1]);
       swapVals(b.val.data[i], b.val.data[VecType::Ratio - i - 1]);
     }
@@ -141,7 +141,11 @@ long reverse(data_t* out,
              bool alongRows,
              cudaStream_t stream)
 {
-  size_t bytes = (rowMajor ? ncols : nrows) * sizeof(data_t);
+  // when the contiguous dimension is reversed, each half of a line must hold
+  // a whole number of vectors
+  size_t line = rowMajor ? ncols : nrows;
+  if (rowMajor != alongRows && line % 2 == 0) line /= 2;
+  size_t bytes = line * sizeof(data_t);
   long time;
   if (16 / sizeof(data_t) && bytes % 16 == 0) {
     time = reverseImpl<data_t, 16 / sizeof(data_t), TPB>(

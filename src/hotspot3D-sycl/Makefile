@@ -72,7 +72,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp 3D_helper.h kernel_hotspot.sycl
+%.o: %.cpp ../hotspot3D-cuda/reference.h 3D_helper.h kernel_hotspot.sycl
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

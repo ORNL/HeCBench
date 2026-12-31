@@ -3,6 +3,7 @@
 #include <new>
 #include <sycl/sycl.hpp>
 #include "util.h"
+#include "../reaction-cuda/reference.h"
 #include "kernels.cpp"
 
 int main(int argc, char* argv[]) {
@@ -37,6 +38,10 @@ int main(int argc, char* argv[]) {
   float* b = new float[ncells];
 
   build_input_central_cube(ncells, mx, my, mz, a, b, 1.0f, 0.0f, 0.5f, 0.25f, 0.05f);
+  float* init_a = new float[ncells];
+  float* init_b = new float[ncells];
+  memcpy(init_a, a, ncells * sizeof(float));
+  memcpy(init_b, b, ncells * sizeof(float));
 
 #ifdef USE_GPU
   sycl::queue q(sycl::gpu_selector_v, sycl::property::queue::in_order());
@@ -89,173 +94,177 @@ int main(int argc, char* argv[]) {
     shared_mem_size = pencils * (mx + 2);
   }
 
+  auto simulate = [&] (unsigned int steps) {
+    for(unsigned int t=0; t<steps; t++) {
+
+      // calculate laplacian for A
+      if(zeroflux) {
+        // x2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class x2_zeroflux_a>(
+            sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
+            derivative_x2_zeroflux(d_a, d_dx2, sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my);
+          });
+        });
+
+        // y2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class y2_zeroflux_a>(
+            sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
+            derivative_y2_zeroflux(d_a, d_dy2,
+                                   sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // z2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class z2_zeroflux_a>(
+            sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
+            derivative_z2_zeroflux(d_a, d_dz2,
+                                   sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
+          });
+        });
+      } else {
+        // x2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class x2_pbc_a>(
+            sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
+            derivative_x2_pbc(d_a, d_dx2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // y2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class y2_pb_a>(
+            sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
+            derivative_y2_pbc(d_a, d_dy2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // z2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class z2_pbc_a>(
+            sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
+            derivative_z2_pbc(d_a, d_dz2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
+          });
+        });
+      }
+
+      // sum all three derivative components
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class sum_a>(
+          sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+          construct_laplacian(d_da, d_dx2, d_dy2,
+                              d_dz2, item, ncells, diffcon_a);
+        });
+      });
+
+      // calculate laplacian for B
+      if(zeroflux) {
+        // x2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class x2_zeroflux_b>(
+            sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
+            derivative_x2_zeroflux(d_b, d_dx2,
+                                   sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my);
+          });
+        });
+
+        // y2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class y2_zeroflux_b>(
+            sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
+            derivative_y2_zeroflux(d_b, d_dy2,
+                                   sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // z2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class z2_zeroflux_b>(
+            sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
+            derivative_z2_zeroflux(d_b, d_dz2,
+                                   sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
+          });
+        });
+      } else {
+        // x2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class x2_pbc_b>(
+            sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
+            derivative_x2_pbc(d_b, d_dx2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // y2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class y2_pb_b>(
+            sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
+            derivative_y2_pbc(d_b, d_dy2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
+          });
+        });
+
+        // z2 derivative
+        q.submit([&] (sycl::handler &cgh) {
+          sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
+          cgh.parallel_for<class z2_pbc_b>(
+            sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
+            derivative_z2_pbc(d_b, d_dz2,
+                              sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
+          });
+        });
+      }
+
+      // sum all three derivative components
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class sum_b>(
+          sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+          construct_laplacian(d_db, d_dx2, d_dy2,
+                              d_dz2, item, ncells, diffcon_b);
+        });
+      });
+
+      // calculate reaction
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class gray_scott>(
+          sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+          reaction_gray_scott(d_a, d_b, d_ra, d_rb,
+                              item, ncells, c1, c2);
+        });
+      });
+
+      // update
+      q.submit([&] (sycl::handler &cgh) {
+        cgh.parallel_for<class integrate>(
+          sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
+          update(d_a, d_b, d_da, d_db,
+                 d_ra, d_rb, item, ncells, dt);
+        });
+      });
+    }
+  };
+
   // keep track of time
   q.wait();
   auto start = std::chrono::system_clock::now();
 
-  for(unsigned int t=0; t<timesteps; t++) {
-
-    // calculate laplacian for A
-    if(zeroflux) {
-      // x2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class x2_zeroflux_a>(
-          sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
-          derivative_x2_zeroflux(d_a, d_dx2, sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my);
-        });
-      });
-
-      // y2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class y2_zeroflux_a>(
-          sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
-          derivative_y2_zeroflux(d_a, d_dy2,
-                                 sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // z2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class z2_zeroflux_a>(
-          sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
-          derivative_z2_zeroflux(d_a, d_dz2,
-                                 sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
-        });
-      });
-    } else {
-      // x2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class x2_pbc_a>(
-          sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
-          derivative_x2_pbc(d_a, d_dx2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // y2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class y2_pb_a>(
-          sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
-          derivative_y2_pbc(d_a, d_dy2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // z2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class z2_pbc_a>(
-          sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
-          derivative_z2_pbc(d_a, d_dz2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
-        });
-      });
-    }
-
-    // sum all three derivative components
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class sum_a>(
-        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
-        construct_laplacian(d_da, d_dx2, d_dy2,
-                            d_dz2, item, ncells, diffcon_a);
-      });
-    });
-
-    // calculate laplacian for B
-    if(zeroflux) {
-      // x2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class x2_zeroflux_b>(
-          sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
-          derivative_x2_zeroflux(d_b, d_dx2,
-                                 sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my);
-        });
-      });
-
-      // y2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class y2_zeroflux_b>(
-          sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
-          derivative_y2_zeroflux(d_b, d_dy2,
-                                 sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // z2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class z2_zeroflux_b>(
-          sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
-          derivative_z2_zeroflux(d_b, d_dz2,
-                                 sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
-        });
-      });
-    } else {
-      // x2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class x2_pbc_b>(
-          sycl::nd_range<2>(gws_x, lws_x), [=] (sycl::nd_item<2> item) {
-          derivative_x2_pbc(d_b, d_dx2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // y2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class y2_pb_b>(
-          sycl::nd_range<2>(gws_y, lws_y), [=] (sycl::nd_item<2> item) {
-          derivative_y2_pbc(d_b, d_dy2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, pencils);
-        });
-      });
-
-      // z2 derivative
-      q.submit([&] (sycl::handler &cgh) {
-        sycl::local_accessor<float, 1> sf (sycl::range<1>(shared_mem_size), cgh);
-        cgh.parallel_for<class z2_pbc_b>(
-          sycl::nd_range<2>(gws_z, lws_z), [=] (sycl::nd_item<2> item) {
-          derivative_z2_pbc(d_b, d_dz2,
-                            sf.get_multi_ptr<sycl::access::decorated::no>().get(), item, mx, my, mz, pencils);
-        });
-      });
-    }
-
-    // sum all three derivative components
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class sum_b>(
-        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
-        construct_laplacian(d_db, d_dx2, d_dy2,
-                            d_dz2, item, ncells, diffcon_b);
-      });
-    });
-
-    // calculate reaction
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class gray_scott>(
-        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
-        reaction_gray_scott(d_a, d_b, d_ra, d_rb,
-                            item, ncells, c1, c2);
-      });
-    });
-
-    // update
-    q.submit([&] (sycl::handler &cgh) {
-      cgh.parallel_for<class integrate>(
-        sycl::nd_range<1>(gws, lws), [=] (sycl::nd_item<1> item) {
-        update(d_a, d_b, d_da, d_db,
-               d_ra, d_rb, item, ncells, dt);
-      });
-    });
-  }
+  simulate(timesteps);
 
   q.wait();
   auto end = std::chrono::system_clock::now();
@@ -270,6 +279,23 @@ int main(int argc, char* argv[]) {
 
   // output lowest and highest values
   stats(a, b, ncells);
+  bool ok = check_state(a, b, init_a, init_b, ncells, timesteps);
+
+  // compare the simulation with a CPU reference over a limited number of timesteps
+  const unsigned int verify_steps = timesteps < max_verify_steps ? timesteps : max_verify_steps;
+  if (verify_steps < timesteps) {
+    q.memcpy(d_a, init_a, bytes);
+    q.memcpy(d_b, init_b, bytes);
+    simulate(verify_steps);
+    q.memcpy(a, d_a, bytes);
+    q.memcpy(b, d_b, bytes);
+    q.wait();
+  }
+  ok = ok && verify(a, b, init_a, init_b, mx, my, mz, verify_steps, zeroflux,
+                    diffcon_a, diffcon_b, c1, c2, dt);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  delete [] init_a;
+  delete [] init_b;
 
   sycl::free(d_a, q);
   sycl::free(d_b, q);
@@ -283,5 +309,5 @@ int main(int argc, char* argv[]) {
 
   delete [] a;
   delete [] b;
-  return 0;
+  return ok ? 0 : 1;
 }
