@@ -147,5 +147,5 @@ int main(int argc, char* argv[])
   free(in2);
   free(h);
   free(h2);
-  return 0;
+  return ok ? 0 : 1;
 }
