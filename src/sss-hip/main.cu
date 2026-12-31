@@ -553,4 +553,7 @@ int main(int argc, char *argv[]) {
   gsl_rng_free(rnd);
   delete[] X;
   gsl_integration_workspace_free(w);
+#ifdef USE_GPU
+  return ok ? 0 : 1;
+#endif
 }
