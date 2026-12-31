@@ -95,8 +95,8 @@ static void make_dag_layer(Schedule &s, int layer, int pos_id,
     attn_out_nodes.clear();
     for (int head_start = 0; head_start < NUM_ATTENTION_HEADS; head_start += GQA_RATIO) {
       const int kv_head = head_start / GQA_RATIO;
-      std::vector<int> deps(partial_nodes.begin() + kv_head * num_partitions,
-                            partial_nodes.begin() + (kv_head + 1) * num_partitions);
+      std::vector<int> deps(partial_nodes.begin() + (size_t)kv_head * num_partitions,
+                            partial_nodes.begin() + (size_t)(kv_head + 1) * num_partitions);
       std::vector<int> words = {OPCODE_AttentionReduction, layer, head_start,
                                 num_partitions, 1, num_partitions};
       for (int p = 0; p < num_partitions; p++) words.push_back(p);
