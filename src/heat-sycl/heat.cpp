@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cmath>
 #include <sycl/sycl.hpp>
+#include "../heat-cuda/reference.h"
 
 // Key constants used in this program
 #define LINE "--------------------" // A line for fancy output
@@ -218,9 +219,14 @@ int main(int argc, char *argv[]) {
     << "Bandwidth (GB/s): " << 1.0E-9*2.0*n*n*nsteps*sizeof(double)/std::chrono::duration_cast<std::chrono::duration<double>>(toc-tic).count() << std::endl
     << LINE << std::endl;
 
+  const bool ok = verify(n, nsteps, alpha, length, dt, r, norm);
+  std::cout << (ok ? "PASS" : "FAIL") << std::endl;
+
   sycl::free(u, q);
   sycl::free(u_tmp, q);
   delete[] u_host;
+
+  return ok ? 0 : 1;
 }
 
 
