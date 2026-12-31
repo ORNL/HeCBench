@@ -11,6 +11,9 @@
                     hipMalloc((void**)&A##_d,((s))*sizeof(float));\
                     hipMemcpy(A##_d, A, (s)*sizeof(float), hipMemcpyHostToDevice);
 
+// host to device copy of modified data
+# define UPDATE(A,s) hipMemcpy(A##_d, A, (s)*sizeof(float), hipMemcpyHostToDevice);
+
 // device to host copy
 # define FROMDEV(A,s) hipMemcpy(A, A##_d, (s)*sizeof(float), hipMemcpyDeviceToHost);
 
@@ -20,6 +23,7 @@
 
 # define TODEV3(A) TODEV(A,d3)
 # define TODEV2(A) TODEV(A,d2)
+# define UPDATE3(A) UPDATE(A,d3)
 # define FROMDEV3(A) FROMDEV(A,d3)
 # define FROMDEV2(A) FROMDEV(A,d2)
 
