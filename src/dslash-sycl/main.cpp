@@ -8,10 +8,28 @@ unsigned int verbose=1;
 size_t       warmups=1;
 
 //--------------------------------------------------------------------------------
-  template<class T>
-bool almost_equal(T x, T y, double tol)
+#include <cstring>
+// Test the exponent bits as a compiler may assume there is no NaN with fast math
+bool is_finite(const float &x)
 {
-  return std::abs( x - y ) < tol ;
+  unsigned int b;
+  memcpy(&b, &x, sizeof(b));
+  volatile unsigned int bits = b;
+  return (bits & 0x7f800000u) != 0x7f800000u;
+}
+
+bool is_finite(const double &x)
+{
+  unsigned long long b;
+  memcpy(&b, &x, sizeof(b));
+  volatile unsigned long long bits = b;
+  return (bits & 0x7ff0000000000000ull) != 0x7ff0000000000000ull;
+}
+
+  template<class T>
+bool almost_equal(const T &x, const T &y, double tol)
+{
+  return is_finite(x) && is_finite(y) && std::abs( x - y ) < tol ;
 }
 
 //--------------------------------------------------------------------------------
@@ -108,6 +126,19 @@ int main(int argc, char **argv)
   std::vector<su3_vector> chkdst(total_sites);
   if (verbose > 0) {
     std::cout << "Validating the result" << std::endl << std::flush;
+  }
+  // Create the backward links on the host, so the reference does not depend on the device
+  for(size_t i = 0; i < even_sites_on_node; i++){
+    for(int dir = 0; dir < 4; dir++){
+      const su3_matrix &fatfwd = fat[4*bck[4*i+dir]+dir];
+      const su3_matrix &lngfwd = lng[4*bck3[4*i+dir]+dir];
+      for(int k = 0; k < 3; k++){
+        for(int l = 0; l < 3; l++){
+          CONJG(fatfwd.e[l][k], fatbck[4*i+dir].e[k][l]);
+          CONJG(lngfwd.e[l][k], lngbck[4*i+dir].e[k][l]);
+        }
+      }
+    }
   }
   dslash_fn_field(src.data(), chkdst.data(), 1, fat.data(), lng.data(), 
       fatbck.data(), lngbck.data());
