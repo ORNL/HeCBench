@@ -165,5 +165,5 @@ int main(int argc, char **argv)
   bool ok = verify(alignments, scores, seeds, ksize, xdrop);
   printf("%s\n", ok ? "PASS" : "FAIL");
 
-  return 0;
+  return ok ? 0 : 1;
 }

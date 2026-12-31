@@ -35,7 +35,10 @@ inline short reduce_max(short *input, int dim, int n_threads, sycl::nd_item<1> &
     warpReduce(input, myTId);
 
   item.barrier(sycl::access::fence_space::local_space);
-  return input[0];
+  short result = input[0];
+  // the caller may overwrite input[0] for the next block
+  item.barrier(sycl::access::fence_space::local_space);
+  return result;
 }
 
 inline void updateExtendedSeedL(

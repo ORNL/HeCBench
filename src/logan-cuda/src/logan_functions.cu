@@ -43,7 +43,10 @@ __inline__ __device__ short reduce_max(short *input, int dim, int n_threads)
   if(myTId<32)
     warpReduce(input, myTId);
   __syncthreads();
-  return input[0];
+  short result = input[0];
+  // the caller may overwrite input[0] for the next block
+  __syncthreads();
+  return result;
 }
 
 __inline__ __device__ void updateExtendedSeedL(
