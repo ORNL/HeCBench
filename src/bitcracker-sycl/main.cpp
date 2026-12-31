@@ -56,7 +56,9 @@ void usage(char *name){
       "  -f"
       "\t\tPath to your input hash file (HashExtractor output)\n"
       "  -d"
-      "\t\tPath to dictionary file\n", name);
+      "\t\tPath to dictionary file\n"
+      "  -e"
+      "\t\tExpected password, used to verify the result of the attack\n", name);
 }
 
 int main (int argc, char **argv)
@@ -65,6 +67,8 @@ int main (int argc, char **argv)
   int pass_batch_size = 60000;
   char * input_hash = NULL;
   char * input_dictionary = NULL;
+  const char * expected_pswd = NULL;
+  bool ok = false;
   unsigned char *nonce = NULL;
   unsigned char *vmk = NULL;
   unsigned char *mac = NULL;
@@ -79,7 +83,7 @@ int main (int argc, char **argv)
   }
 
   while (1) {
-    opt = getopt(argc, argv, "f:d:b:h");
+    opt = getopt(argc, argv, "f:d:b:e:h");
     if (opt == -1)
       break;
 
@@ -106,6 +110,10 @@ int main (int argc, char **argv)
 
       case 'b':
         pass_batch_size = atoi(optarg);
+        break;
+
+      case 'e':
+        expected_pswd = optarg;
         break;
 
       case 'h':
@@ -175,7 +183,7 @@ int main (int argc, char **argv)
   std::cout << "                  Attack\n";
   std::cout << "================================================\n";
 
-  attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, q);
+  ok = attack(input_dictionary, d_w_words_uint32, vmk, nonce, mac, pass_batch_size, expected_pswd, q);
 
 cleanup:
   free(input_hash);
@@ -184,5 +192,5 @@ cleanup:
   if (d_w_words_uint32 != NULL) {
     sycl::free(d_w_words_uint32, q);
   }
-  return 0;
+  return ok ? 0 : 1;
 }

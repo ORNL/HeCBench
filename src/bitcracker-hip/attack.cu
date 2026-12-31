@@ -787,7 +787,7 @@ void decrypt_vmk_with_mac(
     );
 
   if (condition) {  // having this if statement makes the code 50k times slower!!
-    *found += 1;
+    *found = tid;
   }
 }
 
@@ -811,13 +811,14 @@ static int check_match() {
   return 0;
 }
 
-void attack(
+bool attack(
     char *dname,
     uint32_t* d_w_words_uint32,
     unsigned char* encryptedVMK,
     unsigned char* nonce,
     unsigned char* encryptedMAC,
-    int gridBlocks)
+    int gridBlocks,
+    const char *expected_pswd)
 {
   FILE      *fp;
   int        match = 0;
@@ -836,13 +837,13 @@ void attack(
   if(dname == NULL || d_w_words_uint32 == NULL || encryptedVMK == NULL)
   {
     fprintf(stderr, "Attack input error\n");
-    return;
+    return false;
   }
 
   if(max_num_pswd_per_read <= 0)
   {
     fprintf(stderr, "Attack tot passwords error: %d\n", max_num_pswd_per_read);
-    return;
+    return false;
   }
 
   //-------- vmkIV setup ------
@@ -852,7 +853,7 @@ void attack(
   if(IV_SIZE - 1 - NONCE_SIZE - 1 < 0)
   {
     fprintf(stderr, "Attack nonce error\n");
-    return;
+    return false;
   }
   vmkIV[IV_SIZE - 1] = 1; 
   // -----------------------
@@ -865,7 +866,7 @@ void attack(
   if(IV_SIZE - 1 - NONCE_SIZE - 1 < 0)
   {
     fprintf(stderr, "Attack nonce error\n");
-    return;
+    return false;
   }
   macIV[IV_SIZE - 1] = 0; 
   // -----------------------
@@ -877,7 +878,7 @@ void attack(
   if(IV_SIZE - 1 - NONCE_SIZE - 1 < 0)
   {
     fprintf(stderr, "Attack nonce error\n");
-    return;
+    return false;
   }
   computedMacIV[IV_SIZE - 1] = 0x2c;
 
@@ -888,7 +889,7 @@ void attack(
     fp = fopen(dname, "r");
     if (!fp) {
       fprintf(stderr, "Can't open dictionary file %s.\n", dname);
-      return;
+      return false;
     }
   }
   // -------------------------------
@@ -1016,6 +1017,8 @@ void attack(
             << "Total passwords evaluated: " << tot_num_read_pswd << std::endl;
   if (match == 1) std::cout << "Password found: " << printed_pswd << std::endl;
   else std::cout << "Password not found!\n";
+  const bool ok = expected_pswd == NULL || (match == 1 && strcmp(printed_pswd, expected_pswd) == 0);
+  if (expected_pswd != NULL) std::cout << (ok ? "PASS\n" : "FAIL\n");
   std::cout << "================================================\n";
 
   // close file
@@ -1034,4 +1037,5 @@ void attack(
   HIP_CHECK( hipFree(d_computedMacIV) );
   HIP_CHECK( hipFree(d_found) );
   HIP_CHECK( hipFree(d_pswd_uint32) );
+  return ok;
 }
