@@ -250,12 +250,13 @@ int main(int argc, char *argv[]) {
   printf("Number of times we called the device kernel: %d\n", ncycles);
   printf("Average kernel execution time %f (s)\n", (total_time * 1e-9) / ncycles);
 
-  printf("%s\n", verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
-                        L, R * T, KH) ? "PASS" : "FAIL");
+  bool ok = verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
+                   L, R * T, KH);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   cudaFree(d_structureAtoms);
   cudaFree(d_boltzmannFactors);
   free(structureAtoms);
   free(boltzmannFactors);
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

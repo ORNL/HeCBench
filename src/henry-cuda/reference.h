@@ -45,7 +45,7 @@ inline bool verify(const double *boltzmannFactors, int n,
     double err = fabs(boltzmannFactors[id] - ref) / (ref > 1e-30 ? ref : 1e-30);
 
     // NaN and infinity have all the exponent bits set
-    union { double d; uint64_t u; } x;
+    volatile union { double d; uint64_t u; } x;
     x.d = err;
     if (((x.u >> 52) & 0x7ff) == 0x7ff) ok = false;
     else if (err > maxerr) maxerr = err;
@@ -53,7 +53,7 @@ inline bool verify(const double *boltzmannFactors, int n,
 
   double KHref = sum / n / RT;
   double KHerr = fabs(KH - KHref) / KHref;
-  union { double d; uint64_t u; } x;
+  volatile union { double d; uint64_t u; } x;
   x.d = KHerr;
   if (((x.u >> 52) & 0x7ff) == 0x7ff) ok = false;
 

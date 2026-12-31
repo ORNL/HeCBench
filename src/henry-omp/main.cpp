@@ -183,6 +183,8 @@ int main(int argc, char *argv[]) {
 
   double * boltzmannFactors = (double*) malloc (insertionsPerCycle * sizeof(double));
 
+  bool ok = false;
+
   #pragma omp target data map(to: structureAtoms[0:natoms]) \
                           map(alloc: boltzmannFactors[0:insertionsPerCycle])
   {
@@ -234,11 +236,12 @@ int main(int argc, char *argv[]) {
     printf("Number of times we called the device kernel: %d\n", ncycles);
     printf("Average kernel execution time %f (s)\n", (total_time * 1e-9) / ncycles);
 
-    printf("%s\n", verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
-                          L, R * T, KH) ? "PASS" : "FAIL");
+    ok = verify(boltzmannFactors, insertionsPerCycle, structureAtoms, natoms,
+                L, R * T, KH);
+    printf("%s\n", ok ? "PASS" : "FAIL");
   }
 
   free(structureAtoms);
   free(boltzmannFactors);
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
