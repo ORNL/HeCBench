@@ -441,5 +441,9 @@ void mask_seqs(Sequence_set &seqs, const Masking &masking, bool hard_mask)
     p += seqs.length(i);
   }
   free(seqs_device);
-  if (error == 0) printf("Success\n");
+  if (error != 0) {
+    printf("FAIL: %d of %d sequences differ\n", error, n);
+    exit(EXIT_FAILURE);
+  }
+  printf("Success\n");
 }
