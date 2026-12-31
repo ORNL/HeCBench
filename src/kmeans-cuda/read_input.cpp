@@ -196,7 +196,7 @@ int setup(int argc, char **argv) {
 
 	/* last memberships computed by the device and the centers used for them */
 	int   *membership   = (int*) malloc(npoints*sizeof(int));
-	float *used_centres = (float*) malloc(max_nclusters*nfeatures*sizeof(float));
+	float *used_centres = (float*) malloc((size_t)max_nclusters*nfeatures*sizeof(float));
 
 	/* ======================= core of the clustering ===================*/
 
@@ -269,9 +269,10 @@ int setup(int argc, char **argv) {
 
 
 	/* =============== Verification of the last clustering =============== */
+	bool ok;
 	{
 		int k = (npoints < max_nclusters) ? npoints : max_nclusters;
-		bool ok = verify_membership(features, npoints, nfeatures, used_centres, k, membership);
+		ok = verify_membership(features, npoints, nfeatures, used_centres, k, membership);
 		if(isRMSE)
 			ok &= verify_rmse(features, npoints, nfeatures, cluster_centres, k,
 					rms_err(features, nfeatures, npoints, cluster_centres, k), rmse);
@@ -286,6 +287,6 @@ int setup(int argc, char **argv) {
 
 	free(cluster_centres[0]);
 	free(cluster_centres);
-	return(0);
+	return ok ? 0 : 1;
 }
 

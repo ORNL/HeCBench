@@ -128,7 +128,7 @@ int cluster(int npoints,         /* number of data points */
       int loop = 0;
       do {
         delta = 0.0;
-        memcpy(used_centres, clusters[0], nclusters * nfeatures * sizeof(float));
+        memcpy(used_centres, clusters[0], (size_t)nclusters * nfeatures * sizeof(float));
 
         q.memcpy(d_clusters, clusters[0], nclusters * nfeatures * sizeof(float));
 

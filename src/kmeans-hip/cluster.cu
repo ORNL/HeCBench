@@ -157,7 +157,7 @@ int cluster(int npoints,         /* number of data points */
       int loop = 0;
       do {
         delta = 0.0;
-        memcpy(used_centres, clusters[0], nclusters * nfeatures * sizeof(float));
+        memcpy(used_centres, clusters[0], (size_t)nclusters * nfeatures * sizeof(float));
 
         hipMemcpy(d_clusters, clusters[0], nclusters * nfeatures * sizeof(float), hipMemcpyHostToDevice);
         hipLaunchKernelGGL(find_membership, grids, threads, 0, 0, d_feature_swap, d_clusters, d_membership, nclusters, nfeatures, npoints);

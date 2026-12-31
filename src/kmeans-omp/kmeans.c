@@ -8,8 +8,6 @@ int main( int argc, char** argv)
 {
 	printf("WG size of kernel_swap = %d, WG size of kernel_kmeans = %d \n", BLOCK_SIZE, BLOCK_SIZE2);
 
-	setup(argc, argv);
-
-	return 0;
+	return setup(argc, argv);
 }
 
