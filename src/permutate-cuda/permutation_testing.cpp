@@ -33,7 +33,7 @@
  * @return bool $iidchk
  */
 bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t numparallel,
-                         uint32_t numblock, uint32_t numthread, bool verbose)
+                         uint32_t numblock, uint32_t numthread, bool verbose, bool *verified)
 {
   printf("Start the permutation testing. \n");
   bool iidchk = true;
@@ -113,8 +113,8 @@ bool permutation_testing(uint8_t *data, uint32_t size, uint32_t len, uint32_t nu
   printf("Execution time of the permutation testing processed in the GPU : %.3f sec\n", gpu_runtime);
 
   /* repeat the 18 statistical tests on the CPU for the same permutations */
-  bool ok = verify_counters(counts, results, dmean, dmedian, data, size, len, numparallel);
-  printf("%s\n", ok ? "PASS" : "FAIL");
+  *verified = verify_counters(counts, results, dmean, dmedian, data, size, len, numparallel);
+  printf("%s\n", *verified ? "PASS" : "FAIL");
 
   return iidchk;
 }

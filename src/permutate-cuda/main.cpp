@@ -3,6 +3,7 @@
 int main(int argc, char* argv[])
 {
   bool iidchk = 0;
+  bool verified = false;
   uint32_t samplesize = 1;
   uint32_t len = NUMBER_OF_SAMPLES;
   uint32_t numparallel = PARALLELISM;
@@ -27,7 +28,7 @@ int main(int argc, char* argv[])
   read_data_from_file(data, samplesize, len, in_file_name);
 
   /* permutation testing */
-  iidchk = permutation_testing(data, samplesize, len, numparallel, numblock, numthread, verbose);
+  iidchk = permutation_testing(data, samplesize, len, numparallel, numblock, numthread, verbose, &verified);
 
   /* print the result of the permutation testing. */
   if (iidchk)
@@ -37,7 +38,7 @@ int main(int argc, char* argv[])
 
   free(data);
 
-  return 0;
+  return verified ? 0 : 1;
 }
 
 
