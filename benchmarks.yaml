@@ -1586,6 +1586,14 @@ idivide:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+igamma:
+  categories: [math]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'PASS'
+    args: ["65536", "10"]
+    timeout: 300
+
 index-shuffle:
   categories: [ml]
   models: [cuda, hip, omp, sycl]
