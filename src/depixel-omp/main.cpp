@@ -83,5 +83,5 @@ int main(int argc, char** argv) {
   free(img);
   free(tmp);
 
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -108,5 +108,5 @@ int main(int argc, char** argv) {
   free(h_out);
   free(h_img);
 
-  return 0;
+  return ok ? 0 : 1;
 }
