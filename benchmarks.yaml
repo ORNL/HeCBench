@@ -2365,6 +2365,14 @@ ne:
   models: [cuda, hip, omp, sycl]
   # No test metadata available
 
+ngram:
+  categories: [ml]
+  models: [cuda, hip, omp, sycl]
+  test:
+    regex: 'PASS'
+    args: ["256", "256", "32000", "3", "10"]
+    timeout: 300
+
 nlll:
   categories: [algorithms]
   models: [cuda, hip, omp, sycl]

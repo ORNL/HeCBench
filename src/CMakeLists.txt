@@ -314,6 +314,7 @@ set(HECBENCH_POC_BENCHMARKS
     nbnxm
     nbody
     ne
+    ngram
     nlll
     nms
     nonzero
