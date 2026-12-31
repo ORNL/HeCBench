@@ -70,7 +70,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp common.hpp
+%.o: %.cpp ../permute-cuda/reference.h common.hpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
