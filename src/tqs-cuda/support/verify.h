@@ -36,19 +36,20 @@
 #include <math.h>
 #include "task.h"
 
-inline void verify(int *data, int *pattern, int poolSize, int iterations, int n_work_items) {
+// returns true if every task produced the expected data
+inline bool verify(int *data, int *pattern, int poolSize, int iterations, int n_work_items) {
     int error = 0;
     for(int i = 0; i < poolSize * n_work_items; ++i) {
         if(pattern[i / n_work_items] == SIGNAL_WORK_KERNEL) {
             if(data[i] - n_work_items * iterations - i / n_work_items != 0)
                 ++error;
-        }
-        if(pattern[i / n_work_items] == SIGNAL_NOTWORK_KERNEL) {
+        } else { // the patterns file marks light tasks with 0
             if(data[i] - n_work_items * 1 - i / n_work_items != 0)
                 ++error;
         }
     }
     if(error != 0) {
-        printf("Test failed\n");
+        printf("%d incorrect values\n", error);
     }
+    return error == 0;
 }
