@@ -112,6 +112,7 @@ bool verify(const std::vector<std::vector<std::string>> &alignments,
     const int posV = std::stoi(alignments[i][1]);
     int posH = std::stoi(alignments[i][3]);
     if (alignments[i][4] == "c") {
+      std::reverse(t.begin(), t.end());
       for (char &b : t) b = b == 'A' ? 'T' : b == 'T' ? 'A' : b == 'G' ? 'C' : 'G';
       posH = (int)t.size() - posH - ksize;
     }
