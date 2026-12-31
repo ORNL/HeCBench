@@ -10,6 +10,7 @@
 #include "grid.h"
 #include "pml.h"
 #include "data_setup.h"
+#include "../minimod-cuda/reference.h"
 
 void init_coef(float dx, float *__restrict__ coefx)
 {
@@ -113,7 +114,17 @@ int main(int argc, char *argv[])
   double total_modeling_time = 0.0;
   bool warm_up_iter = !disable_warm_up_iter;
 
-  for (uint iiter = 0; iiter < (disable_warm_up_iter ? niters : niters+1); iiter++) {
+  // The first pass solves a smaller problem and compares it with the host reference
+  const llint run_grid = nx;
+  const uint run_steps = nsteps;
+  const uint npasses = (disable_warm_up_iter ? niters : niters+1) + 1;
+  bool ok = true;
+
+  for (uint iiter = 0; ok && iiter < npasses; iiter++) {
+
+    const bool check = iiter == 0;
+    nx = ny = nz = check ? CHECK_GRID : run_grid;
+    nsteps = check ? CHECK_STEPS : run_steps;
 
     const struct grid_t grid = init_grid(nx,ny,nz,tsx,tsy);
 
@@ -178,7 +189,7 @@ int main(int argc, char *argv[])
     }
 
     clock_gettime(CLOCK_REALTIME, &end_m);
-    if (!warm_up_iter) {
+    if (!warm_up_iter && !check) {
       total_modeling_time += (end_m.tv_sec  - start_m.tv_sec) +
                              (double)(end_m.tv_nsec - start_m.tv_nsec) / 1.0e9;
       total_kernel_time += kernel_time;
@@ -189,7 +200,10 @@ int main(int argc, char *argv[])
 
     printf("Checksum: min_u,  max_u = %f, %f\n", min_u, max_u);
 
-    if( finalio ) write_io(grid, u, nsteps);
+    if (check)
+      ok = verify_wavefield(grid, nsteps, sx, sy, sz, coefx, coefy, coefz,
+                            vp, eta, source, u);
+    else if( finalio ) write_io(grid, u, nsteps);
 
     target_finalize(grid,nsteps,u,v,phi,eta,coefx,coefy,coefz,vp,source);
     freeHostGrid(u, grid);
@@ -199,8 +213,10 @@ int main(int argc, char *argv[])
     freeHostGrid(vp, grid);
     free(source);
 
-    warm_up_iter = false;
+    if (!check) warm_up_iter = false;
   }
+
+  if (!ok) return 1;
 
   printf("Average kernel time per iteration: %g s\n", total_kernel_time / niters);
   printf("Average modeling time per iteration: %g s\n", total_modeling_time / niters);

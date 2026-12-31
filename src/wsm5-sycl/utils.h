@@ -10,6 +10,9 @@
                     float *A##_d = sycl::malloc_device<float>((s), Q); \
                     Q.memcpy(A##_d, A, sizeof(float) * (s));
 
+// host to device copy of modified data
+# define UPDATE(A,s) Q.memcpy(A##_d, A, sizeof(float) * (s));
+
 // device to host copy
 # define FROMDEV(A,s) Q.memcpy(A, A##_d, sizeof(float) * (s)).wait();
 
@@ -17,6 +20,7 @@
 
 # define TODEV3(A) TODEV(A,d3)
 # define TODEV2(A) TODEV(A,d2)
+# define UPDATE3(A) UPDATE(A,d3)
 # define FROMDEV3(A) FROMDEV(A,d3)
 # define FROMDEV2(A) FROMDEV(A,d2)
 

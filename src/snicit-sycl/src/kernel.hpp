@@ -106,7 +106,7 @@ void coarse_cluster(
     }
     int count =
         (item.barrier(sycl::access::fence_space::local_space),
-         sycl::reduce_over_group(item.get_group(), v > 0 ? 1 : 0,
+         sycl::reduce_over_group(item.get_group(), v != 0 ? 1 : 0,
                                  sycl::ext::oneapi::plus<>()));
     if (tid == 0) {
         if (count == 0) ne_record[item.get_group(2)] = false;

@@ -80,7 +80,7 @@ clean:
 
 # volfrac.dat (751 MB) is extracted once, in multimaterial-cuda, and linked here
 ../multimaterial-cuda/volfrac.dat: ../multimaterial-cuda/volfrac.dat.tgz
-	tar -xzmf $< -C ../multimaterial-cuda
+	tar --no-same-owner -xzmf $< -C ../multimaterial-cuda
 
 volfrac.dat: ../multimaterial-cuda/volfrac.dat
 	ln -sf $< $@

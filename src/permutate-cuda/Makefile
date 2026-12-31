@@ -36,7 +36,7 @@ obj = $(source:.cpp=.o) $(kernels:.cu=.o)
 CFLAGS := -std=c++17 -Xcompiler -Wall -arch=$(ARCH)
 
 # Linker Flags
-LDFLAGS = 
+LDFLAGS = -lpthread
 
 # Debug Flags
 ifeq ($(DEBUG),yes)
@@ -58,7 +58,7 @@ $(program): $(obj) Makefile
 %.o: %.cu kernel_functions.cuh device_functions.cuh header.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
-%.o: %.cpp Makefile header.h
+%.o: %.cpp Makefile header.h reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

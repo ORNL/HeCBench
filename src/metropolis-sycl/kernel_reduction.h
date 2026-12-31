@@ -22,47 +22,10 @@
 #ifndef _REDUCTION_H_
 #define _REDUCTION_H_
 
-/* warp reduction with shfl function */
-template < typename T >
-inline float warp_reduce(T val, sycl::nd_item<3> &item)
-{
-  auto sg = item.get_sub_group();
-  for (int offset = WARPSIZE >> 1; offset > 0; offset >>= 1)
-    val += sycl::shift_group_left(sg, val, offset);
-  return val;
-}
-
-/* block reduction with warp reduction */
-template < typename T >
-inline float block_reduce(T val, sycl::nd_item<3> &item, T *shared)
-{
-  int tid = item.get_local_id(0) * BY * BX + item.get_local_id(1) * BX +
-            item.get_local_id(2);
-  int lane = tid & (WARPSIZE-1);
-  int wid = tid/WARPSIZE;
-  val = warp_reduce<T>(val, item);
-
-  if(lane == 0)
-    shared[wid] = val;
-
-  item.barrier(sycl::access::fence_space::local_space);
-
-  val = (tid < (item.get_local_range(2) * item.get_local_range(1) *
-                item.get_local_range(0)) /
-                   WARPSIZE)
-            ? shared[lane]
-            : 0;
-  if(wid == 0){
-    val = warp_reduce<T>(val, item);
-  }
-  return val;
-}
-
-
-/* energy reduction using block reduction */
+/* energy reduction using a work-group reduction */
 template <typename T>
 void kernel_redenergy(const int *s, int L, T *out, const int *H, float h,
-                      sycl::nd_item<3> &item, T *shared)
+                      sycl::nd_item<3> &item)
 {
   // offsets
   int x = item.get_group(2) * item.get_local_range(2) +
@@ -81,7 +44,7 @@ void kernel_redenergy(const int *s, int L, T *out, const int *H, float h,
   // this line works always
   float sum = -(float)(s[id] * ((float)(s[C((x+1) >=  L? 0: x+1, y, z, L)] +
               s[C(x, (y+1) >= L? 0 : y+1, z, L)] + s[C(x, y, (z+1) >= L? 0 : z+1, L)]) + h*H[id]));
-  sum = block_reduce<T>(sum, item, shared);
+  sum = sycl::reduce_over_group(item.get_group(), sum, sycl::plus<T>());
 
   if (tid == 0) {
     auto ao = sycl::atomic_ref<T,

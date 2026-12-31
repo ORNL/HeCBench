@@ -38,6 +38,7 @@ Original author: Rodrigo de Barros Vimieiro
 #include <math.h>
 #include <chrono>
 #include <cuda.h>
+#include "reference.h"
 
 // thread block size
 #define BLOCK_SIZE 256
@@ -143,40 +144,45 @@ __global__ void img_integration_kernel(
   const int py = ty + offsetY;
   const int pz = blockIdx.z * blockDim.z + threadIdx.z;
 
-  if (px >= nPixY || py >= nPixX || pz >= nSlices) return;
+  // all threads must reach the barriers
+  const bool valid = px < nPixY && py < nPixX && pz < nSlices;
 
   if (direction == integrateXcoord) {
 
     for (int s = 1; s <= blockDim.y; s *= 2) {
 
-      int spot = ty - s;
+      int spot = valid ? ty - s : -1;
 
       double val = 0;
 
       if (spot >= 0) {
         val = d_img[(pz*nPixY*nPixX) + (offsetY + spot) * nPixY + px];
       }
+      __syncthreads();
 
       if (spot >= 0) {
         d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
       }
+      __syncthreads();
     }
   }
   else
   {
     for (int s = 1; s <= blockDim.x; s *= 2) {
 
-      int spot = tx - s;
+      int spot = valid ? tx - s : -1;
 
       double val = 0;
 
       if (spot >= 0) {
         val = d_img[(pz*nPixY*nPixX) + py * nPixY + spot + offsetX];
       }
+      __syncthreads();
 
       if (spot >= 0) {
         d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
       }
+      __syncthreads();
     }
   }
 }
@@ -487,11 +493,12 @@ void backprojectionDDb(
   blockSize.y = 1;
   blockSize.z = (int)ceilf((float)nProj / threadsPerBlock.z);
 
-  int Xk = (int)ceilf((float)nDetXMap / (threadsPerBlock.x - 1));
+  // consecutive blocks overlap by one row, which carries the sum of the previous rows
+  int Xk = (int)ceilf((float)nDetXMap / (threadsPerBlock.y - 1));
   for (int k = 0; k < Xk; k++) {
 
     img_integration_kernel <<<blockSize, threadsPerBlock>>> (
-        d_pProj, nDetXMap, nDetYMap, integrateXcoord, 0, k * 9, nProj);
+        d_pProj, nDetXMap, nDetYMap, integrateXcoord, 0, k * (threadsPerBlock.y - 1), nProj);
   }
 
   // Naive integration o the Y coord
@@ -503,11 +510,11 @@ void backprojectionDDb(
   blockSize.y = (int)ceilf((float)nDetXMap / (threadsPerBlock.y - 1));
   blockSize.z = (int)ceilf((float)nProj / threadsPerBlock.z);
 
-  int Yk = (int)ceilf((float)nDetYMap / (threadsPerBlock.y - 1));
+  int Yk = (int)ceilf((float)nDetYMap / (threadsPerBlock.x - 1));
   for (int k = 0; k < Yk; k++) {
 
     img_integration_kernel <<<blockSize, threadsPerBlock>>> (
-        d_pProj, nDetXMap, nDetYMap, integrateYcoord, k * 9, 0, nProj);
+        d_pProj, nDetXMap, nDetYMap, integrateYcoord, k * (threadsPerBlock.x - 1), 0, nProj);
   }
 
   double* d_pDetmX_tmp = d_pDetmX + (nDetYMap * (nDetXMap-2));
@@ -694,9 +701,13 @@ int main()
     checkSum += h_pVolume[i];
   printf("checksum = %lf\n", checkSum);
 
+  const bool ok = verify_ddbp(h_pVolume, h_pProj, h_pTubeAngle, h_pDetAngle, nProj,
+                              nPixX, nPixY, nSlices, nDetX, nDetY,
+                              dx, dy, dz, du, dv, DSD, DDR, DAG);
+
   free(h_pVolume);
   free(h_pTubeAngle);
   free(h_pDetAngle);
   free(h_pProj);
-  return 0;
+  return ok ? 0 : 1;
 }

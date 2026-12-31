@@ -27,7 +27,6 @@ int run_tests(double *results, double dmean, double dmedian, uint8_t *data, uint
   if (size == 1) {
     excursion_test(&results[0], dmean, data, len);
     runs_based_on_median(&results[4], &results[5], dmedian, data, len);
-    compression(&results[18], data, len, size);
 
     uint32_t blen = len / 8;
     if ((len % 8) != 0)  blen++;
@@ -60,7 +59,6 @@ int run_tests(double *results, double dmean, double dmedian, uint8_t *data, uint
     periodicity_covariance_test(&results[10], &results[15], data, len, 8);
     periodicity_covariance_test(&results[11], &results[16], data, len, 16);
     periodicity_covariance_test(&results[12], &results[17], data, len, 32);
-    compression(&results[18], data, len, size);
   }
 
   return 0;

@@ -575,6 +575,7 @@ set(HECBENCH_POC_BENCHMARKS
     leukocyte
     miniFE
     megablocks
+    megakernel
     mergeVS
     mlaDecode
     mlp

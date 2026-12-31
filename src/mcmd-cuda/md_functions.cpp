@@ -142,6 +142,44 @@ void calculateForces(System &system) {
   system.checkpoint("Done calculating forces.");
 } // end force function.
 
+#ifdef GPU
+// Forces from the serial CPU routines for the current configuration, used as the reference
+std::vector<double> referenceForces(System &system) {
+  std::vector<double> ref;
+  system.constants.gpu = 0;
+  calculateForces(system);
+  system.constants.gpu = 1;
+  for (int i=0; i<system.molecules.size(); i++)
+    for (int j=0; j<system.molecules[i].atoms.size(); j++)
+      for (int n=0; n<3; n++) ref.push_back(system.molecules[i].atoms[j].force[n]);
+  return ref;
+}
+
+// Compare the device forces with the reference. Frozen atoms never move and
+// the device skips their mutual interactions, so they are not compared.
+bool verifyForces(System &system, const std::vector<double> &ref) {
+  const double tol = 1e-12; // relative to the largest force component
+  double max_ref = 0, max_err = 0;
+  bool ok = true;
+  int index = 0;
+  for (int i=0; i<system.molecules.size(); i++) {
+    for (int j=0; j<system.molecules[i].atoms.size(); j++) {
+      for (int n=0; n<3; n++, index++) {
+        if (system.molecules[i].atoms[j].frozen) continue;
+        double err = fabs(system.molecules[i].atoms[j].force[n] - ref[index]);
+        if (!std::isfinite(err)) ok = false;
+        max_err = fmax(max_err, err);
+        max_ref = fmax(max_ref, fabs(ref[index]));
+      }
+    }
+  }
+  if (!(max_ref > 0) || !(max_err <= tol * max_ref)) ok = false;
+  printf("Largest force component = %e K/A, largest device error = %e K/A\n", max_ref, max_err);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  return ok;
+}
+#endif
+
 
 
 void acceleration_velocity_verlet(System &system) {

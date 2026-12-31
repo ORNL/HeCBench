@@ -31,7 +31,7 @@ cluster.o: cluster.cu kmeans.h
 
 getopt.o: getopt.cpp getopt.h
 
-read_input.o: read_input.cpp kmeans.h
+read_input.o: read_input.cpp kmeans.h reference.h
 
 rmse.o: rmse.cpp kmeans.h
 

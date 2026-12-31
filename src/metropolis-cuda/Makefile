@@ -51,7 +51,7 @@ heap.o: heap.cu heap.h
 utils.o: utils.cu heap.h utils.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-main.o: main.cu utils.h kernel_metropolis.h kernel_prng.h kernel_reduction.h  
+main.o: main.cu utils.h kernel_metropolis.h kernel_prng.h kernel_reduction.h reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
