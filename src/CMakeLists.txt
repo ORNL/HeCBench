@@ -182,6 +182,7 @@ set(HECBENCH_POC_BENCHMARKS
     gemv
     gemvAWQ
     ge-spmm
+    gftt
     gis
     gibbs
     goulash
