@@ -27,19 +27,20 @@
 #endif
 
 template <typename T>
-bool verify (const T* Y, const T* Y_ref, size_t Y_size)
+bool verify (const T* Y, const T* Y_ref, size_t Y_size, bool library = false)
 {
+  // The kernels accumulate in float like the reference, so only the rounding of
+  // the stored value can differ. The libraries may accumulate in T.
   float atol = 1e-3f, rtol = 1e-3f;
   if constexpr (std::is_same_v<T, float>) {
     atol = 1e-3f;
     rtol = 1e-3f;
   } else if constexpr (std::is_same_v<T, sycl::half>) {
-    atol = 5e-2f;
-    rtol = 1e-2f;
+    if (library) { atol = 5e-2f; rtol = 1e-2f; }
 #ifdef __SYCL_COMPILER_VERSION
   } else if constexpr (std::is_same_v<T, sycl::ext::oneapi::bfloat16>) {
-    atol = 1e-1f;
-    rtol = 2e-2f;
+    rtol = 8e-3f; // one unit in the last place
+    if (library) { atol = 1e-1f; rtol = 2e-2f; }
 #endif
   }
 
@@ -306,7 +307,7 @@ bool conv3D(sycl::queue &q, const int N, const int C, const int M, const int Win
   bool s4_ok = false;
   #include "conv3d_s4.cpp"
   if (s4_ok) {
-    ok &= verify(Y, Y_ref, Y_size);
+    ok &= verify(Y, Y_ref, Y_size, true);
   } else {
     printf("FAIL\n");
     ok = false;

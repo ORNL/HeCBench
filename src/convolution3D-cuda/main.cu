@@ -45,18 +45,19 @@
 #endif
 
 template <typename T>
-bool verify (const T* Y, const T* Y_ref, size_t Y_size)
+bool verify (const T* Y, const T* Y_ref, size_t Y_size, bool library = false)
 {
+  // The kernels accumulate in float like the reference, so only the rounding of
+  // the stored value can differ. The libraries may accumulate in T.
   float atol = 1e-3f, rtol = 1e-3f;
   if constexpr (std::is_same_v<T, float>) {
     atol = 1e-3f;
     rtol = 1e-3f;
   } else if constexpr (std::is_same_v<T, __half>) {
-    atol = 5e-2f;
-    rtol = 1e-2f;
+    if (library) { atol = 5e-2f; rtol = 1e-2f; }
   } else if constexpr (std::is_same_v<T, __nv_bfloat16>) {
-    atol = 1e-1f;
-    rtol = 2e-2f;
+    rtol = 8e-3f; // one unit in the last place
+    if (library) { atol = 1e-1f; rtol = 2e-2f; }
   }
 
   bool ok = true;
@@ -309,7 +310,7 @@ bool conv3D(const int N, const int C, const int M, const int Win, const int Hin,
   #include "conv3d_s4.cu"
   if (s4_ok) {
     checkCUDA(cudaMemcpy(Y, dY, Y_bytes, cudaMemcpyDeviceToHost));
-    ok &= verify(Y, Y_ref, Y_size);
+    ok &= verify(Y, Y_ref, Y_size, true);
   } else {
     printf("FAIL\n");
     ok = false;
