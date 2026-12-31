@@ -36,19 +36,41 @@
     __has_builtin(__builtin_amdgcn_asyncmark) && \
     __has_builtin(__builtin_amdgcn_wait_asyncmark)
 
+// Newer compilers added a stage mask argument to the asyncmark builtins, where zero means all stages.
+// The arguments depend on template parameters so that the signature is selected by overload resolution.
+template <typename Mask>
+__device__ __forceinline__ auto asyncmark(int) -> decltype(__builtin_amdgcn_asyncmark(Mask(0))) {
+    __builtin_amdgcn_asyncmark(Mask(0));
+}
+
+template <typename Mask, typename... None>
+__device__ __forceinline__ void asyncmark(long, None... none) {
+    __builtin_amdgcn_asyncmark(none...);
+}
+
+template <int cnt, typename Mask>
+__device__ __forceinline__ auto wait_asyncmark(int) -> decltype(__builtin_amdgcn_wait_asyncmark(cnt, Mask(0))) {
+    __builtin_amdgcn_wait_asyncmark(cnt, Mask(0));
+}
+
+template <int cnt, typename Mask, typename... None>
+__device__ __forceinline__ void wait_asyncmark(long, None... none) {
+    __builtin_amdgcn_wait_asyncmark(cnt, none...);
+}
+
 // Issue an asynchronous copy of in[tid] to lds[tid] and mark it as one group.
 __device__ __forceinline__ void async_copy(float *lds, const float *in, int tid) {
     __builtin_amdgcn_global_load_async_to_lds_b32(
         (__attribute__((address_space(1))) int *)(in + tid),
         (__attribute__((address_space(3))) int *)(lds + tid),
         0 /* offset */, 0 /* cache policy */);
-    __builtin_amdgcn_asyncmark(0 /* all stages */);
+    asyncmark<int>(0);
 }
 
 // Wait until at most 'cnt' async copies remain outstanding.
 template <int cnt>
 __device__ __forceinline__ void async_wait() {
-    __builtin_amdgcn_wait_asyncmark(cnt, 0 /* all stages */);
+    wait_asyncmark<cnt, int>(0);
 }
 
 #else
