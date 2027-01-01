@@ -13,7 +13,7 @@
 #include "DPmixGGM_Lists.cpp"
 #endif
 
-#ifdef USE_GPU
+#ifndef SSS_HOST_ONLY
 #ifndef KERNELS
 #include "kernels.cpp"
 #include <cmath>
@@ -111,7 +111,7 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
   }
 
   // Decomposability check and score computation as in Giudici & Green 1999
-#ifndef USE_GPU
+#ifdef SSS_HOST_ONLY
   int ndecomp = 0;
   for (i = 0; i < n_delete; i++) {
     which_ab = G->CanDeleteEdge(a_delete[i], b_delete[i]);

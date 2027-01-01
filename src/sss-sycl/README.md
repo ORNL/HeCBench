@@ -6,7 +6,8 @@ by Chiranjit Mukherjee and Abel Rodriguez.
 
 The "DPmixGGM_SSS_main.cpp" file contains tuning parameters for the algorithm, as elaborated below:
 1. Run the SSS 
-2. Run GPU/CPU versions of the SSS by enabling / disabling the macro CUDA.
+2. Run the SYCL kernels on a GPU (`make`, the default `GPU=yes`) or on the CPU (`make GPU=no`), or run the
+   sequential host version by defining the macro SSS_HOST_ONLY (`make EXTRA_CFLAGS=-DSSS_HOST_ONLY`).
 3. Specify maximum number of mixture components that the model should accommodate (for pre-allocation of memory).
 4. Set SSS runtime parameters C, D, R, S, M, g, h, f, t.
 5. Set SSS number of chain parameters. User needs to provide at least one initial point.
