@@ -383,6 +383,7 @@ int main(int argc, char *argv[])
   const int blocks = deviceProp.multiProcessorCount * 2;
 
   int dim, insize, outsize;
+  bool ok = true;
 
   std::string name = argv[1];
   long* const input = readFile(name.c_str(), insize);
@@ -433,6 +434,26 @@ int main(int argc, char *argv[])
     hipMemcpy(output, d_out, outsize * sizeof(long), hipMemcpyDeviceToHost);
     output[0] = (((long)insize) << 32) + (0x43504d00 - 1) + dim;
 
+    // round-trip verification via GPU decompression
+    hipMemcpy(d_out, output, sizeof(long), hipMemcpyHostToDevice);
+    hipMemset(d_in, 0, insize * sizeof(long));
+    hipMemset(d_offs, -1, blocks * sizeof(int));
+    if (deviceProp.warpSize == 64)
+      MPCdecompress<64><<<blocks, TPB>>>(d_out, d_in, d_offs);
+    else
+      MPCdecompress<32><<<blocks, TPB>>>(d_out, d_in, d_offs);
+    hipDeviceSynchronize();
+    long* const decomp = new long[insize];
+    hipMemcpy(decomp, d_in, insize * sizeof(long), hipMemcpyDeviceToHost);
+    size_t errors = 0;
+    for (int i = 0; i < insize; i++) {
+      if (decomp[i] != input[i]) errors++;
+    }
+    delete [] decomp;
+    ok = (errors == 0);
+    if (!ok) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+
     name = "compression.txt";
 
   } else {
@@ -464,5 +485,5 @@ int main(int argc, char *argv[])
   hipFree(d_out);
   hipFree(d_in);
 
-  return 0;
+  return ok ? 0 : 1;
 }

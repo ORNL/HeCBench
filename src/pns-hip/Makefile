@@ -49,6 +49,7 @@ $(program): $(obj) Makefile
           ../pns-cuda/petri_kernel.cu \
           ../pns-cuda/rand_gen.cu \
           ../pns-cuda/randomc.h \
+          ../pns-cuda/reference.h \
           Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 

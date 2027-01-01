@@ -24,7 +24,10 @@ obj = $(source:.cu=.o)
 #===============================================================================
 
 # Standard Flags
-CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -arch=$(ARCH)
+# -fmad=false and -ffp-contract=off keep device and host FP contraction identical so the
+# CPU reference and GPU kernels (same source) agree to tight tolerance.
+CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Xcompiler -Wall -arch=$(ARCH) \
+          -fmad=false -Xcompiler -ffp-contract=off
 
 # Linker Flags
 LDFLAGS = 

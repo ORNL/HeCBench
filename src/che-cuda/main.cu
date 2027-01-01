@@ -6,6 +6,7 @@
 #include <fstream>
 #include <cuda.h>
 #include "kernels.h"
+#include "reference.h"
 
 void initialization(double c[][DATAYSIZE][DATAXSIZE])
 {
@@ -108,42 +109,60 @@ int main(int argc, char *argv[])
                       (DATAYSIZE+BLKYSIZE-1)/BLKYSIZE,
                       (DATAZSIZE+BLKZSIZE-1)/BLKZSIZE);
 
-  cudaDeviceSynchronize();
-  auto start = std::chrono::steady_clock::now();
-
-  for (int t = 0; t < t_f; t++) {
-
+  // compare a few steps with the reference before timing, then restore the initial data
+  const int check_steps = 3;
+  for (int t = 0; t < check_steps; t++) {
     chemicalPotential<<<gridSize, blockSize>>>(d_cold,d_muold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     localFreeEnergyFunctional<<<gridSize, blockSize>>>(d_cold,d_fold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
     cahnHilliard<<<gridSize, blockSize>>>(d_cnew,d_cold,d_muold,D,dt,dx,dy,dz);
-
-    if (t > 0 && t % (t_freq - 1) == 0) {
-      cudaMemcpy(c_host, d_cnew, vol_bytes, cudaMemcpyDeviceToHost);
-
-      cudaMemcpy(mu_host, d_muold, vol_bytes, cudaMemcpyDeviceToHost);
-
-      cudaMemcpy(f_host, d_fold, vol_bytes, cudaMemcpyDeviceToHost);
-
-      integral_c = integral(c_host,nx,ny,nz);
-
-      ofile_c << t << "," << integral_c << "\n";
-
-      integral_mu = integral(mu_host,nx,ny,nz);
-
-      ofile_mu << t << "," << integral_mu << "\n";
-
-      integral_f = integral(f_host,nx,ny,nz);
-
-      ofile_f << t << "," << integral_f << "\n";
-    }
-
     Swap<<<gridSize, blockSize>>>(d_cnew, d_cold);
   }
+  std::vector<double> c_check(vol);
+  cudaMemcpy(c_check.data(), d_cold, vol_bytes, cudaMemcpyDeviceToHost);
+  cudaMemcpy(mu_host, d_muold, vol_bytes, cudaMemcpyDeviceToHost);
+  cudaMemcpy(f_host, d_fold, vol_bytes, cudaMemcpyDeviceToHost);
+  const bool ok = verify_che((double*)c_host, c_check.data(), (double*)mu_host, (double*)f_host,
+                             nx, ny, nz, check_steps, dx, dy, dz, dt, e_AA, e_BB, e_AB, gamma, D);
+  cudaMemcpy(d_cold, c_host, vol_bytes, cudaMemcpyHostToDevice);
 
-  cudaDeviceSynchronize();
-  auto end = std::chrono::steady_clock::now();
-  auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-  printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  if (ok) {
+    cudaDeviceSynchronize();
+    auto start = std::chrono::steady_clock::now();
+
+    for (int t = 0; t < t_f; t++) {
+
+      chemicalPotential<<<gridSize, blockSize>>>(d_cold,d_muold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+      localFreeEnergyFunctional<<<gridSize, blockSize>>>(d_cold,d_fold,dx,dy,dz,gamma,e_AA,e_BB,e_AB);
+      cahnHilliard<<<gridSize, blockSize>>>(d_cnew,d_cold,d_muold,D,dt,dx,dy,dz);
+
+      if (t > 0 && t % (t_freq - 1) == 0) {
+        cudaMemcpy(c_host, d_cnew, vol_bytes, cudaMemcpyDeviceToHost);
+
+        cudaMemcpy(mu_host, d_muold, vol_bytes, cudaMemcpyDeviceToHost);
+
+        cudaMemcpy(f_host, d_fold, vol_bytes, cudaMemcpyDeviceToHost);
+
+        integral_c = integral(c_host,nx,ny,nz);
+
+        ofile_c << t << "," << integral_c << "\n";
+
+        integral_mu = integral(mu_host,nx,ny,nz);
+
+        ofile_mu << t << "," << integral_mu << "\n";
+
+        integral_f = integral(f_host,nx,ny,nz);
+
+        ofile_f << t << "," << integral_f << "\n";
+      }
+
+      Swap<<<gridSize, blockSize>>>(d_cnew, d_cold);
+    }
+
+    cudaDeviceSynchronize();
+    auto end = std::chrono::steady_clock::now();
+    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+    printf("Kernel exeuction time on the GPU (%d iterations) = %.3f (s)\n", t_f, time * 1e-9f);
+  }
 
   free(c_host);
   free(mu_host);
@@ -152,5 +171,5 @@ int main(int argc, char *argv[])
   cudaFree(d_cnew);
   cudaFree(d_muold);
   cudaFree(d_fold);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -57,6 +57,7 @@ $(program): $(obj) Makefile
 	kernel_fin.cu \
 	file.c \
 	define.h \
+	../myocyte-cuda/reference.h \
 	Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 

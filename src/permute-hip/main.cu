@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "common.h"
+#include "../permute-cuda/reference.h"
 
 // CPU code reference
 void permuate_cpu(float *inp, float *q, float *k, float *v, int B, int T, int C, int NH) {
@@ -102,15 +103,20 @@ int main(int argc, char **argv) {
   hipCheck(hipMalloc(&d_out, S * 3 * sizeof(float)));
 
   int block_sizes[] = {32, 64, 128, 256, 512, 1024};
+  bool ok = true;
 
   for (int block_size : block_sizes) {
     printf("Checking block size %d.\n", block_size);
+    // clear the output so that a previous result cannot hide an error
+    hipCheck(hipMemset(d_out, 0, S * 3 * sizeof(float)));
     permute (d_out, d_inp, B, T, C, NH, block_size);
-    validate_result(d_out, q, "q", S, 1e-6f);
-    validate_result(d_out+B*T*C, k, "k", S, 1e-6f);
-    validate_result(d_out+2*B*T*C, v, "v", S, 1e-6f);
+    hipCheck(hipMemcpy(out, d_out, S * 3 * sizeof(float), hipMemcpyDeviceToHost));
+    ok &= verify(out, q, "q", S);
+    ok &= verify(out + S, k, "k", S);
+    ok &= verify(out + 2 * S, v, "v", S);
   }
-  printf("All results match. Starting benchmarks.\n\n");
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  printf("Starting benchmarks.\n\n");
 
   // benchmark speed of the kernel
   for (int block_size : block_sizes) {
@@ -129,5 +135,5 @@ int main(int argc, char **argv) {
   hipCheck(hipFree(d_inp));
   hipCheck(hipFree(d_out));
 
-  return 0;
+  return ok ? 0 : 1;
 }

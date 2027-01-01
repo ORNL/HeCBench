@@ -78,7 +78,7 @@ main:./main.o \
 			-o main
 
 
-main.o:	./b+tree.h ./main.c
+main.o:	./b+tree.h ../b+tree-cuda/reference.h ./main.c
 	$(CC) $(CFLAGS) $(KERNEL_DIM) ./main.c -c -o main.o
 
 

@@ -92,7 +92,7 @@ __global__ void coarse_cluster(
     if (tid < neurons) {
         Y0[blockIdx.x*neurons+tid] = v; // change blockIdx.x to argmin
     }
-    int count = __syncthreads_count(v > 0);
+    int count = __syncthreads_count(v != 0);
     if (tid == 0) {
         if (count == 0) ne_record[blockIdx.x] = false;
         else ne_record[blockIdx.x] = true;

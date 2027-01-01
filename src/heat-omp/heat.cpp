@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <omp.h>
+#include "../heat-cuda/reference.h"
 
 // Key constants used in this program
 #define LINE "--------------------\n" // A line for fancy output
@@ -187,6 +188,11 @@ int main(int argc, char *argv[]) {
   // Free the memory
   free(u);
   free(u_tmp);
+
+  const bool ok = verify(n, nsteps, alpha, length, dt, r, norm);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  return ok ? 0 : 1;
 }
 
 

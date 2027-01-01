@@ -375,7 +375,7 @@ void FindKeyWithDigest_GPU(
   unsigned int searchDigest2 = searchDigest[2];
   unsigned int searchDigest3 = searchDigest[3];
 
-  #pragma omp target map(from: foundIndex[0:1], foundKey[0:8], foundDigest[0:4])
+  #pragma omp target map(tofrom: foundIndex[0:1], foundKey[0:8], foundDigest[0:4])
   {
     #pragma omp teams distribute parallel for simd thread_limit(nthreads) 
     for (int threadid = 0; threadid < nblocks; threadid++) {

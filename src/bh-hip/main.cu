@@ -44,6 +44,7 @@ Emerald Edition, pp. 75-92. January 2011.
 #include <math.h>
 #include <chrono>
 #include <hip/hip_runtime.h>
+#include "../bh-cuda/reference.h"
 
 // threads per block
 #define THREADS1 256  // must be a power of 2
@@ -311,6 +312,7 @@ void TreeBuildingKernel(
     __syncthreads();  // optional barrier for performance
 
     if (skip == 2) {
+      __threadfence();  // new cells must be visible before they are linked
       childd[locked] = patch;
     }
   }
@@ -356,6 +358,9 @@ void SummarizationKernel(
   __shared__ int child[THREADS3 * 8];
   __shared__ float mass[THREADS3 * 8];
 
+  // access the elements as floats because the members of float4 drop the volatile qualifier
+  volatile float* const posMass = (volatile float*)posMassd;
+
   int i, j, ch, cnt;
   float cm, px, py, pz, m;
   int bottom = *bottomd;
@@ -367,11 +372,11 @@ void SummarizationKernel(
   for (j = 0; j < 3; j++) {  // wait-free pre-passes
     // iterate over all cells assigned to thread
     while (k <= nnodesd) {
-      if (posMassd[k].w < 0.0f) {
+      if (posMass[k*4+3] < 0.0f) {
         for (i = 0; i < 8; i++) {
           ch = childd[k*8+i];
           child[i*THREADS3+threadIdx.x] = ch;  // cache children
-          if ((ch >= nbodiesd) && ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) < 0.0f)) {
+          if ((ch >= nbodiesd) && ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) < 0.0f)) {
             break;
           }
         }
@@ -385,10 +390,10 @@ void SummarizationKernel(
           for (i = 0; i < 8; i++) {
             ch = child[i*THREADS3+threadIdx.x];
             if (ch >= 0) {
-              const float chx = posMassd[ch].x;
-              const float chy = posMassd[ch].y;
-              const float chz = posMassd[ch].z;
-              const float chw = posMassd[ch].w;
+              const float chx = posMass[ch*4+0];
+              const float chy = posMass[ch*4+1];
+              const float chz = posMass[ch*4+2];
+              const float chw = posMass[ch*4+3];
               if (ch >= nbodiesd) {  // count bodies (needed later)
                 m = mass[i*THREADS3+threadIdx.x];
                 cnt += countd[ch];
@@ -405,10 +410,11 @@ void SummarizationKernel(
           }
           countd[k] = cnt;
           m = 1.0f / cm;
-          posMassd[k].x = px * m;
-          posMassd[k].y = py * m;
-          posMassd[k].z = pz * m;
-          posMassd[k].w = cm;
+          posMass[k*4+0] = px * m;
+          posMass[k*4+1] = py * m;
+          posMass[k*4+2] = pz * m;
+          __threadfence();  // center of mass must be visible before the cell is marked ready
+          posMass[k*4+3] = cm;
         }
       }
       k += inc;  // move on to next cell
@@ -419,7 +425,7 @@ void SummarizationKernel(
   j = 0;
   // iterate over all cells assigned to thread
   while (k <= nnodesd) {
-    if (posMassd[k].w >= 0.0f) {
+    if (posMass[k*4+3] >= 0.0f) {
       k += inc;
     } else {
       if (j == 0) {
@@ -427,7 +433,7 @@ void SummarizationKernel(
         for (i = 0; i < 8; i++) {
           ch = childd[k*8+i];
           child[i*THREADS3+threadIdx.x] = ch;  // cache children
-          if ((ch < nbodiesd) || ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) >= 0.0f)) {
+          if ((ch < nbodiesd) || ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) >= 0.0f)) {
             j--;
           }
         }
@@ -435,7 +441,7 @@ void SummarizationKernel(
         j = 8;
         for (i = 0; i < 8; i++) {
           ch = child[i*THREADS3+threadIdx.x];
-          if ((ch < nbodiesd) || (mass[i*THREADS3+threadIdx.x] >= 0.0f) || ((mass[i*THREADS3+threadIdx.x] = posMassd[ch].w) >= 0.0f)) {
+          if ((ch < nbodiesd) || (mass[i*THREADS3+threadIdx.x] >= 0.0f) || ((mass[i*THREADS3+threadIdx.x] = posMass[ch*4+3]) >= 0.0f)) {
             j--;
           }
         }
@@ -451,11 +457,10 @@ void SummarizationKernel(
         for (i = 0; i < 8; i++) {
           ch = child[i*THREADS3+threadIdx.x];
           if (ch >= 0) {
-            // four reads due to missing copy constructor for "volatile float4"
-            const float chx = posMassd[ch].x;
-            const float chy = posMassd[ch].y;
-            const float chz = posMassd[ch].z;
-            const float chw = posMassd[ch].w;
+            const float chx = posMass[ch*4+0];
+            const float chy = posMass[ch*4+1];
+            const float chz = posMass[ch*4+2];
+            const float chw = posMass[ch*4+3];
             if (ch >= nbodiesd) {  // count bodies (needed later)
               m = mass[i*THREADS3+threadIdx.x];
               cnt += countd[ch];
@@ -472,11 +477,11 @@ void SummarizationKernel(
         }
         countd[k] = cnt;
         m = 1.0f / cm;
-        // four writes due to missing copy constructor for "volatile float4"
-        posMassd[k].x = px * m;
-        posMassd[k].y = py * m;
-        posMassd[k].z = pz * m;
-        posMassd[k].w = cm;
+        posMass[k*4+0] = px * m;
+        posMass[k*4+1] = py * m;
+        posMass[k*4+2] = pz * m;
+        __threadfence();  // center of mass must be visible before the cell is marked ready
+        posMass[k*4+3] = cm;
         k += inc;
       }
     }
@@ -729,9 +734,9 @@ int main(int argc, char* argv[])
   printf("ECL-BH v4.5\n");
   printf("Copyright (c) 2010-2020 Texas State University\n");
 
-  if (argc != 3) {
+  if (argc != 3 && argc != 4) {
     fprintf(stderr, "\n");
-    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps\n");
+    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps [verify]\n");
     exit(-1);
   }
 
@@ -751,6 +756,8 @@ int main(int argc, char* argv[])
     fprintf(stderr, "the number of steps should be positive: %d\n", timesteps);
     exit(-1);
   }
+
+  const int verify = (argc == 4) ? atoi(argv[3]) : 0;
 
   int i;
   int nnodes, step;
@@ -886,6 +893,71 @@ int main(int argc, char* argv[])
     fprintf(stderr, "copying of posMass to device failed\n");
 
   hipDeviceSynchronize();
+
+  // verify before timing
+  const int verify_steps = (timesteps < 2) ? timesteps : 2;
+  if (verify && verify_steps > 0) {
+    InitializationKernel<<<1, 1>>>(d_step, d_blkcnt);
+    for (step = 0; step < verify_steps; step++) {
+      BoundingBoxKernel<<<blocks * FACTOR1, THREADS1>>>(
+          nnodes, nbodies, d_start, d_child, d_posMass, d_max, d_min,
+          d_radius, d_bottom, d_step, d_blkcnt);
+      ClearKernel1<<<blocks, 256>>>(nnodes, nbodies, d_child);
+      TreeBuildingKernel<<<blocks * FACTOR2, THREADS2>>>(
+          nnodes, nbodies, d_child, d_posMass, d_radius, d_bottom);
+      ClearKernel2<<<blocks, 256>>>(nnodes, d_start, d_posMass, d_bottom);
+      SummarizationKernel<<<blocks * FACTOR3, THREADS3>>>(
+          nnodes, nbodies, d_count, d_child, d_posMass, d_bottom);
+      SortKernel<<<blocks * FACTOR4, THREADS4>>>(
+          nnodes, nbodies, d_sort, d_count, d_start, d_child, d_bottom);
+      ForceCalculationKernel<<<blocks * FACTOR5, THREADS5>>>(
+          nnodes, nbodies, dthf, itolsq, epssq, d_sort, d_child, d_posMass,
+          d_vel, d_accVel, d_radius, d_step);
+      IntegrationKernel<<<blocks * FACTOR6, THREADS6>>>(
+          nbodies, dtime, dthf, d_posMass, d_vel, d_accVel);
+    }
+    hipDeviceSynchronize();
+
+    float4 *h_accVel = (float4*)malloc(sizeof(float4) * nbodies);
+    float2 *h_vel = (float2*)malloc(sizeof(float2) * nbodies);
+    float4 *h_posMass = (float4*)malloc(sizeof(float4) * nbodies);
+    hipMemcpy(h_accVel, d_accVel, sizeof(float4) * nbodies, hipMemcpyDeviceToHost);
+    hipMemcpy(h_vel, d_vel, sizeof(float2) * nbodies, hipMemcpyDeviceToHost);
+    hipMemcpy(h_posMass, d_posMass, sizeof(float4) * nbodies, hipMemcpyDeviceToHost);
+
+    bool ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
+                        (const float*)posMass, (const float*)vel, (const float*)accVel,
+                        (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
+    free(h_accVel);
+    free(h_vel);
+    free(h_posMass);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    if (!ok) {
+      free(vel);
+      free(accVel);
+      free(posMass);
+      hipFree(d_child);
+      hipFree(d_vel);
+      hipFree(d_accVel);
+      hipFree(d_count);
+      hipFree(d_start);
+      hipFree(d_sort);
+      hipFree(d_posMass);
+      hipFree(d_max);
+      hipFree(d_min);
+      hipFree(d_step);
+      hipFree(d_blkcnt);
+      hipFree(d_bottom);
+      hipFree(d_radius);
+      return 1;
+    }
+
+    // restore initial state for timed run
+    hipMemcpy(d_accVel, accVel, sizeof(float4) * nbodies, hipMemcpyHostToDevice);
+    hipMemcpy(d_vel, vel, sizeof(float2) * nbodies, hipMemcpyHostToDevice);
+    hipMemcpy(d_posMass, posMass, sizeof(float4) * nbodies, hipMemcpyHostToDevice);
+    hipDeviceSynchronize();
+  }
 
   auto starttime = std::chrono::steady_clock::now();
 

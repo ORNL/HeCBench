@@ -190,7 +190,8 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
 
   size_temp =
       sizeof(myInt) * (3 + (G->nCliques) * (1 + p) + 2 * device.n_delete);
-  device.delete_stream.memcpy(device.d_in_delete, device.h_in_delete, size_temp);
+  sycl::event delete_copy_event = device.delete_stream.memcpy(
+      device.d_in_delete, device.h_in_delete, size_temp);
 
   // Submit CanDeleteEdge
   device.delete_stream.submit([&](sycl::handler &cgh) {
@@ -273,7 +274,10 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
 
   device.add_stream.memcpy(device.d_in_add, device.h_in_add, size_temp);
 
+  // CanAddEdge reads the clique data in d_in_delete, which was copied on
+  // delete_stream. Order it after that copy without waiting on CanDeleteEdge.
   device.add_stream.submit([&](sycl::handler &cgh) {
+    cgh.depends_on(delete_copy_event);
     sycl::local_accessor<myInt, 1> shmem_acc(sycl::range<1>(buffsiz), cgh);
     sycl::local_accessor<myInt, 0> nS_acc(cgh);
     sycl::local_accessor<myInt, 0> pR_acc(cgh);
@@ -355,6 +359,20 @@ int updateOneEdgeInOneG(myInt l, myInt nBestLeft, LPGraph G, myInt *xi, State a,
       ndecomp++;
     }
   }
+  // The device is idle here, so the time of the check can be subtracted
+  // from the wall time.
+  auto verify_start = std::chrono::steady_clock::now();
+  for (k = 0; k < device.n_delete; k++) {
+    verify_delete_checked++;
+    if (device.which_delete[k] != G->CanDeleteEdge(a_delete[k], b_delete[k]))
+      verify_delete_errors++;
+  }
+  for (k = 0; k < device.n_add; k++) {
+    verify_add_checked++;
+    if ((device.which_add[k] != 0) != G->CanAddEdge(a_add[k], b_add[k]))
+      verify_add_errors++;
+  }
+  verify_time += std::chrono::steady_clock::now() - verify_start;
   n_add_till_now += device.n_add;
 
 ////////////////////////////////////////////////////////////////////////////////////

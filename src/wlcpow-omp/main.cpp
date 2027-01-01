@@ -5,6 +5,7 @@
 #include <chrono>
 #include <omp.h>
 #include "utils.h"
+#include "../wlcpow-cuda/reference.h"
 
 #define n_type 32
 
@@ -206,6 +207,7 @@ int main(int argc, char* argv[]) {
     sigt[i] = 2.0*sqrt(gamt[i]*temp[i]);
   }
 
+  bool ok = false;
 #pragma omp target data \
   map (to: coord_merged[0:n+1], \
            veloc[0:n+1], \
@@ -227,60 +229,96 @@ int main(int argc, char* argv[]) {
     const int teams = (n + 127) / 128;
     const int blocks = 128;
 
-    auto start = std::chrono::steady_clock::now();
+    // compare the forces of one run with the reference before timing
+    bond_wlcpowallvisc (
+      force_x,
+      force_y,
+      force_z,
+      coord_merged,
+      veloc,
+      nbond,
+      bonds,
+      bond_r0,
+      temp,
+      bond_l0,
+      mu_targ,
+      qp,
+      gamc,
+      gamt,
+      sigc,
+      sigt,
+      period,
+      padding,
+      n,
+      teams,
+      blocks);
+    #pragma omp target update from(force_x[0:n+1], force_y[0:n+1], force_z[0:n+1])
+    ok = verify_wlcpow(n, (float*)coord_merged, (float*)veloc, nbond, (int*)bonds, bond_r0,
+                       temp, bond_l0, mu_targ, qp, gamc, gamt, sigc, sigt,
+                       period.x, padding, force_x, force_y, force_z);
 
-    // note the outputs are not reset for each run
-    for (i = 0; i < repeat; i++) {
-      bond_wlcpowallvisc (
-        force_x,
-        force_y,
-        force_z,
-        coord_merged,
-        veloc,
-        nbond,
-        bonds,
-        bond_r0,
-        temp,
-        bond_l0,
-        mu_targ,
-        qp,
-        gamc,
-        gamt,
-        sigc,
-        sigt,
-        period,
-        padding,
-        n,
-        teams,
-        blocks);
+    // restart from zero forces
+    for (i = 0; i < n + 1; i++) force_x[i] = force_y[i] = force_z[i] = 0;
+    #pragma omp target update to(force_x[0:n+1], force_y[0:n+1], force_z[0:n+1])
+
+    if (ok) {
+      auto start = std::chrono::steady_clock::now();
+
+      // note the outputs are not reset for each run
+      for (i = 0; i < repeat; i++) {
+        bond_wlcpowallvisc (
+          force_x,
+          force_y,
+          force_z,
+          coord_merged,
+          veloc,
+          nbond,
+          bonds,
+          bond_r0,
+          temp,
+          bond_l0,
+          mu_targ,
+          qp,
+          gamc,
+          gamt,
+          sigc,
+          sigt,
+          period,
+          padding,
+          n,
+          teams,
+          blocks);
+      }
+
+      auto end = std::chrono::steady_clock::now();
+      auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+      printf("Average kernel execution time: %f (us)\n", time * 1e-3f / repeat);
+    }
+  }
+
+  if (ok) {
+    // no NaN values in the outputs
+    for (i = 0; i < n+1; i++) {
+      bool r = (isnan(force_x[i]) || isnan(force_y[i]) || isnan(force_z[i]));
+      if (r) printf("There are NaN numbers at index %d\n", i);
     }
 
-    auto end = std::chrono::steady_clock::now();
-    auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-    printf("Average kernel execution time: %f (us)\n", time * 1e-3f / repeat);
-  }
+    double force_x_sum = 0, force_y_sum = 0, force_z_sum = 0;
+    for (i = 0; i < n+1; i++) {
+      force_x_sum += force_x[i];
+      force_y_sum += force_y[i];
+      force_z_sum += force_z[i];
+    }
+    // values are meaningless, but they should be consistent across devices
+    printf("checksum: forceX=%lf forceY=%lf forceZ=%lf\n",
+      force_x_sum/(n+1), force_y_sum/(n+1), force_z_sum/(n+1));
 
-  // no NaN values in the outputs
-  for (i = 0; i < n+1; i++) {
-    bool r = (isnan(force_x[i]) || isnan(force_y[i]) || isnan(force_z[i]));
-    if (r) printf("There are NaN numbers at index %d\n", i);
-  }
-
-  double force_x_sum = 0, force_y_sum = 0, force_z_sum = 0;
-  for (i = 0; i < n+1; i++) {
-    force_x_sum += force_x[i];
-    force_y_sum += force_y[i];
-    force_z_sum += force_z[i];
-  }
-  // values are meaningless, but they should be consistent across devices
-  printf("checksum: forceX=%lf forceY=%lf forceZ=%lf\n",
-    force_x_sum/(n+1), force_y_sum/(n+1), force_z_sum/(n+1));
-  
 #ifdef DEBUG
-  for (i = 0; i < 16; i++) {
-    printf("%d %lf %lf %lf\n", i, force_x[i], force_y[i], force_z[i]);
-  }
+    for (i = 0; i < 16; i++) {
+      printf("%d %lf %lf %lf\n", i, force_x[i], force_y[i], force_z[i]);
+    }
 #endif
+  }
 
   free(coord_merged);
   free(veloc);
@@ -298,5 +336,5 @@ int main(int argc, char* argv[]) {
   free(gamt);
   free(sigc);
   free(sigt);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -75,7 +75,11 @@ int main(int argc, char* argv[])
   const int blocks = 256;
 
   // performance evaluation after functional test is done
-  if (test(q)) return 1;
+  if (test(q)) {
+    std::cout << "FAIL" << std::endl;
+    return 1;
+  }
+  std::cout << "PASS" << std::endl;
 
   sycl::range<1> gws (grids * blocks);
   sycl::range<1> lws (blocks);

@@ -30,9 +30,15 @@
 #include <sycl/sycl.hpp>
 #include "read_data.h"
 
+// number of results that differ from the expected values
+static int errors = 0;
+
 static void check(int a, int b, const char *s)
 {
-  if (a != b) printf("Error: %s %d %d\n", s, a, b);
+  if (a != b) {
+    printf("Error: %s %d %d\n", s, a, b);
+    errors++;
+  }
 }
 
 typedef struct {
@@ -279,5 +285,6 @@ int main(int argc, char *argv[])
     time += extend2(q, &d);
   }
   printf("Average offload time %f (us)\n", (time * 1e-3f) / repeat);
-  return 0;
+  printf("%s\n", errors ? "FAIL" : "PASS");
+  return errors ? 1 : 0;
 }

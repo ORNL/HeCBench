@@ -439,7 +439,21 @@ int main(int argc, char **argv) {
       // MD integration. the workload is here. First step is unique. Just get F
       if (t==0) {
         system.checkpoint("t=0; calculating forces.");
+#ifdef GPU
+        std::vector<double> ref;
+        if (system.constants.gpu) {
+          auto ref_start = std::chrono::steady_clock::now();
+          ref = referenceForces(system);
+          auto ref_time = std::chrono::steady_clock::now() - ref_start;
+          printf("Serial reference time: %f (s), excluded from the timing\n", std::chrono::duration<double>(ref_time).count());
+          begin += ref_time;
+          system.constants.begin_steps += ref_time;
+        }
+#endif
         calculateForces(system);
+#ifdef GPU
+        if (system.constants.gpu && !verifyForces(system, ref)) return 1;
+#endif
         if (system.constants.ensemble==ENSEMBLE_NVT && system.constants.thermostat_type==THERMOSTAT_NOSEHOOVER) {
           calculateNHLM_now(system); // get Lagrange multiplier for initial state
         }

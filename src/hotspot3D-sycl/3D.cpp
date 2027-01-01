@@ -1,6 +1,7 @@
 #include <chrono>
 #include <sycl/sycl.hpp>
 #include "3D_helper.h"
+#include "../hotspot3D-cuda/reference.h"
 
 #define TOL      (0.001)
 #define STR_SIZE (256)
@@ -148,6 +149,8 @@ int main(int argc, char** argv)
   float acc = accuracy(tOut,answer,numRows*numCols*layers);
   printf("Device offloading time: %.3f (s)\n",time * 1e-9);
   printf("Root-mean-square error: %e\n",acc);
+  const bool ok = verify(acc);
+  printf("%s\n", ok ? "PASS" : "FAIL");
 
   writeoutput(tOut,numRows,numCols,layers,ofile);
 
@@ -156,5 +159,5 @@ int main(int argc, char** argv)
   free(pIn);
   free(tCopy);
   free(tOut);
-  return 0;
+  return ok ? 0 : 1;
 }

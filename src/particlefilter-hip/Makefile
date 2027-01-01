@@ -51,6 +51,7 @@ $(program): $(obj) Makefile
           ../particlefilter-cuda/kernel_likelihood.h \
           ../particlefilter-cuda/kernel_normalize_weights.h \
           ../particlefilter-cuda/kernel_sum.h \
+          ../particlefilter-cuda/reference.h \
           Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 

@@ -44,6 +44,7 @@ Emerald Edition, pp. 75-92. January 2011.
 #include <math.h>
 #include <chrono>
 #include <sycl/sycl.hpp>
+#include "../bh-cuda/reference.h"
 
 // threads per block
 #define THREADS1 256  // must be a power of 2
@@ -123,9 +124,9 @@ int main(int argc, char* argv[])
   printf("ECL-BH v4.5\n");
   printf("Copyright (c) 2010-2020 Texas State University\n");
 
-  if (argc != 3) {
+  if (argc != 3 && argc != 4) {
     fprintf(stderr, "\n");
-    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps\n");
+    fprintf(stderr, "arguments: number_of_bodies number_of_timesteps [verify]\n");
     exit(-1);
   }
 
@@ -145,6 +146,8 @@ int main(int argc, char* argv[])
     fprintf(stderr, "the number of steps should be positive: %d\n", timesteps);
     exit(-1);
   }
+
+  const int verify = (argc == 4) ? atoi(argv[3]) : 0;
 
   int i;
   int nnodes, step;
@@ -249,8 +252,7 @@ int main(int argc, char* argv[])
 
   q.wait();
 
-  auto starttime = std::chrono::steady_clock::now();
-
+  auto run_steps = [&](int nsteps) {
   // run timesteps (launch kernels on a device)
   q.submit([&] (sycl::handler &cgh) {
     cgh.single_task<class init>([=] () {
@@ -259,7 +261,7 @@ int main(int argc, char* argv[])
     });
   });
 
-  for (step = 0; step < timesteps; step++) {
+  for (step = 0; step < nsteps; step++) {
 
     sycl::range<1> k2_gws (blocks * FACTOR1 * THREADS1);
     sycl::range<1> k2_lws (THREADS1);
@@ -393,6 +395,7 @@ int main(int argc, char* argv[])
         float dx, dy, dz;
         int ch, n, cell, locked, patch;
         float radius;
+        volatile int *childd_v = childd;
 
         // cache root data
         radius = radiusd[0] * 0.5f;
@@ -423,7 +426,7 @@ int main(int argc, char* argv[])
           }
 
           // follow path to leaf cell
-          ch = childd[n*8+j];
+          ch = childd_v[n*8+j];
           while (ch >= nbodies) {
             n = ch;
             depth++;
@@ -437,7 +440,7 @@ int main(int argc, char* argv[])
             x += dx;
             y += dy;
             z += dz;
-            ch = childd[n*8+j];
+            ch = childd_v[n*8+j];
           }
 
           if (ch != -2) {  // skip if child pointer is locked and try again later
@@ -457,7 +460,7 @@ int main(int argc, char* argv[])
                   cell = atomicSub(bottomd[0], 1) - 1;
 
                   if (patch != -1) {
-                    childd[n*8+j] = cell;
+                    childd_v[n*8+j] = cell;
                   }
                   patch = sycl::max(patch, cell);
 
@@ -465,7 +468,7 @@ int main(int argc, char* argv[])
                   if (x < chp.x()) j = 1;
                   if (y < chp.y()) j |= 2;
                   if (z < chp.z()) j |= 4;
-                  childd[cell*8+j] = ch;
+                  childd_v[cell*8+j] = ch;
 
                   n = cell;
                   r *= 0.5f;
@@ -478,10 +481,10 @@ int main(int argc, char* argv[])
                   y += dy;
                   z += dz;
 
-                  ch = childd[n*8+j];
+                  ch = childd_v[n*8+j];
                   // repeat until the two bodies are different children
                 } while (ch >= 0);
-                childd[n*8+j] = i;
+                childd_v[n*8+j] = i;
 
                 i += inc;  // move on to next body
                 skip = 2;
@@ -491,7 +494,8 @@ int main(int argc, char* argv[])
           item.barrier(sycl::access::fence_space::local_space);  // optional barrier for performance
 
           if (skip == 2) {
-            childd[locked] = patch;
+            sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // new cells must be visible before they are linked
+            childd_v[locked] = patch;
           }
         }
       });
@@ -525,6 +529,8 @@ int main(int argc, char* argv[])
         sycl::nd_range<1>(k6_gws, k6_lws), [=] (sycl::nd_item<1> item) {
         int i, j, ch, cnt;
         float cm, px, py, pz, m;
+        volatile int *countd_v = countd;
+        volatile float *posMassd_v = reinterpret_cast<volatile float*>(posMassd);
         int bottom = bottomd[0];
         int lid = item.get_local_id(0);
         int inc = item.get_local_range(0) * item.get_group_range(0);
@@ -535,11 +541,11 @@ int main(int argc, char* argv[])
         for (j = 0; j < 3; j++) {  // wait-free pre-passes
           // iterate over all cells assigned to thread
           while (k <= nnodes) {
-            if (posMassd[k].w() < 0.0f) {
+            if (posMassd_v[k*4+3] < 0.0f) {
               for (i = 0; i < 8; i++) {
                 ch = childd[k*8+i];
                 child[i*THREADS3+lid] = ch;  // cache children
-                if ((ch >= nbodies) && ((mass[i*THREADS3+lid] = posMassd[ch].w()) < 0.0f)) {
+                if ((ch >= nbodies) && ((mass[i*THREADS3+lid] = posMassd_v[ch*4+3]) < 0.0f)) {
                   break;
                 }
               }
@@ -553,13 +559,13 @@ int main(int argc, char* argv[])
                 for (i = 0; i < 8; i++) {
                   ch = child[i*THREADS3+lid];
                   if (ch >= 0) {
-                    const float chx = posMassd[ch].x();
-                    const float chy = posMassd[ch].y();
-                    const float chz = posMassd[ch].z();
-                    const float chw = posMassd[ch].w();
+                    const float chx = posMassd_v[ch*4+0];
+                    const float chy = posMassd_v[ch*4+1];
+                    const float chz = posMassd_v[ch*4+2];
+                    const float chw = posMassd_v[ch*4+3];
                     if (ch >= nbodies) {  // count bodies (needed later)
                       m = mass[i*THREADS3+lid];
-                      cnt += countd[ch];
+                      cnt += countd_v[ch];
                     } else {
                       m = chw;
                       cnt++;
@@ -571,12 +577,13 @@ int main(int argc, char* argv[])
                     pz += chz * m;
                   }
                 }
-                countd[k] = cnt;
+                countd_v[k] = cnt;
                 m = 1.0f / cm;
-                posMassd[k].x() = px * m;
-                posMassd[k].y() = py * m;
-                posMassd[k].z() = pz * m;
-                posMassd[k].w() = cm;
+                posMassd_v[k*4+0] = px * m;
+                posMassd_v[k*4+1] = py * m;
+                posMassd_v[k*4+2] = pz * m;
+                sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // center of mass must be visible before the cell is marked ready
+                posMassd_v[k*4+3] = cm;
               }
             }
             k += inc;  // move on to next cell
@@ -587,7 +594,7 @@ int main(int argc, char* argv[])
         j = 0;
         // iterate over all cells assigned to thread
         while (k <= nnodes) {
-          if (posMassd[k].w() >= 0.0f) {
+          if (posMassd_v[k*4+3] >= 0.0f) {
             k += inc;
           } else {
             if (j == 0) {
@@ -595,7 +602,7 @@ int main(int argc, char* argv[])
               for (i = 0; i < 8; i++) {
                 ch = childd[k*8+i];
                 child[i*THREADS3+lid] = ch;  // cache children
-                if ((ch < nbodies) || ((mass[i*THREADS3+lid] = posMassd[ch].w()) >= 0.0f)) {
+                if ((ch < nbodies) || ((mass[i*THREADS3+lid] = posMassd_v[ch*4+3]) >= 0.0f)) {
                   j--;
                 }
               }
@@ -603,7 +610,7 @@ int main(int argc, char* argv[])
               j = 8;
               for (i = 0; i < 8; i++) {
                 ch = child[i*THREADS3+lid];
-                if ((ch < nbodies) || (mass[i*THREADS3+lid] >= 0.0f) || ((mass[i*THREADS3+lid] = posMassd[ch].w()) >= 0.0f)) {
+                if ((ch < nbodies) || (mass[i*THREADS3+lid] >= 0.0f) || ((mass[i*THREADS3+lid] = posMassd_v[ch*4+3]) >= 0.0f)) {
                   j--;
                 }
               }
@@ -619,13 +626,13 @@ int main(int argc, char* argv[])
               for (i = 0; i < 8; i++) {
                 ch = child[i*THREADS3+lid];
                 if (ch >= 0) {
-                  const float chx = posMassd[ch].x();
-                  const float chy = posMassd[ch].y();
-                  const float chz = posMassd[ch].z();
-                  const float chw = posMassd[ch].w();
+                  const float chx = posMassd_v[ch*4+0];
+                  const float chy = posMassd_v[ch*4+1];
+                  const float chz = posMassd_v[ch*4+2];
+                  const float chw = posMassd_v[ch*4+3];
                   if (ch >= nbodies) {  // count bodies (needed later)
                     m = mass[i*THREADS3+lid];
-                    cnt += countd[ch];
+                    cnt += countd_v[ch];
                   } else {
                     m = chw;
                     cnt++;
@@ -637,12 +644,13 @@ int main(int argc, char* argv[])
                   pz += chz * m;
                 }
               }
-              countd[k] = cnt;
+              countd_v[k] = cnt;
               m = 1.0f / cm;
-              posMassd[k].x() = px * m;
-              posMassd[k].y() = py * m;
-              posMassd[k].z() = pz * m;
-              posMassd[k].w() = cm;
+              posMassd_v[k*4+0] = px * m;
+              posMassd_v[k*4+1] = py * m;
+              posMassd_v[k*4+2] = pz * m;
+              sycl::atomic_fence(sycl::memory_order::seq_cst, sycl::memory_scope::device);  // center of mass must be visible before the cell is marked ready
+              posMassd_v[k*4+3] = cm;
               k += inc;
             }
           }
@@ -656,13 +664,14 @@ int main(int argc, char* argv[])
       cgh.parallel_for<class sort>(
         sycl::nd_range<1>(k7_gws, k7_lws), [=] (sycl::nd_item<1> item) {
         int i, j;
+        volatile int *startd_v = startd;
         int bottom = bottomd[0];
         int dec = item.get_local_range(0) * item.get_group_range(0);
         int k = nnodes + 1 - dec + item.get_global_id(0);
 
         // iterate over all cells assigned to thread
         while (k >= bottom) {
-          int start = startd[k];
+          int start = startd_v[k];
           if (start >= 0) {
             j = 0;
             for (i = 0; i < 8; i++) {
@@ -676,7 +685,7 @@ int main(int argc, char* argv[])
                 j++;
                 if (ch >= nbodies) {
                   // child is a cell
-                  startd[ch] = start;  // set start ID of child
+                  startd_v[ch] = start;  // set start ID of child
                   start += countd[ch];  // add #bodies in subtree
                 } else {
                   // child is a body
@@ -733,7 +742,7 @@ int main(int argc, char* argv[])
       
         // iterate over all bodies assigned to thread
         int inc = g.get_local_range(0) * g.get_group_range(0);
-        for (k = inc + lid; k < nbodies; k += inc) {
+        for (k = item.get_global_id(0); k < nbodies; k += inc) {
           i = sortd[k];  // get permuted/sorted index
           // cache position info
           const sycl::float4 pi = posMassd[i];
@@ -766,7 +775,7 @@ int main(int argc, char* argv[])
                 dy = pn.y() - pi.y();
                 dz = pn.z() - pi.z();
                 tmp = dx*dx + (dy*dy + (dz*dz + epssq));  // compute distance squared (plus softening)
-                if ((n < nbodies) || sycl::all_of_group(g, tmp >= dq[depth])) {  
+                if ((n < nbodies) || sycl::all_of_group(sg, tmp >= dq[depth])) {
                 // check if all threads agree that cell is far enough away (or is a body)
                   tmp = sycl::rsqrt(tmp);  // compute distance
                   tmp = pn.w() * tmp * tmp * tmp;
@@ -844,6 +853,58 @@ int main(int argc, char* argv[])
       });
     });
   }
+  };
+
+  // verify before timing
+  const int verify_steps = (timesteps < 2) ? timesteps : 2;
+  if (verify && verify_steps > 0) {
+    run_steps(verify_steps);
+    q.wait();
+
+    sycl::float4 *h_accVel = (sycl::float4*)malloc(sizeof(sycl::float4) * nbodies);
+    sycl::float2 *h_vel = (sycl::float2*)malloc(sizeof(sycl::float2) * nbodies);
+    sycl::float4 *h_posMass = (sycl::float4*)malloc(sizeof(sycl::float4) * nbodies);
+    q.memcpy(h_accVel, accVeld, nbodies * sizeof(sycl::float4));
+    q.memcpy(h_vel, veld, nbodies * sizeof(sycl::float2));
+    q.memcpy(h_posMass, posMassd, nbodies * sizeof(sycl::float4));
+    q.wait();
+
+    bool ok = bh_verify(nbodies, verify_steps, dtime, dthf, epssq, itolsq,
+                        (const float*)posMass, (const float*)vel, (const float*)accVel,
+                        (const float*)h_posMass, (const float*)h_vel, (const float*)h_accVel);
+    free(h_accVel);
+    free(h_vel);
+    free(h_posMass);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    if (!ok) {
+      free(vel);
+      free(accVel);
+      free(posMass);
+      sycl::free(childd, q);
+      sycl::free(veld, q);
+      sycl::free(accVeld, q);
+      sycl::free(countd, q);
+      sycl::free(startd, q);
+      sycl::free(sortd, q);
+      sycl::free(posMassd, q);
+      sycl::free(maxd, q);
+      sycl::free(mind, q);
+      sycl::free(stepd, q);
+      sycl::free(blkcntd, q);
+      sycl::free(bottomd, q);
+      sycl::free(radiusd, q);
+      return 1;
+    }
+
+    // restore initial state for timed run
+    q.memcpy(accVeld, accVel, nbodies * sizeof(sycl::float4));
+    q.memcpy(veld, vel, nbodies * sizeof(sycl::float2));
+    q.memcpy(posMassd, posMass, nbodies * sizeof(sycl::float4));
+    q.wait();
+  }
+
+  auto starttime = std::chrono::steady_clock::now();
+  run_steps(timesteps);
   q.wait();
 
   auto endtime = std::chrono::steady_clock::now();

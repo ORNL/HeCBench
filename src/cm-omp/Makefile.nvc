@@ -53,13 +53,13 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: ../cm-cuda/main.cpp utils.h
+main.o: ../cm-cuda/main.cpp ../cm-cuda/utils.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-io.o: ../cm-cuda/io.cpp utils.h
+io.o: ../cm-cuda/io.cpp ../cm-cuda/utils.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-process.o: process.cpp kernels.h utils.h
+process.o: process.cpp kernels.h ../cm-cuda/utils.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

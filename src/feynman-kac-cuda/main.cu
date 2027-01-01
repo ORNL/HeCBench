@@ -94,6 +94,7 @@
 #include <chrono>
 #include <cuda.h>
 #include "util.h"
+#include "reference.h"
 #include "kernel.h"
 
 int main ( int argc, char **argv )
@@ -187,10 +188,12 @@ int main ( int argc, char **argv )
   err = sqrt ( err / ( double ) ( n_inside ) );
   printf ( "\n" );
   printf ( "  RMS absolute error in solution = %e\n", err );
+  const bool ok = verify(err, n_inside, a, b, ni, nj);
+  printf ( "%s\n", ok ? "PASS" : "FAIL" );
   printf ( "\n" );
   printf ( "FEYNMAN_KAC_2D:\n" );
   printf ( "  Normal end of execution.\n" );
   printf ( "\n" );
 
-  return 0;
+  return ok ? 0 : 1;
 }

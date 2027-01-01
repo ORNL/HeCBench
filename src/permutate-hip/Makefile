@@ -40,7 +40,7 @@ obj = main.o permutation_testing.o utils.o statistical_test.o \
 CFLAGS := $(EXTRA_CFLAGS) -std=c++17 -Wall -I../permutate-cuda
 
 # Linker Flags
-LDFLAGS = 
+LDFLAGS = -lpthread
 
 # Debug Flags
 ifeq ($(DEBUG),yes)
@@ -63,7 +63,7 @@ $(program): $(obj) Makefile
           ../permutate-cuda/header.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
-%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h Makefile
+%.o: ../permutate-cuda/%.cpp ../permutate-cuda/header.h ../permutate-cuda/reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: ../permutate-cuda/bzip/%.cpp Makefile

@@ -80,7 +80,6 @@ int main(int argc, char **argv)
   // create a test image showing the color encoding
   size_t imgSize = (size_t)size * size * 3;
   uchar* pix = (uchar*) malloc (imgSize);
-  uchar* res = (uchar*) malloc (imgSize);
 
   memset(pix, 0, imgSize);
 
@@ -126,7 +125,7 @@ int main(int argc, char **argv)
   int fail = 0;
   int max_error = 0;
   for(size_t i = 0; i < imgSize; i++) {
-    int e = std::abs(static_cast<int>(res[i]) - static_cast<int>(pix[i]));
+    int e = std::abs(static_cast<int>(d_pix[i]) - static_cast<int>(pix[i]));
     if (e > tolerance) {
       fail = 1;
       if (e > max_error) max_error = e;
@@ -140,6 +139,5 @@ int main(int argc, char **argv)
   
   free(d_pix);
   free(pix);
-  free(res);
   return 0;
 }

@@ -1,5 +1,6 @@
 #include <sycl/sycl.hpp>
 #include "logan.hpp"
+#include "../../logan-cuda/src/reference.h"
 
 using namespace std;
 
@@ -38,11 +39,11 @@ std::vector<std::string> split(const std::string &s, char delim)
 
 /* LOGAN's function call */
 void LOGAN(std::vector<std::vector<std::string>> &alignments, int ksize, 
-    int xdrop, int AlignmentsToBePerformed, int ngpus, int maxt)
+    int xdrop, int AlignmentsToBePerformed, int ngpus, int maxt,
+    std::vector<int> &scores, std::vector<SeedL> &seeds)
 {
   std::vector<int>   posV(AlignmentsToBePerformed);
   std::vector<int>   posH(AlignmentsToBePerformed);
-  std::vector<SeedL>   seeds(AlignmentsToBePerformed);
   std::vector<std::string> seqsV(AlignmentsToBePerformed);
   std::vector<std::string> seqsH(AlignmentsToBePerformed);
   std::vector<ScoringSchemeL> penalties(AlignmentsToBePerformed);
@@ -60,6 +61,7 @@ void LOGAN(std::vector<std::vector<std::string>> &alignments, int ksize,
     /* Reverse complement */
     if(strand == "c")
     {
+      std::reverse(std::begin(seqsH[i]), std::end(seqsH[i]));
       std::transform(
           std::begin(seqsH[i]),
           std::end(seqsH[i]),
@@ -98,6 +100,8 @@ void LOGAN(std::vector<std::vector<std::string>> &alignments, int ksize,
     std::vector<SeedL> seeds_b(first_s, last_s);
 
     extendSeedL(seeds_b, EXTEND_BOTHL, target_b, query_b, penalties, xdrop, ksize, res, numAlignmentsLocal, ngpus, GPU_THREADS);
+    std::copy(res, res + numAlignmentsLocal, scores.begin() + i);
+    std::copy(seeds_b.begin(), seeds_b.end(), seeds.begin() + i);
     free(res);
   }
 }
@@ -152,11 +156,16 @@ int main(int argc, char **argv)
   }
 
   /* Compute pairwise alignments */
+  std::vector<int> scores(AlignmentsToBePerformed);
+  std::vector<SeedL> seeds(AlignmentsToBePerformed);
   auto start = NOW;
-  LOGAN(alignments, ksize, xdrop, AlignmentsToBePerformed, ngpus, maxt);  
+  LOGAN(alignments, ksize, xdrop, AlignmentsToBePerformed, ngpus, maxt, scores, seeds);  
   auto end = NOW;  
   std::chrono::duration<double> tot_time = end - start;
   std::cout << "Total execution time [seconds]:\t" << tot_time.count() << std::endl;
 
-  return 0;
+  bool ok = verify(alignments, scores, seeds, ksize, xdrop);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+
+  return ok ? 0 : 1;
 }

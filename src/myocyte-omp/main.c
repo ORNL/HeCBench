@@ -180,7 +180,7 @@ int main(int argc, char *argv []){
 
     //	COMPUTATION
 
-    kernel_wrapper(xmax, workload, y, x, params, com);
+    int rc = kernel_wrapper(xmax, workload, y, x, params, com);
 
 
     FILE * pFile;
@@ -192,7 +192,7 @@ int main(int argc, char *argv []){
     }
     // print results
     int k;
-    for(i=0; i<workload; i++){
+    for(i=0; rc==0 && i<workload; i++){
       fprintf(pFile, "WORKLOAD %d:\n", i);
       for(j=0; j<(xmax+1); j++){
         fprintf(pFile, "\tTIME %d:\n", j);
@@ -227,6 +227,7 @@ int main(int argc, char *argv []){
     }
     free(params);
     free(com);
+    return rc;
   }
 
   return 0;

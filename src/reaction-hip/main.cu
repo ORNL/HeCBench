@@ -3,6 +3,7 @@
 #include <new>
 #include <hip/hip_runtime.h>
 #include "util.h"
+#include "../reaction-cuda/reference.h"
 #include "kernels.cu"
 
 int main(int argc, char* argv[]) {
@@ -37,6 +38,10 @@ int main(int argc, char* argv[]) {
   float* b = new float[ncells];
 
   build_input_central_cube(ncells, mx, my, mz, a, b, 1.0f, 0.0f, 0.5f, 0.25f, 0.05f);
+  float* init_a = new float[ncells];
+  float* init_b = new float[ncells];
+  memcpy(init_a, a, ncells * sizeof(float));
+  memcpy(init_b, b, ncells * sizeof(float));
 
   // device variables
   float *d_a, *d_b, *d_dx2, *d_dy2, *d_dz2, *d_ra, *d_rb, *d_da, *d_db;
@@ -83,66 +88,70 @@ int main(int argc, char* argv[]) {
     shared_mem_size = pencils * (mx + 2) * sizeof(float);
   }
 
+  auto simulate = [&] (unsigned int steps) {
+    for(unsigned int t=0; t<steps; t++) {
+
+      // calculate laplacian for A
+      if(zeroflux) {
+        // x2 derivative
+        hipLaunchKernelGGL(derivative_x2_zeroflux, gridx, blockx, shared_mem_size, 0, d_a, d_dx2, mx, my);
+
+        // y2 derivative
+        hipLaunchKernelGGL(derivative_y2_zeroflux, gridy, blocky, shared_mem_size, 0, d_a, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        hipLaunchKernelGGL(derivative_z2_zeroflux, gridz, blockz, shared_mem_size, 0, d_a, d_dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        hipLaunchKernelGGL(derivative_x2_pbc, gridx, blockx, shared_mem_size, 0, d_a, d_dx2, mx, my, pencils);
+
+        // y2 derivative
+        hipLaunchKernelGGL(derivative_y2_pbc, gridy, blocky, shared_mem_size, 0, d_a, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        hipLaunchKernelGGL(derivative_z2_pbc, gridz, blockz, shared_mem_size, 0, d_a, d_dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      hipLaunchKernelGGL(construct_laplacian, grid, block, 0, 0, d_da, d_dx2, d_dy2, d_dz2, ncells, diffcon_a);
+
+      // calculate laplacian for B
+      if(zeroflux) {
+        // x2 derivative
+        hipLaunchKernelGGL(derivative_x2_zeroflux, gridx, blockx, shared_mem_size, 0, d_b, d_dx2, mx, my);
+
+        // y2 derivative
+        hipLaunchKernelGGL(derivative_y2_zeroflux, gridy, blocky, shared_mem_size, 0, d_b, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        hipLaunchKernelGGL(derivative_z2_zeroflux, gridz, blockz, shared_mem_size, 0, d_b, d_dz2, mx, my, mz, pencils);
+      } else {
+        // x2 derivative
+        hipLaunchKernelGGL(derivative_x2_pbc, gridx, blockx, shared_mem_size, 0, d_b, d_dx2, mx, my, pencils);
+
+        // y2 derivative
+        hipLaunchKernelGGL(derivative_y2_pbc, gridy, blocky, shared_mem_size, 0, d_b, d_dy2, mx, my, pencils);
+
+        // z2 derivative
+        hipLaunchKernelGGL(derivative_z2_pbc, gridz, blockz, shared_mem_size, 0, d_b, d_dz2, mx, my, mz, pencils);
+      }
+
+      // sum all three derivative components
+      hipLaunchKernelGGL(construct_laplacian, grid, block, 0, 0, d_db, d_dx2, d_dy2, d_dz2, ncells, diffcon_b);
+
+      // calculate reaction
+      hipLaunchKernelGGL(reaction_gray_scott, grid, block, 0, 0, d_a, d_b, d_ra, d_rb, ncells, c1, c2);
+
+      // update
+      hipLaunchKernelGGL(update, grid, block, 0, 0, d_a, d_b, d_da, d_db, d_ra, d_rb, ncells, dt);
+    }
+  };
+
   // keep track of time
   hipDeviceSynchronize();
   auto start = std::chrono::system_clock::now();
 
-  for(unsigned int t=0; t<timesteps; t++) {
-
-    // calculate laplacian for A
-    if(zeroflux) {
-      // x2 derivative
-      hipLaunchKernelGGL(derivative_x2_zeroflux, gridx, blockx, shared_mem_size, 0, d_a, d_dx2, mx, my);
-
-      // y2 derivative
-      hipLaunchKernelGGL(derivative_y2_zeroflux, gridy, blocky, shared_mem_size, 0, d_a, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      hipLaunchKernelGGL(derivative_z2_zeroflux, gridz, blockz, shared_mem_size, 0, d_a, d_dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      hipLaunchKernelGGL(derivative_x2_pbc, gridx, blockx, shared_mem_size, 0, d_a, d_dx2, mx, my, pencils);
-
-      // y2 derivative
-      hipLaunchKernelGGL(derivative_y2_pbc, gridy, blocky, shared_mem_size, 0, d_a, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      hipLaunchKernelGGL(derivative_z2_pbc, gridz, blockz, shared_mem_size, 0, d_a, d_dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    hipLaunchKernelGGL(construct_laplacian, grid, block, 0, 0, d_da, d_dx2, d_dy2, d_dz2, ncells, diffcon_a);
-
-    // calculate laplacian for B
-    if(zeroflux) {
-      // x2 derivative
-      hipLaunchKernelGGL(derivative_x2_zeroflux, gridx, blockx, shared_mem_size, 0, d_b, d_dx2, mx, my);
-
-      // y2 derivative
-      hipLaunchKernelGGL(derivative_y2_zeroflux, gridy, blocky, shared_mem_size, 0, d_b, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      hipLaunchKernelGGL(derivative_z2_zeroflux, gridz, blockz, shared_mem_size, 0, d_b, d_dz2, mx, my, mz, pencils);
-    } else {
-      // x2 derivative
-      hipLaunchKernelGGL(derivative_x2_pbc, gridx, blockx, shared_mem_size, 0, d_b, d_dx2, mx, my, pencils);
-
-      // y2 derivative
-      hipLaunchKernelGGL(derivative_y2_pbc, gridy, blocky, shared_mem_size, 0, d_b, d_dy2, mx, my, pencils);
-
-      // z2 derivative
-      hipLaunchKernelGGL(derivative_z2_pbc, gridz, blockz, shared_mem_size, 0, d_b, d_dz2, mx, my, mz, pencils);
-    }
-
-    // sum all three derivative components
-    hipLaunchKernelGGL(construct_laplacian, grid, block, 0, 0, d_db, d_dx2, d_dy2, d_dz2, ncells, diffcon_b);
-
-    // calculate reaction
-    hipLaunchKernelGGL(reaction_gray_scott, grid, block, 0, 0, d_a, d_b, d_ra, d_rb, ncells, c1, c2);
-
-    // update
-    hipLaunchKernelGGL(update, grid, block, 0, 0, d_a, d_b, d_da, d_db, d_ra, d_rb, ncells, dt);
-  }
+  simulate(timesteps);
 
   hipDeviceSynchronize();
   auto end = std::chrono::system_clock::now();
@@ -156,6 +165,22 @@ int main(int argc, char* argv[]) {
 
   // output lowest and highest values
   stats(a, b, ncells);
+  bool ok = check_state(a, b, init_a, init_b, ncells, timesteps);
+
+  // compare the simulation with a CPU reference over a limited number of timesteps
+  const unsigned int verify_steps = timesteps < max_verify_steps ? timesteps : max_verify_steps;
+  if (verify_steps < timesteps) {
+    hipMemcpy(d_a, init_a, bytes, hipMemcpyHostToDevice);
+    hipMemcpy(d_b, init_b, bytes, hipMemcpyHostToDevice);
+    simulate(verify_steps);
+    hipMemcpy(a, d_a, bytes, hipMemcpyDeviceToHost);
+    hipMemcpy(b, d_b, bytes, hipMemcpyDeviceToHost);
+  }
+  ok = ok && verify(a, b, init_a, init_b, mx, my, mz, verify_steps, zeroflux,
+                    diffcon_a, diffcon_b, c1, c2, dt);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  delete [] init_a;
+  delete [] init_b;
 
   hipFree(d_a);
   hipFree(d_b);
@@ -169,5 +194,5 @@ int main(int argc, char* argv[]) {
 
   delete [] a;
   delete [] b;
-  return 0;
+  return ok ? 0 : 1;
 }

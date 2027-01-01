@@ -39,6 +39,7 @@ Original author: Rodrigo de Barros Vimieiro
 #include <math.h>
 #include <chrono>
 #include <omp.h>
+#include "../ddbp-cuda/reference.h"
 
 // thread block size
 #define BLOCK_SIZE 256
@@ -159,40 +160,45 @@ void img_integration_kernel(
      Perform an inclusive scan
    */
 
-  if (px < nPixY && py < nPixX && pz < nSlices) {
-    if (direction == integrateXcoord) {
+  // all threads must reach the barriers
+  const bool valid = px < nPixY && py < nPixX && pz < nSlices;
 
-      for (int s = 1; s <= threadY; s *= 2) {
+  if (direction == integrateXcoord) {
 
-        int spot = ty - s;
+    for (int s = 1; s <= threadY; s *= 2) {
 
-        double val = 0;
+      int spot = valid ? ty - s : -1;
 
-        if (spot >= 0) {
-          val = d_img[(pz*nPixY*nPixX) + (offsetY + spot) * nPixY + px];
-        }
+      double val = 0;
 
-        if (spot >= 0) {
-          d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
-        }
+      if (spot >= 0) {
+        val = d_img[(pz*nPixY*nPixX) + (offsetY + spot) * nPixY + px];
       }
+      #pragma omp barrier
+
+      if (spot >= 0) {
+        d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
+      }
+      #pragma omp barrier
     }
-    else
-    {
-      for (int s = 1; s <= threadX; s *= 2) {
+  }
+  else
+  {
+    for (int s = 1; s <= threadX; s *= 2) {
 
-        int spot = tx - s;
+      int spot = valid ? tx - s : -1;
 
-        double val = 0;
+      double val = 0;
 
-        if (spot >= 0) {
-          val = d_img[(pz*nPixY*nPixX) + py * nPixY + spot + offsetX];
-        }
-
-        if (spot >= 0) {
-          d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
-        }
+      if (spot >= 0) {
+        val = d_img[(pz*nPixY*nPixX) + py * nPixY + spot + offsetX];
       }
+      #pragma omp barrier
+
+      if (spot >= 0) {
+        d_img[(pz*nPixY*nPixX) + (py * nPixY) + px] += val;
+      }
+      #pragma omp barrier
     }
   }
   }
@@ -492,10 +498,11 @@ void backprojectionDDb(double* const h_pVolume,
   // (S.1.Integration. - Liu et al(2017))
 
   // Naive integration o the X coord
-  int Xk = (int)ceilf((float)nDetXMap / (threadX - 1));
+  // consecutive blocks overlap by one row, which carries the sum of the previous rows
+  int Xk = (int)ceilf((float)nDetXMap / (threadY - 1));
   for (int k = 0; k < Xk; k++) {
     img_integration_kernel(
-        d_pProj, nDetXMap, nDetYMap, integrateXcoord, 0, k * 9, nProj,
+        d_pProj, nDetXMap, nDetYMap, integrateXcoord, 0, k * (threadY - 1), nProj,
         teams, teamX, teamY, threads, threadX, threadY, threadZ);
   }
 
@@ -510,10 +517,10 @@ void backprojectionDDb(double* const h_pVolume,
   teams = teamX * teamY * teamZ;
 
   // Naive integration o the Y coord
-  int Yk = (int)ceilf((float)nDetYMap / (threadY - 1));
+  int Yk = (int)ceilf((float)nDetYMap / (threadX - 1));
   for (int k = 0; k < Yk; k++) {
     img_integration_kernel(
-        d_pProj, nDetXMap, nDetYMap, integrateYcoord, k * 9, 0, nProj,
+        d_pProj, nDetXMap, nDetYMap, integrateYcoord, k * (threadX - 1), 0, nProj,
         teams, teamX, teamY, threads, threadX, threadY, threadZ);
   }
 
@@ -668,9 +675,13 @@ int main()
     checkSum += h_pVolume[i];
   printf("checksum = %lf\n", checkSum);
 
+  const bool ok = verify_ddbp(h_pVolume, h_pProj, h_pTubeAngle, h_pDetAngle, nProj,
+                              nPixX, nPixY, nSlices, nDetX, nDetY,
+                              dx, dy, dz, du, dv, DSD, DDR, DAG);
+
   free(h_pVolume);
   free(h_pTubeAngle);
   free(h_pDetAngle);
   free(h_pProj);
-  return 0;
+  return ok ? 0 : 1;
 }

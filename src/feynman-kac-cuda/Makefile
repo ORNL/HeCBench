@@ -46,7 +46,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu util.h kernel.h Makefile
+%.o: %.cu util.h reference.h kernel.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

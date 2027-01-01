@@ -47,7 +47,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-main.o: main.cu particles.h
+main.o: main.cu particles.h reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 bitonicSort.o : bitonicSort.cu bitonicSort_kernels.cu particles.h

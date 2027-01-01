@@ -52,7 +52,7 @@ endif
 $(program): $(obj) Makefile
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cu SimpleMOC-kernel_header.h Makefile
+%.o: %.cu SimpleMOC-kernel_header.h reference.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

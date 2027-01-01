@@ -158,7 +158,7 @@ cmake --build build/custom
 | `HECBENCH_ENABLE_HIP` | ON | Enable HIP benchmarks |
 | `HECBENCH_ENABLE_SYCL` | ON | Enable SYCL benchmarks |
 | `HECBENCH_ENABLE_OPENMP` | ON | Enable OpenMP benchmarks |
-| `HECBENCH_CUDA_ARCH` | sm_80 | CUDA architecture (60, 70, 80, 90, etc.) |
+| `HECBENCH_CUDA_ARCH` | 80 | CUDA architecture (60, 70, 80, 90, etc.) |
 | `HECBENCH_HIP_ARCH` | gfx90a | HIP architecture (gfx908, gfx90a, gfx942, etc.) |
 | `HECBENCH_SYCL_TARGET` | (auto) | SYCL target backend |
 | `HECBENCH_ENABLE_TESTING` | ON | Enable testing support |

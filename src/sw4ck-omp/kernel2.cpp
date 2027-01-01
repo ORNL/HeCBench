@@ -20,6 +20,7 @@ void kernel2(
     const float_sw4* __restrict__ a_strx,
     const float_sw4* __restrict__ a_stry ) 
 {
+#pragma omp target teams distribute parallel for collapse(3) thread_limit(256)
   for (int k = start2; k < N2; k++) 
     for (int j = start1; j < N1; j++)
       for (int i = start0; i < N0; i++) {

@@ -831,7 +831,7 @@ static int run(int argc, char* argv[])
     q.memcpy(h_conic.data(), d_conic, sizeof(Float4) * n);
     q.memcpy(h_color.data(), d_color, sizeof(Float4) * n);
     q.memcpy(h_radii.data(), d_radii, sizeof(int) * n);
-    //q.wait_and_throw();
+    q.wait_and_throw();
 
     int pre_errors = 0;
     int visible = 0;

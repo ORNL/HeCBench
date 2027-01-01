@@ -63,6 +63,8 @@ struct Particle
   bool alive; /*flag to avoid removing particles*/
 };
 
+#include "../sheath-cuda/reference.h"
+
 /* Data structure to hold species information*/
 struct Species
 {
@@ -165,6 +167,10 @@ int main(int argc, char* argv[])
     AddParticle(&electrons, x, v);
   }
 
+  /*keep the initial state for verification*/
+  Reference ref(ions.part, electrons.part);
+  bool ok = false;
+
   #pragma omp target data map(to: ions_part[0:NUM_IONS], electrons_part[0:NUM_ELECTRONS]) \
                           map(alloc: nde[0:domain.ni], ndi[0:domain.ni], ef[0:domain.ni])
   {
@@ -182,6 +188,10 @@ int main(int argc, char* argv[])
 
   RewindSpecies(&ions, ions_part, ef);
   RewindSpecies(&electrons, electrons_part, ef);
+
+  /*check the rewound velocities*/
+  #pragma omp target update from (ions_part[0:NUM_IONS], electrons_part[0:NUM_ELECTRONS])
+  ref.check_rewind(ions.part, electrons.part, ef);
 
   /*OUTPUT*/
   file_res = fopen("result.dat", "w");
@@ -228,6 +238,10 @@ int main(int argc, char* argv[])
 
   fclose(file_res);
 
+  /*compare the final state with the host reference*/
+  #pragma omp target update from (ions_part[0:NUM_IONS], electrons_part[0:NUM_ELECTRONS])
+  ok = verify(ref, ions.part, electrons.part, ndi, nde, phi, ef);
+
   /*free up memory*/
   delete phi;
   delete rho;
@@ -245,7 +259,7 @@ int main(int argc, char* argv[])
 
   } /* openmp */
 
-  return 0;
+  return ok ? 0 : 1;
 }
 
 /***** HELPER FUNCTIONS *********************************************************/

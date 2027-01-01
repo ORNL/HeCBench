@@ -34,7 +34,8 @@ void integrateSystem(
 {
   size_t globalWorkSize = uSnap(numParticles, wgSize);
 
-  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize)
+  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize) \
+   map(to: params)
   for (unsigned int index = 0; index < numParticles; index++) {
     float4 pos = d_Pos[index];
     float4 vel = d_Vel[index];
@@ -95,7 +96,8 @@ void calcHash(
 {
   size_t globalWorkSize = uSnap(numParticles, wgSize);
 
-  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize)
+  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize) \
+   map(to: params)
   for (unsigned int index = 0; index < numParticles; index++) {
     float4 p = d_Pos[index];
 
@@ -203,7 +205,8 @@ void collide(
 {
   size_t globalWorkSize = uSnap(numParticles, wgSize);
 
-  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize)
+  #pragma omp target teams distribute parallel for num_teams(globalWorkSize/wgSize) thread_limit(wgSize) \
+   map(to: params)
   for (unsigned int index = 0; index < numParticles; index++) {
 
     float4   pos = d_ReorderedPos[index];

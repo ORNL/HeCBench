@@ -65,15 +65,14 @@ int cluster(int npoints,         /* number of data points */
             float ***cluster_centres, /* out: [best_nclusters][nfeatures] */
             float *min_rmse,     /* out: minimum RMSE */
             int	isRMSE,          /* calculate RMSE */
-            int	nloops           /* number of iteration for each number of clusters */
+            int	nloops,          /* number of iteration for each number of clusters */
+            int *membership,     /* out: [npoints] last memberships computed by the device */
+            float *used_centres  /* out: [max_nclusters * nfeatures] centers they were computed with */
            )
 {    
   int index = 0; /* number of iteration to reach the best RMSE */
-  int rmse;     /* RMSE for each clustering */
+  float rmse;   /* RMSE for each clustering */
   float delta;
-
-  /* current memberships of points  */
-  int *membership = (int*) malloc(npoints * sizeof(int));
 
   /* new memberships of points computed by the device */
   int *membership_OCL = (int*) malloc(npoints * sizeof(int));
@@ -157,6 +156,7 @@ int cluster(int npoints,         /* number of data points */
       int loop = 0;
       do {
         delta = 0.0;
+        memcpy(used_centres, clusters[0], (size_t)nclusters * nfeatures * sizeof(float));
 
         cudaMemcpy(d_clusters, clusters[0], nclusters * nfeatures * sizeof(float), cudaMemcpyHostToDevice);
         find_membership<<<grids, threads>>>(d_feature_swap, d_clusters, d_membership, nclusters, nfeatures, npoints);
@@ -234,7 +234,6 @@ int cluster(int npoints,         /* number of data points */
   cudaFree(d_membership);
 
   free(membership_OCL);
-  free(membership);
 
   return index;
 }

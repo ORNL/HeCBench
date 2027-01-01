@@ -71,6 +71,7 @@ float rms_err	(float **feature,         /* [npoints][nfeatures] */
                 shared(feature,cluster_centres) \
                 firstprivate(npoints,nfeatures,nclusters) \
                 private(i, nearest_cluster_index) \
+                reduction(+:sum_euclid) \
                 schedule (static)	
     for (i=0; i<npoints; i++) {
         nearest_cluster_index = find_nearest_point(feature[i], 

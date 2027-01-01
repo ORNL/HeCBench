@@ -1,5 +1,6 @@
 #include <cuda.h>
 #include "SimpleMOC-kernel_header.h"
+#include "reference.h"
 
 // host 
 void attenuate_segment(
@@ -541,12 +542,44 @@ int main( int argc, char * argv[] )
 
   cudaMalloc((void**)&d_simd_vecs, sizeof(float)*I->egroups*14);
 
-  dim3 grids ((segments+127)/128*128);
+  dim3 grids ((segments+127)/128);
   dim3 threads (128);
 
-  auto kstart = std::chrono::steady_clock::now();
+  // verify segments that run one at a time, then restore the initial fluxes
+  auto vstart = std::chrono::steady_clock::now();
+  const int checks = verify_segments(segments);
+  for (int i = 0; i < checks; i++)
+    att<<<1, threads>>>(
+        d_QSR_id + i,
+        d_FAI_id + i,
+        d_fine_flux,
+        d_fine_source,
+        d_sigT,
+        d_state_flux,
+        d_simd_vecs,
+        fine_axial_intervals,
+        egroups,
+        1 );
 
-  for (int n = 0; n < I->repeat; n++) 
+  std::vector<float> fine_flux_dev((size_t)I->source_3D_regions * fine_axial_intervals * egroups);
+  std::vector<float> state_flux_dev(egroups);
+  cudaMemcpy(fine_flux_dev.data(), d_fine_flux,
+      sizeof(float) * I->source_3D_regions * I->fine_axial_intervals * I->egroups,
+      cudaMemcpyDeviceToHost);
+  cudaMemcpy(state_flux_dev.data(), d_state_flux, sizeof(float) * I->egroups, cudaMemcpyDeviceToHost);
+  bool ok = verify_moc(checks, I->source_3D_regions, fine_axial_intervals, egroups,
+                       QSR_id_arr, FAI_id_arr, S2->fine_source, S2->sigT,
+                       S2->fine_flux, state_flux_device,
+                       fine_flux_dev.data(), state_flux_dev.data());
+  cudaMemcpy(d_fine_flux, S2->fine_flux,
+      sizeof(float) * I->source_3D_regions * I->fine_axial_intervals * I->egroups,
+      cudaMemcpyHostToDevice);
+  cudaMemcpy(d_state_flux, state_flux_device, sizeof(float) * I->egroups, cudaMemcpyHostToDevice);
+
+  auto kstart = std::chrono::steady_clock::now();
+  start += kstart - vstart; // exclude the verification
+
+  for (int n = 0; ok && n < I->repeat; n++)
     att<<<grids, threads>>>(
         d_QSR_id,
         d_FAI_id,
@@ -634,19 +667,21 @@ int main( int argc, char * argv[] )
   
  #endif
   
-  border_print();
-  center_print("RESULTS SUMMARY", 79);
-  border_print();
+  if (ok) {
+    border_print();
+    center_print("RESULTS SUMMARY", 79);
+    border_print();
 
-  printf("%-25s%.3lf seconds\n", "Total kernel time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
-  printf("%-25s%.3lf seconds\n", "Device offload time:",
-         std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Total kernel time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(kstop-kstart).count() * 1e-9);
+    printf("%-25s%.3lf seconds\n", "Device offload time:",
+           std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count() * 1e-9);
 
-  double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
-                (I->repeat) / (double)I->segments / (double) I->egroups;
-  printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
-  border_print();
+    double tpi = (double) std::chrono::duration_cast<std::chrono::nanoseconds>(kstop - kstart).count() /
+                  (I->repeat) / (double)I->segments / (double) I->egroups;
+    printf("%-25s%.3lf ns\n", "Time per Intersection:", tpi);
+    border_print();
+  }
 
   free(simd_vecs.q0);
   free(state_flux);
@@ -663,5 +698,5 @@ int main( int argc, char * argv[] )
   free(S[0].sigT);
   free(S);
   free(I);
-  return 0;
+  return ok ? 0 : 1;
 }

@@ -86,6 +86,7 @@ gsl_rng *rnd;
 typedef struct {
   hipStream_t delete_stream;
   hipStream_t add_stream;
+  hipEvent_t delete_copy_event;
   myInt *d_in_delete;
   myInt *d_in_add;
   myInt *d_which_delete;
@@ -101,6 +102,11 @@ typedef struct {
 } MGPUstuff;
 #endif
 MGPUstuff device;
+#ifdef USE_GPU
+long verify_delete_checked = 0, verify_delete_errors = 0;
+long verify_add_checked = 0, verify_add_errors = 0;
+std::chrono::steady_clock::duration verify_time{}; // spent in the host check
+#endif
 
 // Include source files
 #include "utilities.cpp"
@@ -235,6 +241,7 @@ int main(int argc, char *argv[]) {
 
   hipStreamCreate(&(device.delete_stream));
   hipStreamCreate(&(device.add_stream));
+  hipEventCreateWithFlags(&(device.delete_copy_event), hipEventDisableTiming);
 
   size_temp = sizeof(myInt) * (3 + p + p * p + 2 * ee);
   hipMalloc((void **)&(device.d_in_delete), size_temp);
@@ -349,21 +356,16 @@ int main(int argc, char *argv[]) {
       globalMoveFlag = 0;
       modesList->UpdateList(globalBestState);
       nmodes++;
+      // Stop once every mode has been run. This check must come before the
+      // seedset lookup, and it must be identical for host and GPU builds.
+      if (nmodes > maxNmodes) {
+        break;
+      }
       gsl_rng_set(rnd, seedset[nmodes - 1]);
       k = 0;
       localBestScore = NEG_INF;
       globalBestScore = NEG_INF;
       featureList->FlushList(state);
-
-#ifndef USE_GPU
-      if (nmodes > maxNmodes) {
-        break;
-      }
-#else
-      if (nmodes > maxNmodes - 1) {
-        break;
-      }
-#endif
 
       if (nmodes <=
           TRY_EACH_INIT * N_INIT) // analyse prescribed starting points
@@ -489,9 +491,21 @@ int main(int argc, char *argv[]) {
     // SCORE RECORDING
   } // while
   auto now = std::chrono::steady_clock::now();
+#ifdef USE_GPU
+  now -= verify_time;
+#endif
   auto wall_time =  std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
   printf("final: wall_time=%.4f (s) num_cases=%d num_allModels=%ld\n",
          wall_time * 1e-9, num_cases, num_allModels);
+
+#ifdef USE_GPU
+  bool ok = (verify_delete_checked > 0 || verify_add_checked > 0) &&
+            verify_delete_errors == 0 && verify_add_errors == 0;
+  printf("Edge verification: delete errors %ld/%ld, add errors %ld/%ld\n",
+         verify_delete_errors, verify_delete_checked,
+         verify_add_errors, verify_add_checked);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+#endif
 
   // writing the lists
   modesList->WriteList(outmodes);
@@ -505,6 +519,7 @@ int main(int argc, char *argv[]) {
   hipFree(device.d_in_delete);
   hipFree(device.d_which_add);
   hipFree(device.d_which_delete);
+  hipEventDestroy(device.delete_copy_event);
   hipStreamDestroy(device.delete_stream);
   hipStreamDestroy(device.add_stream);
   delete[] device.h_in_delete;
@@ -538,4 +553,7 @@ int main(int argc, char *argv[]) {
   gsl_rng_free(rnd);
   delete[] X;
   gsl_integration_workspace_free(w);
+#ifdef USE_GPU
+  return ok ? 0 : 1;
+#endif
 }

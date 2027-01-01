@@ -50,6 +50,8 @@ $(program): $(obj) Makefile
 %.o: %.cu Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
+main.o: reference.h
+
 clean:
 	rm -rf $(program) $(obj)
 

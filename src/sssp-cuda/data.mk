@@ -12,5 +12,5 @@ sssp-data:
 			echo "Missing $(SSSP_ARCHIVE); run 'dvc pull' from the repository root." >&2; \
 			exit 1; \
 		}; \
-		tar -xzmf "$(SSSP_ARCHIVE)" -C "$(SSSP_DATA_DIR)"; \
+		tar --no-same-owner -xzmf "$(SSSP_ARCHIVE)" -C "$(SSSP_DATA_DIR)"; \
 	fi

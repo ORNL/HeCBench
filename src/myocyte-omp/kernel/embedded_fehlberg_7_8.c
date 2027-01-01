@@ -533,8 +533,9 @@ embedded_fehlberg_7_8(
     error[i] = fabs(err_factor * (finavalu_temp[0][i] + finavalu_temp[10][i] - finavalu_temp[11][i] - finavalu_temp[12][i]));
   }
 
-  //    DEALLOCATION
+  //    RESTORE INITVALU & DEALLOCATION
 
+  memcpy(initvalu, initvalu_temp, sizeof(fp)*EQUATIONS);
   free(initvalu_temp);
   free(finavalu_temp);
 

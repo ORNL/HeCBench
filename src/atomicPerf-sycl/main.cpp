@@ -54,6 +54,8 @@ void BlockRangeAtomicOnSharedMem(T* data, int n, sycl::nd_item<1> item,
                                  T *smem_data)
 {
   unsigned int tid = item.get_global_id(0);
+  smem_data[item.get_local_id(0)] = 0;
+  item.barrier(sycl::access::fence_space::local_space);
   for (unsigned int i = tid; i < n;
        i += item.get_local_range(0) * item.get_group_range(0)) {
     auto ao = sycl::atomic_ref<T, 
@@ -62,7 +64,8 @@ void BlockRangeAtomicOnSharedMem(T* data, int n, sycl::nd_item<1> item,
               sycl::access::address_space::local_space> (smem_data[item.get_local_id(0)]);
     ao.fetch_add((T)1); // arbitrary number to add
   }
-  if (item.get_group(0) == item.get_group_range(0))
+  item.barrier(sycl::access::fence_space::local_space);
+  if (item.get_group(0) == item.get_group_range(0) - 1)
     data[item.get_local_id(0)] = smem_data[item.get_local_id(0)];
 }
 
@@ -71,6 +74,8 @@ void WarpRangeAtomicOnSharedMem(T* data, int n, sycl::nd_item<1> item,
                                 T *smem_data)
 {
   unsigned int tid = item.get_global_id(0);
+  if (item.get_local_id(0) < 32) smem_data[item.get_local_id(0)] = 0;
+  item.barrier(sycl::access::fence_space::local_space);
   for (unsigned int i = tid; i < n;
        i += item.get_local_range(0) * item.get_group_range(0)) {
     auto ao = sycl::atomic_ref<T, 
@@ -79,8 +84,9 @@ void WarpRangeAtomicOnSharedMem(T* data, int n, sycl::nd_item<1> item,
               sycl::access::address_space::local_space> (smem_data[i & 0x1F]);
     ao.fetch_add((T)1); // arbitrary number to add
   }
-  if (item.get_group(0) == item.get_group_range(0) &&
-      item.get_local_id(0) < 0x1F)
+  item.barrier(sycl::access::fence_space::local_space);
+  if (item.get_group(0) == item.get_group_range(0) - 1 &&
+      item.get_local_id(0) < 32)
     data[item.get_local_id(0)] = smem_data[item.get_local_id(0)];
 }
 
@@ -89,6 +95,8 @@ void SingleRangeAtomicOnSharedMem(T* data, int offset, int n, sycl::nd_item<1> i
                                   T *smem_data)
 {
   unsigned int tid = item.get_global_id(0);
+  smem_data[item.get_local_id(0)] = 0;
+  item.barrier(sycl::access::fence_space::local_space);
   for (unsigned int i = tid; i < n;
        i += item.get_local_range(0) * item.get_group_range(0)) {
     auto ao = sycl::atomic_ref<T, 
@@ -97,9 +105,10 @@ void SingleRangeAtomicOnSharedMem(T* data, int offset, int n, sycl::nd_item<1> i
               sycl::access::address_space::local_space> (smem_data[offset]);
     ao.fetch_add((T)1); // arbitrary number to add
   }
-  if (item.get_group(0) == item.get_group_range(0) &&
+  item.barrier(sycl::access::fence_space::local_space);
+  if (item.get_group(0) == item.get_group_range(0) - 1 &&
       item.get_local_id(0) == 0)
-    data[item.get_local_id(0)] = smem_data[item.get_local_id(0)];
+    data[offset] = smem_data[offset];
 }
 
 template <typename T>
@@ -214,7 +223,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   q.memcpy(h_data, d_data, data_size).wait();
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    BlockRangeAtomicOnSharedMem_ref<T>(r_data);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   q.memcpy(d_data, data, data_size).wait();
@@ -235,7 +247,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   q.memcpy(h_data, d_data, data_size).wait();
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    WarpRangeAtomicOnSharedMem_ref<T>(r_data);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   q.memcpy(d_data, data, data_size).wait();
@@ -257,7 +272,10 @@ void atomicPerf (int n, int t, int repeat)
           time * 1e-3f / repeat);
 
   q.memcpy(h_data, d_data, data_size).wait();
-  fail = memcmp(h_data, data, data_size);
+  memcpy(r_data, data, data_size);
+  for(int i=0; i<repeat; i++)
+    SingleRangeAtomicOnSharedMem_ref<T>(r_data, i % BLOCK_SIZE);
+  fail = memcmp(h_data, r_data, data_size);
   printf("%s\n", fail ? "FAIL" : "PASS");
 
   free(data);

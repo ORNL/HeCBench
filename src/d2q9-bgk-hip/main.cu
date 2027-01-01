@@ -55,6 +55,7 @@
 #include <string.h>
 #include <chrono>
 #include <hip/hip_runtime.h>
+#include "../d2q9-bgk-cuda/reference.h"
 
 #define WARMUPS         1000
 #define NSPEEDS         9
@@ -434,7 +435,30 @@ int main(int argc, char* argv[])
 
   std::chrono::steady_clock::time_point tic, toc;
 
+  bool ok = false;
+  const int groups = (Ny/LOCALSIZEY)*(Nx/LOCALSIZEX);
+  const int check_iters = verify_steps(Nx, Ny, MaxIters, WARMUPS);
+
   for (int tt = 0; tt < MaxIters; tt++){
+    if (tt == check_iters) {
+      // verify the first time steps before the timer starts
+      hipMemcpy(tot_up, partial_sum, sizeof(float)*groups*check_iters, hipMemcpyDeviceToHost);
+      hipMemcpy(tot_cellsp, partial_sum2, sizeof(int)*groups*check_iters, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS0, speeds0, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS1, speeds1, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS2, speeds2, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS3, speeds3, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS4, speeds4, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS5, speeds5, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS6, speeds6, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS7, speeds7, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      hipMemcpy(speedsHostS8, speeds8, sizeof(float)*Ny*Nx, hipMemcpyDeviceToHost);
+      const float* speeds[NSPEEDS] = {speedsHostS0, speedsHostS1, speedsHostS2, speedsHostS3, speedsHostS4,
+                                      speedsHostS5, speedsHostS6, speedsHostS7, speedsHostS8};
+      ok = verify_d2q9(Nx, Ny, check_iters, params.density, params.accel, params.omega,
+                       obstaclesHost, cells[0].speeds, speeds, tot_up, tot_cellsp, groups);
+      if (!ok) break;
+    }
     if (tt == WARMUPS - 1) {
       hipDeviceSynchronize();
       tic = std::chrono::steady_clock::now();
@@ -508,9 +532,11 @@ int main(int argc, char* argv[])
   hipDeviceSynchronize();
   toc = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(toc - tic).count();
-  printf("After warmup for %d iterations, ", WARMUPS);
-  printf("average kernel execution time over %d iterations:\t\t\t%.6lf (us)\n",
-         MaxIters - WARMUPS, time * 1e-3 / (MaxIters - WARMUPS));
+  if (ok) {
+    printf("After warmup for %d iterations, ", WARMUPS);
+    printf("average kernel execution time over %d iterations:\t\t\t%.6lf (us)\n",
+           MaxIters - WARMUPS, time * 1e-3 / (MaxIters - WARMUPS));
+  }
 
   hipMemcpy(tot_up, partial_sum, sizeof(float)*(Ny/LOCALSIZEY)*(Nx/LOCALSIZEX)*MaxIters, hipMemcpyDeviceToHost);
   hipMemcpy(tot_cellsp, partial_sum2, sizeof(int)*(Ny/LOCALSIZEY)*(Nx/LOCALSIZEX)*MaxIters, hipMemcpyDeviceToHost);
@@ -578,9 +604,11 @@ int main(int argc, char* argv[])
   }
 
   /* write final values and free memory */
-  printf("==done==\n");
-  printf("Reynolds number:\t\t%.12E\n", calc_reynolds(params, cells, obstaclesHost));
-  write_values(params, cells, obstaclesHost, av_vels);
+  if (ok) {
+    printf("==done==\n");
+    printf("Reynolds number:\t\t%.12E\n", calc_reynolds(params, cells, obstaclesHost));
+    write_values(params, cells, obstaclesHost, av_vels);
+  }
   finalise(cells, tmp_cells, obstaclesHost, av_vels);
 
   free(speedsHostS0);
@@ -595,7 +623,7 @@ int main(int argc, char* argv[])
   free(tot_up);
   free(tot_cellsp);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 float av_velocity(const t_param params, t_speed* cells, int* obstacles)

@@ -11,10 +11,12 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include <chrono>
 #include <hip/hip_runtime.h>
 #include "particles.h"
+#include "../particles-cuda/reference.h"
 
 #define MAX_EPSILON_ERROR 5.00f
 #define THRESHOLD         0.30f
@@ -121,6 +123,10 @@ int main(int argc, char** argv)
 
   // configure grid 
   initGrid(hPos, hVel, params.particleRadius, params.particleRadius * 2.0f, numParticles);
+  float* initPos = (float*)malloc(numParticles * 4 * sizeof(float));
+  float* initVel = (float*)malloc(numParticles * 4 * sizeof(float));
+  memcpy(initPos, hPos, numParticles * 4 * sizeof(float));
+  memcpy(initVel, hVel, numParticles * 4 * sizeof(float));
 
   float4* dPos;
   hipMalloc((void**)&dPos, numParticles * sizeof(float4));
@@ -151,57 +157,65 @@ int main(int argc, char** argv)
   unsigned int* dCellEnd;
   hipMalloc((void**)&dCellEnd, numGridCells * sizeof(unsigned int));
 
+  auto simulate = [&] (int steps) {
+    for (int i = 0; i < steps; i++)
+    {
+      integrateSystem(
+          dPos,
+          dVel,
+          params,
+          timestep,
+          numParticles);
+
+      calcHash(
+          dHash,
+          dIndex,
+          dPos,
+          params,
+          numParticles);
+
+      bitonicSort(dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
+
+      //Find start and end of each cell and
+      //Reorder particle data for better cache coherency
+      findCellBoundsAndReorder(
+          dCellStart,
+          dCellEnd,
+          dReorderedPos,
+          dReorderedVel,
+          dHash,
+          dIndex,
+          dPos,
+          dVel,
+          numParticles,
+          numGridCells);
+
+      collide(
+          dVel,
+          dReorderedPos,
+          dReorderedVel,
+          dIndex,
+          dCellStart,
+          dCellEnd,
+          params,
+          numParticles,
+          numGridCells);
+    }
+  };
+
   auto start = std::chrono::steady_clock::now();
 
-  for (int i = 0; i < iterations; i++)
-  {
-    integrateSystem(
-        dPos,
-        dVel,
-        params,
-        timestep,
-        numParticles);
-
-    calcHash(
-        dHash,
-        dIndex,
-        dPos,
-        params,
-        numParticles);
-
-    bitonicSort(dHash, dIndex, dHash, dIndex, 1, numParticles, 0);
-
-    //Find start and end of each cell and
-    //Reorder particle data for better cache coherency
-    findCellBoundsAndReorder(
-        dCellStart,
-        dCellEnd,
-        dReorderedPos,
-        dReorderedVel,
-        dHash,
-        dIndex,
-        dPos,
-        dVel,
-        numParticles,
-        numGridCells);
-
-    collide(
-        dVel,
-        dReorderedPos,
-        dReorderedVel,
-        dIndex,
-        dCellStart,
-        dCellEnd,
-        params,
-        numParticles,
-        numGridCells);
-  }
+  simulate(iterations);
 
   hipDeviceSynchronize();
   auto end = std::chrono::steady_clock::now();
   auto time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
   printf("Total execution time of %d loop iterations: %f (s)\n", iterations, time * 1e-9f);
   printf("Average execution time of a loop iteration: %f (us)\n", (time * 1e-3f) / iterations);
+
+  hipMemcpy((float4*)hVel, dVel, numParticles * sizeof(float4), hipMemcpyDeviceToHost);
+  hipMemcpy((float4*)hPos, dPos, numParticles * sizeof(float4), hipMemcpyDeviceToHost);
+  bool ok = check_state(hPos, hVel, initPos, numParticles, iterations);
 
 #ifdef DEBUG
   // results should not differ much from those in CUDA SDK 5_Simulation/particles
@@ -216,6 +230,20 @@ int main(int argc, char** argv)
         hVel[4*i], hVel[4*i+1], hVel[4*i+2], hVel[4*i+3]);
   }
 #endif
+
+  // compare the simulation with a CPU reference over a limited number of iterations
+  const int verifyIters = iterations < max_verify_iters ? iterations : max_verify_iters;
+  if (verifyIters < iterations) {
+    hipMemcpy(dPos, (float4*)initPos, numParticles * sizeof(float4), hipMemcpyHostToDevice);
+    hipMemcpy(dVel, (float4*)initVel, numParticles * sizeof(float4), hipMemcpyHostToDevice);
+    simulate(verifyIters);
+    hipMemcpy((float4*)hPos, dPos, numParticles * sizeof(float4), hipMemcpyDeviceToHost);
+    hipMemcpy((float4*)hVel, dVel, numParticles * sizeof(float4), hipMemcpyDeviceToHost);
+  }
+  ok = ok && verify(hPos, hVel, initPos, initVel, params, timestep, numParticles, verifyIters);
+  printf("%s\n", ok ? "PASS" : "FAIL");
+  free(initPos);
+  free(initVel);
 
   free(hPos         );
   free(hVel         );
@@ -234,5 +262,5 @@ int main(int argc, char** argv)
   hipFree(dCellStart);
   hipFree(dCellEnd);
 
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

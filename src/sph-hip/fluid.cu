@@ -3,6 +3,7 @@
 #include <math.h>
 #include <chrono>
 #include "common.h"
+#include "../sph-cuda/reference.h"
 
 #define BLOCK_SIZE 256
 
@@ -524,6 +525,8 @@ int main(int argc, char *argv[])
                   &boundary_volume, &params);
 
     eulerStart(fluid_particles, boundary_particles, &params);
+    fluid_particle *ref_fluid_particles = (fluid_particle*) malloc(params.number_fluid_particles * sizeof(fluid_particle));
+    memcpy(ref_fluid_particles, fluid_particles, params.number_fluid_particles * sizeof(fluid_particle));
 
     int num_fluid_particles = params.number_fluid_particles;
     int num_boundary_particles = params.number_boundary_particles;
@@ -562,11 +565,14 @@ int main(int argc, char *argv[])
     hipMemcpy(fluid_particles, d_fluid_particles, 
         num_fluid_particles * sizeof(fluid_particle), hipMemcpyDeviceToHost);
 
+    bool ok = verify(fluid_particles, ref_fluid_particles, boundary_particles, &params);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+    free(ref_fluid_particles);
     writeFile(fluid_particles, &params);
 
     finalizeParticles(fluid_particles, boundary_particles);
     hipFree(d_fluid_particles);
     hipFree(d_boundary_particles);
     hipFree(d_params);
-    return 0;
+    return ok ? 0 : 1;
 }

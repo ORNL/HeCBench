@@ -64,7 +64,7 @@ endif
 $(program): $(obj)
 	$(CC) $(CFLAGS) $(obj) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp ../d2q9-bgk-cuda/reference.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
