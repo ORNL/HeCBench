@@ -1,0 +1,13 @@
+md5: 88ce872b3a1d6878c64e488fab4e05d1
+frozen: true
+deps:
+- checksum: '46859736552718153740408102785180218214'
+  size: 352872045
+  hash: md5
+  path: 
+    https://drive.usercontent.google.com/download?id=1XSmrQZXUqXW3i1KUfAbyvBNpLkoCvf79&export=download&confirm=t
+outs:
+- md5: 6f2c02a18fb9c5292ced87f0e133fc1d
+  size: 352872045
+  hash: md5
+  path: 100k.tar.gz

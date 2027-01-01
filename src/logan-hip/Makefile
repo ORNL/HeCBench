@@ -66,5 +66,11 @@ clean:
 demo: $(program)
 	./$(program) ../logan-cuda/inputs/example.txt 17 21 1
 
-run: $(program)
-	$(LAUNCHER) ./$(program) ../logan-cuda/inputs/100k.txt 17 100 1
+# 100k.txt is extracted from the DVC-tracked archive (dvc pull src/data/logan/100k.tar.gz)
+LOGAN_DATA = ../data/logan
+
+$(LOGAN_DATA)/100k.txt: $(wildcard $(LOGAN_DATA)/100k.tar.gz)
+	sh $(LOGAN_DATA)/extract.sh
+
+run: $(program) $(LOGAN_DATA)/100k.txt
+	$(LAUNCHER) ./$(program) $(LOGAN_DATA)/100k.txt 17 100 1
