@@ -75,7 +75,7 @@ $(program): $(obj)
 %.o: %.cpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
-main.o: main.cpp particles.h
+main.o: main.cpp particles.h ../particles-cuda/reference.h
 
 bitonicSort.o : bitonicSort.cpp bitonicSort_kernels.cpp particles.h
 
