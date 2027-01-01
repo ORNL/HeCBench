@@ -377,6 +377,7 @@ int main(int argc, char *argv[])
   //cudaDeviceSetSharedMemConfig(cudaSharedMemBankSizeEightByte);
 
   int dim, insize, outsize;
+  bool ok = true;
 
   std::string name = argv[1];
   long* const input = readFile(name.c_str(), insize);
@@ -424,6 +425,23 @@ int main(int argc, char *argv[])
     cudaMemcpy(output, d_out, outsize * sizeof(long), cudaMemcpyDeviceToHost);
     output[0] = (((long)insize) << 32) + (0x43504d00 - 1) + dim;
 
+    // round-trip verification via GPU decompression
+    cudaMemcpy(d_out, output, sizeof(long), cudaMemcpyHostToDevice);
+    cudaMemset(d_in, 0, insize * sizeof(long));
+    cudaMemset(d_offs, -1, blocks * sizeof(int));
+    MPCdecompress<<<blocks, TPB>>>(d_out, d_in, d_offs);
+    cudaDeviceSynchronize();
+    long* const decomp = new long[insize];
+    cudaMemcpy(decomp, d_in, insize * sizeof(long), cudaMemcpyDeviceToHost);
+    size_t errors = 0;
+    for (int i = 0; i < insize; i++) {
+      if (decomp[i] != input[i]) errors++;
+    }
+    delete [] decomp;
+    ok = (errors == 0);
+    if (!ok) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+
     name = "compression.txt";
 
   } else {
@@ -452,5 +470,5 @@ int main(int argc, char *argv[])
   cudaFree(d_out);
   cudaFree(d_in);
 
-  return 0;
+  return ok ? 0 : 1;
 }

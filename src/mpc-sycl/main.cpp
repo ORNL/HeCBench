@@ -417,6 +417,7 @@ int main(int argc, char *argv[])
   const int blocks = SMs * 2;
 
   int dim, insize, outsize;
+  bool ok = true;
 
   string name = argv[1];
   long* const input = readFile(name.c_str(), insize);
@@ -447,6 +448,10 @@ int main(int argc, char *argv[])
   q.memcpy(d_in, input, insize * sizeof(long)).wait();
 
   sycl::range<1> gws (blocks * TPB);
+  // Each work-group busy-waits for its predecessor, so all of them must be resident on
+  // the device. The decompression kernel needs too many registers for an NVIDIA GPU to
+  // hold two of its work-groups per compute unit.
+  sycl::range<1> gws_d (SMs * TPB);
   sycl::range<1> lws (TPB);
 
   auto sg_sizes = q.get_device().get_info<sycl::info::device::sub_group_sizes>();
@@ -500,6 +505,51 @@ int main(int argc, char *argv[])
     q.memcpy(output, d_out, outsize * sizeof(long)).wait();
     output[0] = (((long)insize) << 32) + (0x43504d00 - 1) + dim;
 
+    // round-trip verification via GPU decompression
+    q.memcpy(d_out, output, sizeof(long));
+    q.memset(d_in, 0, insize * sizeof(long));
+    q.memset(d_offs, -1, blocks * sizeof(int)).wait();
+    if (WarpSize == 64) { 
+      q.submit([&](sycl::handler &cgh) {
+        sycl::local_accessor<int, 0> sm_start(cgh);
+        sycl::local_accessor<int, 0> sm_top(cgh);
+        sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
+        sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
+
+        cgh.parallel_for(sycl::nd_range<1>(gws_d, lws), [=](sycl::nd_item<1> item) {
+          MPCdecompress<64>(d_out, d_in, d_offs, item,
+                          sm_start, sm_top,
+                          sbuf1.get_multi_ptr<sycl::access::decorated::no>().get(),
+                          sbuf2.get_multi_ptr<sycl::access::decorated::no>().get());
+        });
+      }).wait();
+    } else {
+      q.submit([&](sycl::handler &cgh) {
+        sycl::local_accessor<int, 0> sm_start(cgh);
+        sycl::local_accessor<int, 0> sm_top(cgh);
+        sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
+        sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
+
+        cgh.parallel_for(sycl::nd_range<1>(gws_d, lws), [=](sycl::nd_item<1> item) {
+          MPCdecompress<32>(d_out, d_in, d_offs, item,
+                          sm_start, sm_top,
+                          sbuf1.get_multi_ptr<sycl::access::decorated::no>().get(),
+                          sbuf2.get_multi_ptr<sycl::access::decorated::no>().get());
+        });
+      }).wait();
+    }
+
+    long* const decomp = new long[insize];
+    q.memcpy(decomp, d_in, insize * sizeof(long)).wait();
+    size_t errors = 0;
+    for (int i = 0; i < insize; i++) {
+      if (decomp[i] != input[i]) errors++;
+    }
+    delete [] decomp;
+    ok = (errors == 0);
+    if (!ok) printf("%zu of %d values are wrong\n", errors, insize);
+    printf("%s\n", ok ? "PASS" : "FAIL");
+
     name = "compression.txt";
     
   } else {
@@ -514,7 +564,7 @@ int main(int argc, char *argv[])
         sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
         sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
 
-        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) {
+        cgh.parallel_for(sycl::nd_range<1>(gws_d, lws), [=](sycl::nd_item<1> item) {
           MPCdecompress<64>(
               d_in, d_out, d_offs, item,
               sm_start, sm_top,
@@ -529,7 +579,7 @@ int main(int argc, char *argv[])
         sycl::local_accessor<long, 1> sbuf1(TPB, cgh);
         sycl::local_accessor<long, 1> sbuf2(TPB, cgh);
 
-        cgh.parallel_for(sycl::nd_range<1>(gws, lws), [=](sycl::nd_item<1> item) {
+        cgh.parallel_for(sycl::nd_range<1>(gws_d, lws), [=](sycl::nd_item<1> item) {
           MPCdecompress<32>(
               d_in, d_out, d_offs, item,
               sm_start, sm_top,
@@ -559,5 +609,5 @@ int main(int argc, char *argv[])
   sycl::free(d_out, q);
   sycl::free(d_in, q);
 
-  return 0;
+  return ok ? 0 : 1;
 }
