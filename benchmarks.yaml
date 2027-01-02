@@ -2523,6 +2523,14 @@ pcc:
   models: [cuda, hip, sycl]
   # No test metadata available
 
+pdlp:
+  categories: [math]
+  models: [cuda, hip, sycl]
+  test:
+    regex: 'PASS'
+    args: ["50", "1000", "1"]
+    timeout: 300
+
 perlin:
   categories: [algorithms]
   models: [cuda, hip, sycl]
