@@ -335,6 +335,7 @@ set(HECBENCH_POC_BENCHMARKS
     particle-diffusion
     particles
     pcc
+    pdlp
     perlin
     permutate
     permute
